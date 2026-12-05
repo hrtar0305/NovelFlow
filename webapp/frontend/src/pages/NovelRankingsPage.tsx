@@ -135,8 +135,8 @@ export default function NovelRankingsPage() {
       <span className="rank-cover"><NovelCover url={n.ThumbnailURL} title={n.Title} imageClassName="rank-cover__img" placeholder /></span>
       <div className="rank-mrow__main">
         <Link to={`/novels/${n.ID}`} className="rank-title rank-title--wrap">{n.Title}</Link>
-        <p>{n.AuthorName} · 점수 <b>{formatInt(n.Score)}</b> · {formatInt(n.Eps)}화</p>
-        <p>추천비 <b>{formatRatio(n.like_to_view_ratio, 2)}</b> · 초반 <b>{formatRatio(n.EarlyRetentionRate, 0)}</b> · 최신 <b>{formatRatio(n.RecentRetentionRate, 0)}</b></p>
+        <p>{n.AuthorName}&nbsp;· 점수&nbsp;<b>{formatInt(n.Score)}</b>&nbsp;· {formatInt(n.Eps)}화</p>
+        <p>추천비&nbsp;<b>{formatRatio(n.like_to_view_ratio, 2)}</b>&nbsp;· 초반&nbsp;<b>{formatRatio(n.EarlyRetentionRate, 0)}</b>&nbsp;· 최신&nbsp;<b>{formatRatio(n.RecentRetentionRate, 0)}</b></p>
         <TagLinks tags={n.Tags} highlighted={hit} onSelect={onTag} />
       </div>
     </div>

@@ -13,6 +13,9 @@
   transition: color var(--np-transition);
 }
 
+/* 폰에서는 메뉴 버튼(40px)과 같은 누름 영역 */
+@media (max-width: 767.98px) { .theme-toggle-btn { height: 40px; min-width: 40px; justify-content: center; } }
+
 .theme-toggle-btn:hover {
   color: var(--np-text-heading);
 }

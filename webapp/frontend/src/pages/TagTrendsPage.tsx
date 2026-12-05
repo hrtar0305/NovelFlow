@@ -198,22 +198,22 @@ export default function TagTrendsPage() {
         return <RankTable<TagTrend> {...common} ariaLabel={TAB_LABEL[tab]} rows={sorted(lists[tab], tab === 'risers')} columns={trendCols}
           sort={sort} onSort={onSort}
           onToggleRow={t => toggle(t.tag)} renderExpanded={t => expand(t.tag)}
-          renderMobileRow={t => trendRow(t, <>인기 {shares(t.first.score, t.last.score)} <b>{pctp(t.shareChange)}</b> · 작품 {t.first.count} → {t.last.count}</>)} />;
+          renderMobileRow={t => trendRow(t, <>인기&nbsp;{shares(t.first.score, t.last.score)}&nbsp;<b>{pctp(t.shareChange)}</b>&nbsp;· 작품&nbsp;{t.first.count} → {t.last.count}</>)} />;
       case 'spikes':
         return <RankTable<TagTrend> {...common} ariaLabel={TAB_LABEL[tab]} rows={lists.spikes} columns={spikeCols}
           onToggleRow={t => toggle(t.tag)} renderExpanded={t => expand(t.tag)}
-          renderMobileRow={t => trendRow(t, <>{formatRatio(t.first.score)} → 최고 {formatRatio(t.peak.score)}({formatDateKo(t.peak.date)}) → {formatRatio(t.last.score)} · <b>{pctp(t.spike)}</b></>)} />;
+          renderMobileRow={t => trendRow(t, <>{formatRatio(t.first.score)} → 최고&nbsp;{formatRatio(t.peak.score)}({formatDateKo(t.peak.date)}) → {formatRatio(t.last.score)}&nbsp;· <b>{pctp(t.spike)}</b></>)} />;
       case 'zones':
         return <RankTable<ZoneMove> {...common} ariaLabel={TAB_LABEL[tab]} rows={lists.zones} columns={zoneCols}
           onToggleRow={m => toggle(m.tag)} renderExpanded={m => expand(m.tag)}
           renderMobileRow={m => (
-            <div className="rank-mrow rank-mrow--plain"><div className="rank-mrow__main">{tagCell(m.tag)}<p><ZoneName zone={m.from} none="구역 없음" /> → <ZoneName zone={m.to} none="구역 없음" /> · 100위 안 비율 <b>{topShare(m.first, series?.ranked_total?.[0])} → {topShare(m.last, N)}</b></p></div></div>
+            <div className="rank-mrow rank-mrow--plain"><div className="rank-mrow__main">{tagCell(m.tag)}<p><ZoneName zone={m.from} none={'구역\u00a0없음'} /> → <ZoneName zone={m.to} none={'구역\u00a0없음'} />&nbsp;· 100위&nbsp;안&nbsp;비율&nbsp;<b>{topShare(m.first, series?.ranked_total?.[0])} → {topShare(m.last, N)}</b></p></div></div>
           )} />;
       default:
         return <RankTable<TagEdge> {...common} ariaLabel={TAB_LABEL[tab]} rows={lists[tab]} columns={edgeCols(tab)}
           onToggleRow={e => toggle(e.tag)} renderExpanded={e => expand(e.tag, e.lastSeen)}
           renderMobileRow={e => (
-            <div className="rank-mrow rank-mrow--plain"><div className="rank-mrow__main">{tagCell(e.tag)}<p><b>{rank(e.rank)}</b> · 인기 {formatRatio(e.score)} · 작품 {e.count}</p></div></div>
+            <div className="rank-mrow rank-mrow--plain"><div className="rank-mrow__main">{tagCell(e.tag)}<p><b>{rank(e.rank)}</b>&nbsp;· 인기&nbsp;{formatRatio(e.score)}&nbsp;· 작품&nbsp;{e.count}</p></div></div>
           )} />;
     }
   };

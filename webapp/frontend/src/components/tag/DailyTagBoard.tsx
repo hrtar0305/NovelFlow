@@ -126,7 +126,7 @@ export default function DailyTagBoard({
       <div className="rank-mrow__rank"><span className={`rank-num${t.Rank <= 3 ? ' is-top' : ''}`}>{t.Rank}</span></div>
       <div className="rank-mrow__main">
         <span className="rank-title">{t.tag}</span>
-        <p>{t.zone ? <><ZoneName zone={t.zone} edge={t.edge} /> · </> : null}인기 <b>{formatRatio(t.score_share)}</b> · 작품 <b>{formatInt(t.count)}</b> · 100위 안 <b>{formatTop(t)}</b></p>
+        <p>{t.zone ? <><ZoneName zone={t.zone} edge={t.edge} />&nbsp;· </> : null}인기&nbsp;<b>{formatRatio(t.score_share)}</b>&nbsp;· 작품&nbsp;<b>{formatInt(t.count)}</b>&nbsp;· 100위&nbsp;안&nbsp;<b>{formatTop(t)}</b></p>
       </div>
     </div>
   );

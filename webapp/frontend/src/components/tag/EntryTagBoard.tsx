@@ -63,7 +63,7 @@ export default function EntryTagBoard({ tags, loading, error, worksHref }: {
             collapseAfter={50} expandOnMobile
             renderMobileRow={t => (
               <div className="rank-mrow rank-mrow--plain"><div className="rank-mrow__main"><span className="rank-title">{t.tag}</span>
-                <p>참여작 <b>{formatInt(t.count)}편</b> · {pool}위 진입 <b>{formatInt(t.entered)}편</b> · 진입률 <b>{pct(entryRate(t))}</b></p></div></div>
+                <p>참여작&nbsp;<b>{formatInt(t.count)}편</b>&nbsp;· {pool}위&nbsp;진입&nbsp;<b>{formatInt(t.entered)}편</b>&nbsp;· 진입률&nbsp;<b>{pct(entryRate(t))}</b></p></div></div>
             )}
             emptyText={tags.length === 0 ? '이 날짜의 공모전 데이터가 없습니다.' : '조건에 맞는 태그가 없습니다.'} /></Stale>
         )}

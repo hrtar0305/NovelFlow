@@ -76,7 +76,8 @@
 }
 
 .app-header-inner {
-  width: min(100%, var(--np-content-max));
+  /* 본문은 바깥 여백 안에 1200px 상자, 헤더는 1200px 상자 안에 여백이라 로고가 본문보다 18px 안쪽이었다 — 여백만큼 넓힌다. */
+  width: min(100%, calc(var(--np-content-max) + 2 * var(--np-space-4)));
   min-height: var(--np-header-h);
   margin: 0 auto;
   padding: 0 var(--np-space-4);
@@ -164,7 +165,7 @@
   flex-direction: column;
   gap: 1.1rem;
   width: 100%;
-  padding: 1.1rem 0 0;
+  padding: 0.85rem 0 0; /* 모든 페이지의 제목 시작선을 맞춘다(전에는 0.65 · 0.85 · 1.1rem 이 섞여 4px 씩 달랐다) */
 }
 
 @media (max-width: 991.98px) {
@@ -210,6 +211,11 @@
     min-height: 58px;
     gap: 0.6rem;
     padding: 0 0.75rem;
+  }
+
+  .app-footer {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
   }
 
   .app-header-search {

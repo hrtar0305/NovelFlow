@@ -36,7 +36,7 @@
   --np-border: #262930;
   --np-border-strong: #353942;
   /* 차트 막대·표시(조회·추천 막대, 순위 밖 띠, 휴재·모름 표시)와 구분선 글리프. 테두리 토큰과 나눠 라이트에서만 진하게 한다(2026-10-05). */
-  --np-chart-bar: #353942;
+  --np-chart-bar: #5c6270; /* 바탕 대비 3:1 — 데이터를 그린 도형이다(2026-12-05, 전에는 1.6:1) */
   --np-separator: #353942;
   /* 불러오는 중 줄의 반짝임 */
   --np-skeleton: #1b1e23;
@@ -59,7 +59,7 @@
   --np-on-accent: #121418;
 
   --np-warning: #f2a23a;
-  --np-focus-ring: rgba(92, 149, 255, 0.45);
+  --np-focus-ring: rgba(255, 92, 112, 0.55); /* 강조색 계열 — 파랑 링과 빨강 외곽선이 섞여 있었다(2026-12-05) */
   --np-rank-up: #ff5c70;
   --np-rank-down: #5c95ff;
   --np-new-text: #f2a23a;
@@ -105,13 +105,13 @@
 
   --np-border: #e3e5e9;
   --np-border-strong: #d5d8de;
-  --np-chart-bar: #c4c8cf;
+  --np-chart-bar: #8d93a0;
   --np-separator: #c3c7ce;
   --np-skeleton: #eceef2;
   --np-image-placeholder: #8b9099;
 
   --np-text-primary: #15171c;
-  --np-text-secondary: #6a707b;
+  --np-text-secondary: #4d525c; /* 흐림(#6c717c)과 1.02:1 로 같은 색이었다 — 다크처럼 3단 위계(2026-12-05) */
   --np-text-faint: #6c717c;
   --np-text-heading: #15171c;
   --np-float-bg: #ffffff;
@@ -126,7 +126,7 @@
   --np-on-accent: #ffffff;
 
   --np-warning: #a35f00;
-  --np-focus-ring: rgba(44, 107, 224, 0.35);
+  --np-focus-ring: rgba(212, 42, 68, 0.45);
   --np-rank-up: #d42a44;
   --np-rank-down: #2c6be0;
   --np-new-text: #a35f00;

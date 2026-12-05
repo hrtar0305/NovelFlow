@@ -234,7 +234,7 @@ export default function ContestPage() {
     ...(daily ? [{ key: 'career', header: '구분', width: '32px', render: (n: ContestNovel) => <CareerText v={n.is_veteran} /> }] : []),
     { key: 'vchg', header: deltaLabel, aside: <FootnoteRef id="cview" n={2} />, width: '70px', sortKey: 'view_change',
       // 2026: 비교할 직전 기록이 없으면(일간 순위 없음) 0 이 아니라 '알 수 없음'이다.
-      render: n => (isDeletedContestNovel(n) || (daily && n.daily_rank == null) ? dash : strongIf(['view_change'], formatInt(n.view_change))) },
+      render: n => (isDeletedContestNovel(n) || (daily && n.daily_rank == null) ? dash : strongIf(['view_change', 'daily_rank'], formatInt(n.view_change))) },
     // 2025 는 누적이 천만 단위(16,731,510)라 80px 에서 줄바꿈됐다(1920 폭 실측).
     { key: 'view', header: '누적 조회', width: daily ? '72px' : '96px', sortKey: 'View',
       render: n => (isDeletedContestNovel(n) ? dash : strongIf(['View'], formatInt(n.View))) },
@@ -260,8 +260,8 @@ export default function ContestPage() {
         {isDeletedContestNovel(n)
           ? <span className="rank-title rank-title--wrap rank-title--muted">삭제된 작품 ({n.ID})</span>
           : <Link to={`/contests/${year}/novels/${n.ID}`} className="rank-title rank-title--wrap">{n.Title || '(제목 없음)'}</Link>}
-        <p>{n.award ? <><AwardText award={n.award} /> · </> : null}{n.AuthorName || '(작자 미상)'}{daily && n.is_veteran != null ? (n.is_veteran ? ' · 기성' : ' · 신인') : ''} · {formatInt(n.Eps)}화</p>
-        <p>{deltaLabel} <b>{isDeletedContestNovel(n) || (daily && n.daily_rank == null) ? dash : formatInt(n.view_change)}</b> · 누적 <b>{isDeletedContestNovel(n) ? dash : formatInt(n.View)}</b> · 추천비 <b>{formatRatio(n.like_to_view_ratio, 2)}</b>{daily ? <> · 초반 <b>{formatRatio(n.EarlyRetentionRate ?? null, 0)}</b> · 최신 <b>{formatRatio(n.RecentRetentionRate ?? null, 0)}</b></> : null}</p>
+        <p>{n.award ? <><AwardText award={n.award} />&nbsp;· </> : null}{n.AuthorName || '(작자 미상)'}{daily && n.is_veteran != null ? (n.is_veteran ? '\u00a0· 기성' : '\u00a0· 신인') : ''}&nbsp;· {formatInt(n.Eps)}화</p>
+        <p>{deltaLabel.replace(' ', '\u00a0')}&nbsp;<b>{isDeletedContestNovel(n) || (daily && n.daily_rank == null) ? dash : formatInt(n.view_change)}</b>&nbsp;· 누적&nbsp;<b>{isDeletedContestNovel(n) ? dash : formatInt(n.View)}</b>&nbsp;· 추천비&nbsp;<b>{formatRatio(n.like_to_view_ratio, 2)}</b>{daily ? <>&nbsp;· 초반&nbsp;<b>{formatRatio(n.EarlyRetentionRate ?? null, 0)}</b>&nbsp;· 최신&nbsp;<b>{formatRatio(n.RecentRetentionRate ?? null, 0)}</b></> : null}</p>
         <TagLinks tags={n.Tags} highlighted={hit} onSelect={onTag} />
       </div>
     </div>

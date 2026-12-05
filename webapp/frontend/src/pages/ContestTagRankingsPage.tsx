@@ -228,7 +228,7 @@ function CumulativeContestTags() {
       <div className="rank-mrow__rank"><span className={`rank-num${r.Rank <= 3 ? ' is-top' : ''}`}>{r.Rank}</span></div>
       <div className="rank-mrow__main">
         <span className="rank-title">{r.tag}</span>
-        <p>선형 <b>{fmt(r[k('linear')], digits.linear)}</b> · 역순위 <b>{fmt(r[k('inverse')], digits.inverse)}</b> · 로그 <b>{fmt(r[k('log')], digits.log)}</b> · {formatInt(r.count)}회</p>
+        <p>선형&nbsp;<b>{fmt(r[k('linear')], digits.linear)}</b>&nbsp;· 역순위&nbsp;<b>{fmt(r[k('inverse')], digits.inverse)}</b>&nbsp;· 로그&nbsp;<b>{fmt(r[k('log')], digits.log)}</b>&nbsp;· {formatInt(r.count)}회</p>
       </div>
     </div>
   );

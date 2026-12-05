@@ -78,7 +78,6 @@
 .novel-rankings-page {
   --np-showcase-height: clamp(430px, 34vw, 510px);
   gap: 0;
-  padding-top: 0.85rem;
 }
 
 @media (max-width: 991.98px) {
@@ -210,10 +209,6 @@
 }
 
 @media (max-width: 767.98px) {
-  .novel-rankings-page {
-    padding-top: 0.65rem;
-  }
-
   .ranking-showcase-group__header {
     align-items: flex-start;
     flex-direction: column;
@@ -321,7 +316,6 @@
 
 .contest-page {
   gap: 0;
-  padding-top: 0.85rem;
 }
 
 .contest-award-showcase {
@@ -511,7 +505,6 @@
 .tag-rankings-page {
   display: grid;
   gap: 0;
-  padding-top: 0.85rem;
 }
 
 .tag-rankings-page > * + * {

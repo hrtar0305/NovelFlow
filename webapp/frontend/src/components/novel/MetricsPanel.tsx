@@ -81,7 +81,7 @@ export default function MetricsPanel({ points, kind, uploads }: Props) {
     const pad = hi === lo ? 0.5 : Math.max(1, (hi - lo) * 0.1);
     const a = Math.max(0.5, lo - pad);
     const b = hi + pad;
-    const top = 22;
+    const top = 28; // 맨 위 점(최고 순위)의 이름표를 점 위에 달 자리 — 22 였을 때는 아래로 내려가 선과 겹쳤다
     const bottom = RH - (hasOut ? 30 : 12);
     const Y = (r: number) => top + ((r - a) / (b - a || 1)) * (bottom - top);
     const d = linePath(points.map(p => (p.rec ? p.rank : null)), X, Y);
@@ -125,7 +125,7 @@ export default function MetricsPanel({ points, kind, uploads }: Props) {
           return (
             <g key={i}>
               <circle cx={x} cy={y} r={4} className="mx-mark" />
-              <text x={x} y={y < top + 12 ? y + 18 : y - 10} textAnchor={anchor} className="mx-marklabel">{label}</text>
+              <text x={x} y={y - 10 < 12 ? y + 18 : y - 10} textAnchor={anchor} className="mx-marklabel">{label}</text>
             </g>
           );
         })}
@@ -237,20 +237,23 @@ export default function MetricsPanel({ points, kind, uploads }: Props) {
           {/* 순위는 순위가 있는 날로만 요약한다(공모전은 순위 없는 기록이 있다 — rankFirst 설명). 하루도 없으면 순위 부분을 뺀다. */}
           {summary.rankFirst && summary.rankLast ? (
             <>
+              <span className="mx-sum__rank">
               {summary.rankFirst === summary.rankLast
                 ? <>{formatDateKo(summary.rankLast.date)} <b>{summary.rankLast.rank}위</b></>
                 : <>{formatDateKo(summary.rankFirst.date)} <b>{summary.rankFirst.rank}위</b> → {formatDateKo(summary.rankLast.date)} <b>{summary.rankLast.rank}위</b></>}
               {summary.best !== summary.rankFirst && summary.best !== summary.rankLast ? <> · 최고 <b>{summary.best.rank}위</b>({formatDateKo(summary.best.date)})</> : null}
               {kind === 'daily' && summary.days < summary.total ? <> · 순위권 <b>{summary.days}일</b>/{summary.total}일</> : null}
-              <i>|</i>
+              </span>
+              <i>|</i><wbr />
             </>
           ) : null}
-          조회 <b>+{formatMan(summary.d.view)}</b>
-          <i>|</i>추천 <b>{signed(summary.d.like)}</b>
-          <i>|</i>선호 <b>{signed(summary.d.fav)}</b>
-          <i>|</i>회차 <b>{signed(summary.d.eps)}</b>
-          <i>|</i>알람 <b>{signed(summary.d.alr)}</b>
-          {summary.ratio != null ? <><i>|</i>기간 추천비 <b>{formatRatio(summary.ratio, 1)}</b></> : null}
+          {/* 이름과 값은 한 덩어리 — 폰에서 '추천 / +26,315' 처럼 갈라지고 줄 끝에 | 가 남았다(2026-12-05). 끊김은 | 뒤(wbr)에서만. */}
+          <span className="mx-sum__item">조회 <b>+{formatMan(summary.d.view)}</b></span>
+          <i>|</i><wbr /><span className="mx-sum__item">추천 <b>{signed(summary.d.like)}</b></span>
+          <i>|</i><wbr /><span className="mx-sum__item">선호 <b>{signed(summary.d.fav)}</b></span>
+          <i>|</i><wbr /><span className="mx-sum__item">회차 <b>{signed(summary.d.eps)}</b></span>
+          <i>|</i><wbr /><span className="mx-sum__item">알람 <b>{signed(summary.d.alr)}</b></span>
+          {summary.ratio != null ? <><i>|</i><wbr /><span className="mx-sum__item">기간 추천비 <b>{formatRatio(summary.ratio, 1)}</b></span></> : null}
         </p>
       ) : null}
 
