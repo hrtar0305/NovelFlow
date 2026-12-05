@@ -20,7 +20,7 @@ import ColumnConditionEditor from '../components/ranking/ColumnConditionEditor';
 import { applyColumnConditions, contestColumns, describeCondition, type ColumnCondition } from '../utils/columnConditions';
 import { EMPTY_FILTER, activeFilterCount, applyRankingFilter, tagCounts, toggleTag, type RankingFilter } from '../utils/rankingQuery';
 import {
-  AWARD_ORDER, awardTier, hasPrize, CONTEST_DAILY_SORT, CONTEST_DEFAULT_SORT, isDeletedContestNovel, nextContestSort, sortContestNovels,
+  AWARD_ORDER, awardTier, CONTEST_DAILY_SORT, CONTEST_DEFAULT_SORT, isDeletedContestNovel, nextContestSort, sortContestNovels,
   type ContestNovel, type ContestSort, type ContestSortKey,
 } from '../utils/contestNovels';
 import { formatInt, formatRatio } from '../utils/format';
@@ -46,6 +46,9 @@ const DAILY_NOTES = [
   { id: 'early', content: <>초반 잔류 = 30화 조회수 ÷ 1화 조회수</> },
   { id: 'recent', content: <>최신 잔류 = 최신화 조회수 ÷ 30화 전 조회수. 최신화는 수집일에 올라온 회차를 뺀 가장 최근 회차입니다.</> },
 ];
+
+/** 2026~ 시상대 자리: 탑툰상이 없어져 옛 탑툰상 자리(4)와 그 오른쪽 작은 두 칸(5·6)을 같은 크기 두 장(4 · 4b)으로, 아래 5칸(7~11)은 그대로. */
+const PODIUM_2026 = ['1', '2', '3', '4', '4b', '7', '8', '9', '10', '11'];
 
 const toShowcase = (year: string, n: ContestNovel, stat: ReactNode, jump: number | null = null): ShowcaseItem => ({
   id: n.ID, href: `/contests/${year}/novels/${n.ID}`, title: n.Title || '(제목 없음)', cover: n.ThumbnailURL,
@@ -164,14 +167,20 @@ export default function ContestPage() {
   const isPending = deferredFilter !== filter || deferredWinners !== winnersOnly || deferredCareer !== career || deferredConds !== conds;
 
   // 쇼케이스 — 날짜 선택 바로 아래라 고른 날짜를 따른다(사용자 검토 2026-10-03, 일간 랭킹과 같은 규칙).
-  // · 수상작이 있으면 시상대 배치: 2025 는 API(운영자 지정 순서), 2026 수상 발표 뒤에는 그날 표의 수상작.
-  // · 2026 수상 발표 전(본선만 있는 기간 포함 — 사용자 2026-11-12): 일간 랭킹과 같은 상위 5 + 급상승 5 를 그날 표에서 고른다
-  //   (목록 응답에 일간 순위·변동이 다 있다). 본선은 수상 열·'수상작만'에만 나온다.
-  const prized = useMemo(() => hasPrize(rows), [rows]);
-  const awardShowcase = !daily || prized;
-  const showcaseItems = useMemo(() => (awardShowcase ? [...(daily ? rows.filter(n => !!n.award) : showcase)]
-    .sort((a, b) => ((AWARD_ORDER[a.award ?? ''] ?? 99) - (AWARD_ORDER[b.award ?? ''] ?? 99)) || ((b.View ?? -1) - (a.View ?? -1)))
-    .slice(0, 11) : []), [showcase, rows, daily, awardShowcase]);
+  // · 시상대 배치: 2025 는 모든 날짜에서 API(운영자 지정 순서). 2026 은 수상 발표일(`awardedOn`)부터 그날 표의 수상작 —
+  //   대상 · 최우수상 고정, 나머지 7자리는 그 밖의 수상작(본선 제외)을 그날 일간 조회수순(사용자 2026-12-05).
+  // · 2026 발표일 전 날짜(본선만 있는 기간 포함 — 사용자 2026-11-12): 일간 랭킹과 같은 상위 5 + 급상승 5 를 그날 표에서 고른다
+  //   (목록 응답에 일간 순위·변동이 다 있다). 수상 · 본선은 표(제목 아래)와 '수상작만'에 나온다.
+  //   날짜 없이 들어온 첫 로딩은 최신일로 리다이렉트되므로 발표 뒤로 본다(일간 뼈대가 비치지 않게).
+  const awardShowcase = !daily || (!!cfg.awardedOn && (!dateParam || dateParam >= cfg.awardedOn));
+  const showcaseItems = useMemo(() => {
+    if (!awardShowcase) return [];
+    const byAward = (a: ContestNovel, b: ContestNovel) => ((AWARD_ORDER[a.award ?? ''] ?? 99) - (AWARD_ORDER[b.award ?? ''] ?? 99)) || ((b.View ?? -1) - (a.View ?? -1));
+    if (!daily) return [...showcase].sort(byAward).slice(0, 11);
+    const won = rows.filter(n => !!n.award && n.award !== '본선');
+    const fixed = won.filter(n => n.award === '대상' || n.award === '최우수상').sort(byAward);
+    return [...fixed, ...sortContestNovels(won.filter(n => !fixed.includes(n)), CONTEST_DAILY_SORT, true).slice(0, 7)];
+  }, [showcase, rows, daily, awardShowcase]);
   const dailyShowcase = useMemo(() => {
     if (awardShowcase) return { top: [], movers: [] };
     const ranked = rows.filter(n => n.daily_rank != null).sort((a, b) => a.daily_rank! - b.daily_rank!);
@@ -271,10 +280,10 @@ export default function ContestPage() {
 
       {!mobile && showcaseItems.length > 0 ? (
         <section className="contest-award-showcase showcase-section" aria-label="수상작">
-          <div className="contest-award-showcase__grid">
+          <div className={`contest-award-showcase__grid${daily ? ' contest-award-showcase__grid--2026' : ''}`}>
             {showcaseItems.map((n, i) => (
               <Link key={`${n.ID}-award`} to={`/contests/${year}/novels/${n.ID}`}
-                className={`media-rank-card media-rank-card--poster media-rank-card--link contest-award-poster contest-award-poster--podium-${i + 1}`}
+                className={`media-rank-card media-rank-card--poster media-rank-card--link contest-award-poster contest-award-poster--podium-${daily ? PODIUM_2026[i] : i + 1}`}
                 aria-label={`${n.Title || '공모전 작품'} 상세 보기`}>
                 <div className="media-rank-card__cover">
                   <NovelCover url={n.ThumbnailURL} title={n.Title} imageClassName="media-rank-card__cover-image" />

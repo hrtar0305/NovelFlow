@@ -158,18 +158,29 @@
   font-size: 0.9rem !important;
 }
 
+/* 1위(세로 두 칸) 카드는 2~5위의 두 배 높이라 글자 · 여백 · 블러 꼬리를 한 단계 키워 중심을 잡는다. */
+.novel-rankings-page .media-rank-card--split:is(.media-rank-card--rank-1, .media-rank-card--mover-1) .media-rank-card__overlay {
+  --fade-h: 4rem;
+  padding: 0.88rem 0.92rem 0.9rem;
+}
+.novel-rankings-page .media-rank-card--split:is(.media-rank-card--rank-1, .media-rank-card--mover-1) .media-rank-card__title,
+.novel-rankings-page .media-rank-card--split:is(.media-rank-card--rank-1, .media-rank-card--mover-1) .media-rank-card__title a {
+  font-size: 1.02rem !important;
+}
+
 .novel-rankings-page .media-rank-card--poster .media-rank-card__meta,
 .novel-rankings-page .media-rank-card--split .media-rank-card__meta {
   font-size: var(--np-fs-micro) !important;
-  color: rgba(247, 248, 251, 0.82) !important;
+  color: var(--np-on-image-soft) !important;
 }
 
 /* 작가는 왼쪽, 점수는 오른쪽. 알약 배경 없이 맨 텍스트. */
 .novel-rankings-page .media-rank-card--poster .mini-kpi {
+  display: block; /* inline-flex 면 말줄임(…)이 안 붙고 글자가 잘리기만 한다 */
   padding: 0;
   border-radius: 0;
   background: none !important;
-  color: rgba(247, 248, 251, 0.82) !important;
+  color: var(--np-on-image-soft) !important;
   font-weight: 600;
   text-shadow: none;
   font-variant-numeric: tabular-nums;
@@ -328,6 +339,15 @@
   align-items: stretch;
 }
 
+/* 좁은 데스크톱(992~1199px): 30:12 비율대로면 아랫줄 작은 칸이 140px 아래로 줄어 제목이 상 칩을 덮었다 — 높이를 1200px 폭의
+   값 근처로 고정한다(min-height 로 하면 aspect-ratio 가 그만큼 폭을 넓혀 화면 밖으로 넘친다). 991px 아래는 파일 끝 2열 규칙. */
+@media (min-width: 992px) and (max-width: 1199.98px) {
+  .contest-award-showcase__grid {
+    aspect-ratio: auto;
+    height: 29rem;
+  }
+}
+
 .contest-award-poster {
   min-height: 0;
   border-radius: var(--np-radius-lg);
@@ -353,6 +373,22 @@
   grid-column: 23 / 27;
   grid-row: 1 / 9;
 }
+
+/* 2026~ 시상대(ContestPage PODIUM_2026): 탑툰상이 없어 오른쪽 위를 4번과 같은 크기 두 장(4 · 4b)으로 두고, 세로로 긴 그 두 장이
+   표지(2:3)를 덜 자르도록 대상 폭을 15% 줄여 그만큼 넓힌다 — 최우수상 두 장은 폭 그대로, 아랫줄 5칸은 늘어난 오른쪽을 고르게
+   나눈다(사용자 2026-12-05). 간격을 더한 폭이 칸 수에 비례하므로 70열이어야 이 비율의 경계가 모두 정수다
+   (대상 20 · 최우수상 14 · 4번 11 · 아랫줄 10칸). 행은 위의 기본 규칙 그대로. */
+.contest-award-showcase__grid--2026 { grid-template-columns: repeat(70, minmax(0, 1fr)); }
+.contest-award-showcase__grid--2026 .contest-award-poster--podium-1 { grid-column: 1 / 21; }
+.contest-award-showcase__grid--2026 .contest-award-poster--podium-2 { grid-column: 21 / 35; }
+.contest-award-showcase__grid--2026 .contest-award-poster--podium-3 { grid-column: 35 / 49; }
+.contest-award-showcase__grid--2026 .contest-award-poster--podium-4 { grid-column: 49 / 60; }
+.contest-award-showcase__grid--2026 .contest-award-poster--podium-4b { grid-column: 60 / 71; grid-row: 1 / 9; }
+.contest-award-showcase__grid--2026 .contest-award-poster--podium-7 { grid-column: 21 / 31; }
+.contest-award-showcase__grid--2026 .contest-award-poster--podium-8 { grid-column: 31 / 41; }
+.contest-award-showcase__grid--2026 .contest-award-poster--podium-9 { grid-column: 41 / 51; }
+.contest-award-showcase__grid--2026 .contest-award-poster--podium-10 { grid-column: 51 / 61; }
+.contest-award-showcase__grid--2026 .contest-award-poster--podium-11 { grid-column: 61 / 71; }
 
 .contest-award-poster--podium-5 {
   grid-column: 27 / 31;
@@ -399,48 +435,32 @@
 }
 
 .contest-award-poster .media-rank-card__meta {
-  margin-top: 0.48rem;
-  color: rgba(248, 251, 255, 0.9) !important;
+  color: var(--np-on-image-soft) !important;
 }
 
-.contest-award-poster--podium-5 .media-rank-card__overlay,
-.contest-award-poster--podium-6 .media-rank-card__overlay,
-.contest-award-poster--podium-7 .media-rank-card__overlay,
-.contest-award-poster--podium-8 .media-rank-card__overlay,
-.contest-award-poster--podium-9 .media-rank-card__overlay,
-.contest-award-poster--podium-10 .media-rank-card__overlay {
-  padding: 0.72rem;
-}
+/* 시상대 크기별 위계(데스크톱): 대상 > 최우수상 > 우수상 세로 칸 > 작은 칸. 태블릿(2열)은 칸 폭이 같아 하나로 둔다(아래).
+   대상은 모서리가 둥근 큰 카드라 여백·블러 꼬리도 크게, 작은 칸(162x152)은 제목 한 줄 · 여백 · 블러 꼬리를 줄여 표지를 드러낸다 —
+   제목 두 줄 + 작가 + 조회수 + 위로 88px 블러가 표지를 다 덮었다(2026-12-05 디자인 검수, 잘린 제목은 표 · 상세에 있다). */
+@media (min-width: 992px) {
+  .contest-award-poster--podium-1 .media-rank-card__overlay { --fade-h: 4.5rem; padding: 1rem 1.05rem 1.02rem; }
+  .contest-award-poster--podium-1 .media-rank-card__meta { font-size: var(--np-fs-meta) !important; }
+  .contest-award-poster--podium-1 .media-rank-card__title,
+  .contest-award-poster--podium-1 .media-rank-card__title a { font-size: clamp(1.16rem, 1.45vw, 1.34rem) !important; }
+  .contest-award-poster--podium-2 .media-rank-card__title,
+  .contest-award-poster--podium-2 .media-rank-card__title a,
+  .contest-award-poster--podium-3 .media-rank-card__title,
+  .contest-award-poster--podium-3 .media-rank-card__title a { font-size: 1.08rem !important; }
+  .contest-award-poster--podium-4 .media-rank-card__title,
+  .contest-award-poster--podium-4 .media-rank-card__title a,
+  .contest-award-poster--podium-4b .media-rank-card__title,
+  .contest-award-poster--podium-4b .media-rank-card__title a { font-size: 0.95rem !important; }
 
-.contest-award-poster--podium-5 .media-rank-card__title,
-.contest-award-poster--podium-5 .media-rank-card__title a,
-.contest-award-poster--podium-6 .media-rank-card__title,
-.contest-award-poster--podium-6 .media-rank-card__title a,
-.contest-award-poster--podium-7 .media-rank-card__title,
-.contest-award-poster--podium-7 .media-rank-card__title a,
-.contest-award-poster--podium-8 .media-rank-card__title,
-.contest-award-poster--podium-8 .media-rank-card__title a,
-.contest-award-poster--podium-9 .media-rank-card__title,
-.contest-award-poster--podium-9 .media-rank-card__title a,
-.contest-award-poster--podium-10 .media-rank-card__title,
-.contest-award-poster--podium-10 .media-rank-card__title a,
-.contest-award-poster--podium-11 .media-rank-card__title,
-.contest-award-poster--podium-11 .media-rank-card__title a {
-  font-size: 0.88rem !important;
-}
-
-.contest-award-poster--podium-1 .media-rank-card__title,
-.contest-award-poster--podium-1 .media-rank-card__title a {
-  font-size: clamp(1.16rem, 1.45vw, 1.34rem) !important;
-}
-
-.contest-award-poster--podium-2 .media-rank-card__title,
-.contest-award-poster--podium-2 .media-rank-card__title a,
-.contest-award-poster--podium-3 .media-rank-card__title,
-.contest-award-poster--podium-3 .media-rank-card__title a,
-.contest-award-poster--podium-4 .media-rank-card__title,
-.contest-award-poster--podium-4 .media-rank-card__title a {
-  font-size: 1.08rem !important;
+  :is(.contest-award-poster--podium-5, .contest-award-poster--podium-6, .contest-award-poster--podium-7, .contest-award-poster--podium-8, .contest-award-poster--podium-9, .contest-award-poster--podium-10, .contest-award-poster--podium-11) .media-rank-card__overlay { --fade-h: 1.7rem; padding: 0.42rem 0.6rem 0.5rem; }
+  :is(.contest-award-poster--podium-5, .contest-award-poster--podium-6, .contest-award-poster--podium-7, .contest-award-poster--podium-8, .contest-award-poster--podium-9, .contest-award-poster--podium-10, .contest-award-poster--podium-11) .media-rank-card__title,
+  :is(.contest-award-poster--podium-5, .contest-award-poster--podium-6, .contest-award-poster--podium-7, .contest-award-poster--podium-8, .contest-award-poster--podium-9, .contest-award-poster--podium-10, .contest-award-poster--podium-11) .media-rank-card__title a { font-size: var(--np-fs-meta) !important; -webkit-line-clamp: 1; }
+  :is(.contest-award-poster--podium-5, .contest-award-poster--podium-6, .contest-award-poster--podium-7, .contest-award-poster--podium-8, .contest-award-poster--podium-9, .contest-award-poster--podium-10, .contest-award-poster--podium-11) .media-rank-card__meta { margin-top: 0.2rem; }
+  :is(.contest-award-poster--podium-5, .contest-award-poster--podium-6, .contest-award-poster--podium-7, .contest-award-poster--podium-8, .contest-award-poster--podium-9, .contest-award-poster--podium-10, .contest-award-poster--podium-11) .media-rank-card__rank.contest-award-chip { top: 0.45rem; left: 0.45rem; }
+  :is(.contest-award-poster--podium-5, .contest-award-poster--podium-6, .contest-award-poster--podium-7, .contest-award-poster--podium-8, .contest-award-poster--podium-9, .contest-award-poster--podium-10, .contest-award-poster--podium-11) .novel-cover-mask__reveal { top: 0.45rem; right: 0.45rem; }
 }
 
 /* 공모전 쇼케이스: 태블릿 구간(768~991px)이 비어 있어 데스크톱 30열 모자이크가
@@ -466,6 +486,13 @@
   .contest-award-showcase__grid > .contest-award-poster--podium-1 {
     grid-column: 1 / span 2 !important;
   }
+
+  /* 2열은 칸 폭이 같으니 글자 크기도 하나(대상만 크게). 가로로 긴 칸이라 2:3 표지 맨 위만 보여 얼굴이 잘렸다 — 조금 내려 잡는다. */
+  .contest-award-poster .media-rank-card__title,
+  .contest-award-poster .media-rank-card__title a { font-size: 0.95rem !important; }
+  .contest-award-poster--podium-1 .media-rank-card__title,
+  .contest-award-poster--podium-1 .media-rank-card__title a { font-size: 1.14rem !important; }
+  .contest-award-poster .media-rank-card__cover-image { object-position: center 20%; }
 
   /* 1위가 2칸을 차지하므로 나머지가 짝수면 마지막 카드가 한 칸만 채우고 옆이 빈다
      (쇼케이스는 최대 11개라 10개일 때 발생). 그때만 가로로 늘린다. */

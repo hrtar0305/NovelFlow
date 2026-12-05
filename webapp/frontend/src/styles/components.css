@@ -77,6 +77,7 @@
   flex-direction: column;
   overflow: hidden;
   border-radius: var(--np-radius-lg);
+  container-type: inline-size; /* 아래 작가·수치 줄이 카드 폭으로 한 줄/두 줄을 정한다 */
 }
 
 /* 표지는 카드 전체를 채운다. 제목·작가·점수는 그 위 하단 띠에 얹히고,
@@ -98,53 +99,50 @@
   object-position: center top;
 }
 
-/* 표지 위 하단 띠. 위치·여백은 '표지 아래 본문'이었을 때와 같게 유지한다. */
+/* 표지 위 하단 띠. 카드 바닥에 붙고 글자만큼만 자란다 — 제목이 한 줄이면 띠도 낮다(2026-12-05 디자인 검수).
+   --fade-h 는 띠 위로 블러가 옅어지며 올라가는 길이(카드 크기별로 pages.css 가 바꾼다). */
 .media-rank-card--poster .media-rank-card__overlay {
+  --fade-h: 2.8rem;
   position: relative;
   z-index: 1;
   display: flex;
   flex-direction: column;
   flex: 0 0 auto;
   margin-top: auto;
-  padding: 0.72rem 0.78rem 0.8rem;
+  padding: 0.68rem 0.78rem 0.76rem;
   pointer-events: none;
 }
 
-/* 글자 뒤의 그라데이션 블러. 위쪽은 흐림이 0이고 아래로 갈수록 짙어져
-   표지와 글자 영역의 경계가 드러나지 않는다. */
+/* 글자 뒤의 그라데이션 블러. 띠 위 --fade-h 구간에서 흐림·어둡기가 0 에서 올라와 경계가 안 보이고,
+   글자가 시작하는 띠 윗변부터는 늘 0.64 이상이다 — 흰 표지 위 흰 제목도 대비 6:1 이상(옛 방식은 % 정지점이라
+   띠 높이가 바뀌면 제목 자리 농도가 따라 흔들렸고, 위로 88px 를 덮어 작은 칸은 표지가 다 가려졌다). */
 .media-rank-card--poster .media-rank-card__overlay::before {
   content: '';
   position: absolute;
-  /* 띠를 글자 블록보다 훨씬 위에서 시작한다. 이전(-2.4rem)에는 글자 바로 위에서
-     블러가 갑자기 시작해 가로줄이 그어진 것처럼 보였다. */
-  inset: -5.5rem 0 0 0;
+  inset: calc(var(--fade-h) * -1) 0 0 0;
   z-index: -1;
-  backdrop-filter: blur(20px) saturate(1.06);
-  -webkit-backdrop-filter: blur(20px) saturate(1.06);
-  /* 어둡기를 여러 단계로 나눠 올린다. 제목이 놓이는 구간(약 58%)의 농도는
-     실측 기준으로 잡았다 — 낮으면 밝은 표지에서 제목 대비가 4.5 아래로 떨어진다. */
+  backdrop-filter: blur(16px) saturate(1.06);
+  -webkit-backdrop-filter: blur(16px) saturate(1.06);
   background: linear-gradient(
     180deg,
-    rgba(8, 9, 12, 0) 0%,
-    rgba(8, 9, 12, 0.06) 18%,
-    rgba(8, 9, 12, 0.2) 34%,
-    rgba(8, 9, 12, 0.48) 48%,
-    rgba(8, 9, 12, 0.66) 60%,
-    rgba(8, 9, 12, 0.78) 74%,
-    rgba(8, 9, 12, 0.82) 88%,
-    rgba(8, 9, 12, 0.86) 100%
+    rgba(8, 9, 12, 0) 0,
+    rgba(8, 9, 12, 0.22) calc(var(--fade-h) * 0.5),
+    rgba(8, 9, 12, 0.64) var(--fade-h),
+    rgba(8, 9, 12, 0.88) 100%
   );
-  /* 블러 세기도 같이 서서히 올라와야 윗변이 직선으로 보이지 않는다. */
-  -webkit-mask-image: linear-gradient(
-    180deg, transparent 0%, rgba(0, 0, 0, 0.12) 20%,
-    rgba(0, 0, 0, 0.4) 40%, rgba(0, 0, 0, 0.75) 58%, #000 76%);
-  mask-image: linear-gradient(
-    180deg, transparent 0%, rgba(0, 0, 0, 0.12) 20%,
-    rgba(0, 0, 0, 0.4) 40%, rgba(0, 0, 0, 0.75) 58%, #000 76%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, rgba(0, 0, 0, 0.18) calc(var(--fade-h) * 0.4), #000 var(--fade-h));
+  mask-image: linear-gradient(180deg, transparent 0, rgba(0, 0, 0, 0.18) calc(var(--fade-h) * 0.4), #000 var(--fade-h));
 }
 
-.media-rank-card--mover .media-rank-card__overlay {
-  padding: 0.72rem;
+/* 표지 가장자리 — 흰 표지(라이트)·검은 표지(다크)가 바탕에 녹아 카드 윤곽이 사라졌다. 글자색 10% 안쪽 선이라 두 테마 모두 맞는다. */
+.media-rank-card--poster::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--np-text-primary) 10%, transparent);
+  pointer-events: none;
 }
 
 /* 표지 위에 남는 유일한 요소. 배경이 표지 이미지라 두 테마 모두 어두운 칩을 쓴다. */
@@ -167,6 +165,9 @@
   backdrop-filter: blur(8px);
 }
 
+/* 표지 보기 버튼을 왼쪽 칩과 같은 높이 · 같은 모서리 여백에 둔다(전에는 0.5rem 이라 칩보다 살짝 위에 떴다). */
+.media-rank-card--poster .novel-cover-mask__reveal { top: 0.6rem; right: 0.6rem; }
+
 /* 상승 칩은 빨강 바탕 흰 글자(▲135). 표지 위라 두 테마 모두 같은 색이다. */
 .media-rank-card--mover .media-rank-card__rank {
   min-width: 0;
@@ -187,28 +188,34 @@
   color: var(--np-on-image);
   font-size: 0.9rem;
   font-weight: 800;
-  line-height: 1.42;
-  /* 제목 길이가 제각각이라 두 줄로 고정해야 카드 높이가 맞는다. */
+  line-height: 1.3;
+  /* 두 줄까지, 아래(작가·수치 줄)에 붙인다. 두 줄 자리를 늘 비워 두던 때는 한 줄 제목이 붕 떠 빈 줄이 생겼다(2026-12-05). */
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  min-height: 2.84em;
   word-break: keep-all;
 }
 
-.media-rank-card--mover .media-rank-card__title,
-.media-rank-card--mover .media-rank-card__title a {
-  line-height: 1.28;
-}
-
+/* 작가·수치 줄은 내용 길이가 아니라 카드 폭으로 모양을 정한다. 줄바꿈을 허용했더니 이름·수치가 긴 카드만 두 줄이 돼
+   제목이 밀려 올라가, 같은 크기 카드끼리 글자 위치가 제각각이었다(2026-12-05). 넓은 카드는 늘 한 줄(긴 작가명은 말줄임),
+   좁은 카드는 두 줄이다(아래 @container). */
 .media-rank-card--poster .media-rank-card__meta {
-  margin-top: 0.42rem;
+  margin-top: 0.32rem;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: space-between;
   align-items: baseline;
-  gap: 0.75rem;
+  gap: 0.5rem;
+}
+
+/* 시상대 작은 칸(170px 이하)은 '조회 1,003,173' 이 길어 한 줄이면 작가가 두세 글자로 잘린다. 일간 쇼케이스는 수치가 짧아
+   1024px(약 156px)에서도 한 줄로 두어 오른쪽 급상승(한 줄)과 높이를 맞추고, 그보다 좁을 때만 두 줄이다. */
+@container (max-width: 140px) {
+  .media-rank-card--poster .media-rank-card__meta { flex-direction: column; align-items: flex-start; gap: 0.06rem; }
+}
+@container (max-width: 170px) {
+  .contest-award-poster .media-rank-card__meta { flex-direction: column; align-items: flex-start; gap: 0.06rem; }
 }
 
 .mini-kpi {
@@ -302,7 +309,7 @@
 
 /* 해제된 표지 위의 "가리기" 버튼은 그림을 가리지 않게 옅게 두고 hover 시 드러낸다 */
 .novel-cover-mask--revealed .novel-cover-mask__reveal {
-  opacity: 0.45;
+  opacity: 0.7;
 }
 
 .novel-cover-mask--revealed:hover .novel-cover-mask__reveal,
