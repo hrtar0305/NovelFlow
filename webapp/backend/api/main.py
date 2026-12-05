@@ -91,9 +91,9 @@ def _env_ids(var_name: str) -> list[str]:
     return [s.strip() for s in os.environ.get(var_name, '').split(',') if s.strip()]
 
 # 공모전 수상작 ID. 우선순위 순서대로 상을 정의한다(`_get_contest_award` 가 앞에서부터 본다).
-# 환경변수는 `{접두}_IDS_{연도}` — 2026 수상작은 발표 후 같은 이름 규칙(…_IDS_2026)으로 넣는다. 그 전에는 비어 있다.
+# 환경변수는 `{접두}_IDS_{연도}`. 성인상은 2026 에 생긴 상(상금 500만 — 우수상 1,000만과 특별상 200만 사이, 전체 응모작 대상).
 _AWARD_ENV = {'대상': 'GRAND_PRIZE', '최우수상': 'TOP_EXCELLENCE_AWARD', '탑툰상': 'TOPTOON_AWARD',
-              '우수상': 'WINNER_AWARD', '특별상': 'SPECIAL_AWARD', '본선': 'FINALIST'}
+              '우수상': 'WINNER_AWARD', '성인상': 'ADULT_AWARD', '특별상': 'SPECIAL_AWARD', '본선': 'FINALIST'}
 CONTEST_AWARDS = {y: {k: set(_env_ids(f'{v}_IDS_{y}')) for k, v in _AWARD_ENV.items()} for y in (2025, 2026)}
 CONTEST_SHOWCASE_IDS_2025 = _env_ids('CONTEST_SHOWCASE_IDS_2025')
 
