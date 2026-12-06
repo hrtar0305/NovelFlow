@@ -382,13 +382,18 @@ def _is_blocked_novel(novel_id) -> bool:
 
 
 def _reject_if_blocked(novel_id) -> None:
-    """차단된 소설의 단건·트렌드 조회를 막는다.
+    """차단된 소설의 단건·트렌드 조회를 막는다. 소설 ID 를 받는 엔드포인트는 모두 여기를 지난다.
 
     403이 아니라 404를 쓴다. 403은 "여기 뭔가 있는데 가렸다"는 신호가 되므로,
     존재하지 않는 소설과 구별되지 않게 한다. 목록에서 지워도 상세 URL이 열리면
     필터의 의미가 없다.
+
+    숫자가 아닌 ID 도 404 다. 소설 행의 ID 는 노벨피아 작품 번호뿐이고, 같은 테이블의 특수 항목
+    (`RSNAP#<날짜>` · `STATS#<날짜>` 등)은 Date 가 날짜라 추이 API 의 날짜 범위 조회에 그대로 걸린다.
+    막지 않으면 `RSNAP%23<날짜>` 로 그날 스냅샷(성인작 ID · 순위)과 지운 태그 이름이 통째로 나온다.
     """
-    if _is_blocked_novel(novel_id):
+    normalized = _normalize_novel_id(novel_id)
+    if not (normalized.isascii() and normalized.isdigit()) or _is_blocked_novel(novel_id):
         raise HTTPException(status_code=404, detail="Novel not found")
 
 
@@ -511,6 +516,41 @@ def _tag_stats_without_blocked(date: str, scores_log: dict, counts_total: dict,
             if score_sum is not None:
                 score_sum.pop(tag, None)
     return scores_log, counts_total, counts_top100, score_sum, score_total
+
+
+# 구 3-track 공모전 태그 집계(`TAG_STATS#`)의 지표별 소설 하나당 가중치 — 적재 식과 같다
+# (contests/2025/contest_detail_parser/consolidate_contest_data.py `_calculate_and_store_tag_stats`, n = 그날 항목 수).
+_CONTEST_TAG_WEIGHTS = {
+    'TagCounts': lambda rank, n: 1,
+    'TagWeightedScoresInverseLinear': lambda rank, n: n - rank + 1,
+    'TagWeightedScoresInverseRank': lambda rank, n: 1 / rank,
+    'TagWeightedScoresLogarithmic': lambda rank, n: 1 / math.log(rank + 1),
+}
+
+
+def _contest_tag_stats_without_adult(stats: dict, rows: list[dict]) -> dict:
+    """`TAG_STATS#` 에서 성인작 기여분을 뺀다 — `_tag_stats_without_blocked` 의 공모전 구 3-track 판.
+
+    네 지표가 모두 소설 단위 단순 합이라 뺄셈이 성립한다. n 은 읽은 행 수로 갈음한다 — 목적은 점수 정확도가 아니라
+    성인작에만 달린 태그 이름을 목록에서 없애는 것이다. 빼서 개수가 0 이하가 된 태그는 지운다.
+    rows 는 그날 공모전 행(ID · Tags · IsAdult · Rank). 판정은 `_is_adult_item`(차단 목록 ∪ IsAdult).
+    """
+    blocked = _adult_blocklist()
+    out = {key: _convert_decimals(dict(stats.get(key) or {})) for key in _CONTEST_TAG_WEIGHTS}   # Decimal − float 는 TypeError
+    n = len(rows)
+    for row in rows:
+        rank = row.get('Rank')
+        if not isinstance(rank, int) or rank <= 0 or not _is_adult_item(row, blocked):
+            continue
+        for tag in row.get('Tags') or []:
+            for key, weight in _CONTEST_TAG_WEIGHTS.items():
+                if tag in out[key]:
+                    out[key][tag] = out[key][tag] - weight(rank, n)
+    for tag, count in list(out['TagCounts'].items()):
+        if count <= 0:
+            for values in out.values():
+                values.pop(tag, None)
+    return out
 
 
 def _attach_top_novels(rows: list[dict], items: list[dict], rank_key: str) -> None:
@@ -1476,6 +1516,9 @@ def get_contest_tags_by_date(year: int, date: str, response: Response):
         item = db_response.get('Item')
         if not item:
             raise HTTPException(status_code=404, detail="No tag statistics found for the given date.")
+        if HIDE_ADULT_CONTENT:
+            rows = _fetch_all_contest_items(date, '#i, #g, #a, #k', {'#i': 'ID', '#g': 'Tags', '#a': 'IsAdult', '#k': 'Rank'}, tbl)
+            item = _contest_tag_stats_without_adult(item, rows)
 
         scores_linear = item.get('TagWeightedScoresInverseLinear', {})
         scores_inverse = item.get('TagWeightedScoresInverseRank', {})
