@@ -409,17 +409,13 @@ html { scrollbar-color: var(--np-border-strong) var(--np-canvas); }
 .detail-head__body > .award-text { margin-bottom: 6px; font-size: 0.875rem; }
 .rank-title--muted { color: var(--np-text-faint); font-weight: 500; }
 .contest-award-poster .media-rank-card__rank.contest-award-chip {
-  display: inline-flex; align-items: center; height: 1.65rem; padding: 0 0.6rem; border-radius: 13px;
-  border: 1px solid rgba(255, 255, 255, 0.14); background-color: rgba(10, 11, 14, 0.66); color: var(--np-on-image); font-size: 0.75rem; font-weight: 800;
-  box-shadow: 0 1px 3px rgba(8, 9, 12, 0.28); /* 흰 표지 위 은색 최우수상 칩의 윤곽 */
+  display: inline-flex; align-items: center; height: auto; min-width: 0; padding: 3px 7px 2px; border: 0; border-radius: 3px;
+  background-color: rgba(10, 11, 14, 0.82); color: var(--np-on-image); font-size: 0.75rem; font-weight: 800; line-height: 1.25; letter-spacing: 0.01em;
 }
-/* 수상 칩: 금 · 은 · 동 단색 채움(그라데이션 · 테두리 없이 색으로만) + 같은 계열 짙은 글자. 본선 등은 기본 어두운 칩. */
+/* 수상 칩: 표의 머리말(AwardText)과 같은 꼴 — 대상 · 최우수상은 코랄 채움, 나머지 상은 어두운 칩에 코랄 글자, 본선은 흰 글자(2026-12-06). */
 .contest-award-poster .media-rank-card__rank.contest-award-chip--grand,
-.contest-award-poster .media-rank-card__rank.contest-award-chip--top,
-.contest-award-poster .media-rank-card__rank.contest-award-chip--mid { border-color: transparent; }
-.contest-award-poster .media-rank-card__rank.contest-award-chip--grand { background-color: var(--np-award-1); color: var(--np-on-award-1); }
-.contest-award-poster .media-rank-card__rank.contest-award-chip--top { background-color: var(--np-award-2); color: var(--np-on-award-2); }
-.contest-award-poster .media-rank-card__rank.contest-award-chip--mid { background-color: var(--np-award-3); color: var(--np-on-award-3); }
+.contest-award-poster .media-rank-card__rank.contest-award-chip--top { background-color: var(--np-award-mark); color: var(--np-on-award-mark); }
+.contest-award-poster .media-rank-card__rank.contest-award-chip--mid { color: var(--np-award-mark-on-image); }
 .detail-head__contest { color: var(--np-text-secondary); }
 .detail-head__contest b { font-weight: 700; }
 
@@ -679,7 +675,7 @@ html { scrollbar-color: var(--np-border-strong) var(--np-canvas); }
 .rank-sub { margin-left: 0.3rem; font-size: 0.75rem; color: var(--np-text-faint); }
 
 /* ── 2026 결산 버튼(ContestHeader) — 날짜 보기(작품 / 태그)와 떨어진 제목 아래 버튼 하나. 전체 폭 띠는 왼쪽 색 막대와
-   양 끝으로 벌어진 글자 사이 빈 폭이 어색했다(사용자 2026-12-06). 금색 원 안 트로피는 수상 칩과 같은 금색. ── */
+   양 끝으로 벌어진 글자 사이 빈 폭이 어색했다(사용자 2026-12-06). 원 안 트로피는 수상 칩과 같은 코랄. ── */
 .recap-link { display: inline-flex; align-self: flex-start; align-items: center; gap: 9px; width: fit-content; height: 40px; margin: 0.15rem 0 0; padding: 0 18px 0 7px;
   border: 1px solid var(--np-border-strong); border-radius: 20px; background: var(--np-surface-alt);
   color: var(--np-text-heading); font-size: 0.875rem; font-weight: 700; letter-spacing: -0.01em; text-decoration: none; white-space: nowrap;
@@ -687,4 +683,4 @@ html { scrollbar-color: var(--np-border-strong) var(--np-canvas); }
 .recap-link:hover, .recap-link:focus-visible { border-color: var(--np-text-heading); background: var(--np-surface-raised); color: var(--np-text-heading); }
 .recap-link + .showcase-section { margin-top: 0.75rem; } /* 쇼케이스는 위 여백이 없다 — 버튼 아래 12px(18px 는 넓었다, 2026-12-06) */
 .recap-link__mark { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%;
-  background: var(--np-award-1); color: var(--np-on-award-1); }
+  background: var(--np-award-mark); color: var(--np-on-award-mark); }

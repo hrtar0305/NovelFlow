@@ -1263,6 +1263,9 @@ def get_contest_showcase(year: int, response: Response):
             latest_items = future_latest.result()
             previous_items = future_previous.result() if future_previous else []
 
+        # 성인작은 고르기 전에 뺀다 — 고른 뒤 정책이 빼면 11칸 시상대에 빈칸이 생긴다(2025 탑툰상, 2026-12-06).
+        blocked = _adult_blocklist()
+        latest_items = [item for item in latest_items if not _is_adult_item(item, blocked)]
         previous_item_by_id = {item['ID']: item for item in previous_items}
         item_by_id = {item['ID']: item for item in latest_items}
         item_by_raw_id = {item['ID'].replace('NOVEL#', ''): item for item in latest_items}
