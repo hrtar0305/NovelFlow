@@ -12,6 +12,7 @@ import MetricsSection from '../components/novel/MetricsSection';
 import { retentionNums } from '../components/novel/retention';
 import { buildMetricPoints } from '../utils/metricSeries';
 import { useUploads } from '../hooks/useUploads';
+import ContestPhases from '../components/contest/ContestPhases';
 
 /**
  * 공모전 작품 상세(2026-09-30 개편) — 일간 작품 상세와 같은 머리·섹션 문법.
@@ -32,7 +33,8 @@ const ContestNovelDetailPage = () => {
 
 const ContestNovelDetailBody = () => {
   const { year = LATEST_CONTEST_YEAR, novelId } = useParams<{ year: string; novelId: string }>();
-  const daily = contestConfig(year).headline === 'daily';
+  const cfg = contestConfig(year);
+  const daily = cfg.headline === 'daily';
   const data = useContestNovelData(year, novelId);
   const { trendData, dataStart, details, error } = data;
 
@@ -69,7 +71,7 @@ const ContestNovelDetailBody = () => {
     award ? <AwardText award={award} /> : null,
     veteran === true ? '기성 작가' : veteran === false ? '신인 작가' : null,
     // 최신 수집이 자리표시(삭제·비공개 등)면 알린다 — 수치는 직전 정상 수집일 것이거나 비어 있다.
-    details.is_unavailable ? `최근 수집에서 열리지 않음${details.values_date ? `(수치는 ${formatDateKo(details.values_date)} 기준)` : ''}` : null,
+    details.is_unavailable ? `최근 수집 때 열리지 않음${details.values_date ? `(수치는 ${formatDateKo(details.values_date)} 기준)` : ''}` : null,
   ].filter(Boolean);
   // 참가작이면 모두 다는 공모전 배지는 이 화면에서 정보가 아니다.
   const headDetails = { ...details, badges: (details.badges ?? []).filter(b => !CONTEST_COMMON_BADGES.has(b)) };
@@ -93,7 +95,13 @@ const ContestNovelDetailBody = () => {
         ]}
       />
 
-      <MetricsSection {...data} fetchRange={data.fetchTrendData} kind="contest" points={points} uploads={uploads} />
+      <MetricsSection {...data} fetchRange={data.fetchTrendData} kind="contest" points={points} uploads={uploads} events={cfg.events} />
+
+      {/* 구간별 표(2026~) — 공모전 전체 기간을 따로 받아 일정 구간으로 나눈다. */}
+      {cfg.phases && novelId && data.maxDate ? (
+        <ContestPhases year={year} novelId={novelId} phases={cfg.phases} novelDates={data.novelAvailableDatesSet}
+          last={format(data.maxDate, 'yyyy-MM-dd')} daily={daily} />
+      ) : null}
 
     </div>
   );

@@ -43,7 +43,7 @@ const EMPTY_TEXT: Record<Tab, string> = {
 };
 
 // 각주는 탭마다 그 표의 열 순서대로, 값의 식 한 줄씩(태그 랭킹과 같은 글귀 — 2026-10-18).
-const SCORE_NOTE = "인기 점수 = 이 태그 작품들의 랭킹 점수 합 ÷ 그날 순위 작품 전체의 랭킹 점수 합. 랭킹 점수는 노벨피아가 매긴 일간 랭킹 점수(랭킹 표의 '점수').";
+const SCORE_NOTE = "인기 점수 = 이 태그 작품들의 랭킹 점수 합 ÷ 그날 순위권 작품 전체의 랭킹 점수 합. 랭킹 점수는 노벨피아가 매긴 일간 랭킹 점수(랭킹 표의 '점수').";
 const BOTH_ENDS = `첫날과 마지막 날 모두 작품 ${MIN_WORKS}편 이상인 태그.`;
 const notesFor = (tab: Tab, N: number | null | undefined): { id: string; content: ReactNode }[] => {
   switch (tab) {
@@ -53,13 +53,13 @@ const notesFor = (tab: Tab, N: number | null | undefined): { id: string; content
         { id: 'chg', content: `변화 = 마지막 날 인기 점수 − 첫날 인기 점수. 상승 ${pctp(SHARE_MIN_CHANGE)} 이상, 하락 ${pctp(-SHARE_MIN_CHANGE)} 이하.` }];
     case 'spikes':
       return [{ id: 'elig', content: BOTH_ENDS }, { id: 'score', content: SCORE_NOTE },
-        { id: 'spike', content: `치솟은 폭 = 기간 최고 − 첫날·마지막 날 중 높은 쪽. ${pctp(SPIKE_MIN_SHARE)} 이상이고, 마지막 날 − 첫날이 그 폭의 절반 안인 태그.` }];
+        { id: 'spike', content: `치솟은 폭 = 기간 최고 − 첫날과 마지막 날 중 높은 쪽. ${pctp(SPIKE_MIN_SHARE)} 이상이고, 마지막 날 − 첫날이 그 폭의 절반 이하인 태그.` }];
     case 'entered':
       return [{ id: 'elig', content: `첫날 집계에 없고(작품 2편 미만) 마지막 날 작품 ${MIN_WORKS}편 이상인 태그.` }, { id: 'score', content: SCORE_NOTE }];
     case 'left':
       return [{ id: 'elig', content: `첫날 작품 ${MIN_WORKS}편 이상이고 마지막 날 집계에 없는(작품 2편 미만) 태그.` }, { id: 'score', content: SCORE_NOTE }];
     case 'zones':
-      return [{ id: 'elig', content: '첫날과 마지막 날의 구역이 다른 태그. 어느 한쪽이 경계면 제외.' },
+      return [{ id: 'elig', content: '첫날과 마지막 날의 구역이 다른 태그. 어느 한쪽이 문턱(기준선 근처)이면 제외.' },
         { id: 'zone', content: zoneNoteText(N) }, { id: 'share', content: shareNoteText(N) }];
   }
 };
@@ -186,10 +186,10 @@ export default function TagTrendsPage() {
 
   const trendRow = (t: TagTrend, facts: ReactNode) => (
     <div className="rank-mrow rank-mrow--plain">
-      <div className="rank-mrow__main">{tagCell(t.tag)}<p>{facts}</p></div>
+      <div className="rank-mrow__main">{tagCell(t.tag)}<p className="mrow-facts">{facts}</p></div>
     </div>
   );
-  const common = { rowKey: (r: { tag: string }) => r.tag, rowHeight: 52, expandedKey: openTag, expandOnMobile: true, emptyText: EMPTY_TEXT[tab] };
+  const common = { rowKey: (r: { tag: string }) => r.tag, rowHeight: 52, expandedKey: openTag, expandOnMobile: true, emptyText: EMPTY_TEXT[tab], notes };
 
   const table = () => {
     switch (tab) {
@@ -198,22 +198,22 @@ export default function TagTrendsPage() {
         return <RankTable<TagTrend> {...common} ariaLabel={TAB_LABEL[tab]} rows={sorted(lists[tab], tab === 'risers')} columns={trendCols}
           sort={sort} onSort={onSort}
           onToggleRow={t => toggle(t.tag)} renderExpanded={t => expand(t.tag)}
-          renderMobileRow={t => trendRow(t, <>인기&nbsp;{shares(t.first.score, t.last.score)}&nbsp;<b>{pctp(t.shareChange)}</b>&nbsp;· 작품&nbsp;{t.first.count} → {t.last.count}</>)} />;
+          renderMobileRow={t => trendRow(t, <><span>인기&nbsp;{shares(t.first.score, t.last.score)}&nbsp;<b>{pctp(t.shareChange)}</b></span><span>작품&nbsp;{t.first.count}&nbsp;→ {t.last.count}</span></>)} />;
       case 'spikes':
         return <RankTable<TagTrend> {...common} ariaLabel={TAB_LABEL[tab]} rows={lists.spikes} columns={spikeCols}
           onToggleRow={t => toggle(t.tag)} renderExpanded={t => expand(t.tag)}
-          renderMobileRow={t => trendRow(t, <>{formatRatio(t.first.score)} → 최고&nbsp;{formatRatio(t.peak.score)}({formatDateKo(t.peak.date)}) → {formatRatio(t.last.score)}&nbsp;· <b>{pctp(t.spike)}</b></>)} />;
+          renderMobileRow={t => trendRow(t, <><span>{formatRatio(t.first.score)} → 최고&nbsp;{formatRatio(t.peak.score)}({formatDateKo(t.peak.date)}) → {formatRatio(t.last.score)}</span><span><b>{pctp(t.spike)}</b></span></>)} />;
       case 'zones':
         return <RankTable<ZoneMove> {...common} ariaLabel={TAB_LABEL[tab]} rows={lists.zones} columns={zoneCols}
           onToggleRow={m => toggle(m.tag)} renderExpanded={m => expand(m.tag)}
           renderMobileRow={m => (
-            <div className="rank-mrow rank-mrow--plain"><div className="rank-mrow__main">{tagCell(m.tag)}<p><ZoneName zone={m.from} none={'구역\u00a0없음'} /> → <ZoneName zone={m.to} none={'구역\u00a0없음'} />&nbsp;· 100위&nbsp;안&nbsp;비율&nbsp;<b>{topShare(m.first, series?.ranked_total?.[0])} → {topShare(m.last, N)}</b></p></div></div>
+            <div className="rank-mrow rank-mrow--plain"><div className="rank-mrow__main">{tagCell(m.tag)}<p className="mrow-facts"><span><ZoneName zone={m.from} none={'구역\u00a0없음'} /> → <ZoneName zone={m.to} none={'구역\u00a0없음'} /></span><span>100위&nbsp;안&nbsp;비율&nbsp;<b>{topShare(m.first, series?.ranked_total?.[0])} → {topShare(m.last, N)}</b></span></p></div></div>
           )} />;
       default:
         return <RankTable<TagEdge> {...common} ariaLabel={TAB_LABEL[tab]} rows={lists[tab]} columns={edgeCols(tab)}
           onToggleRow={e => toggle(e.tag)} renderExpanded={e => expand(e.tag, e.lastSeen)}
           renderMobileRow={e => (
-            <div className="rank-mrow rank-mrow--plain"><div className="rank-mrow__main">{tagCell(e.tag)}<p><b>{rank(e.rank)}</b>&nbsp;· 인기&nbsp;{formatRatio(e.score)}&nbsp;· 작품&nbsp;{e.count}</p></div></div>
+            <div className="rank-mrow rank-mrow--plain"><div className="rank-mrow__main">{tagCell(e.tag)}<p className="mrow-facts"><span><b>{rank(e.rank)}</b></span><span>인기&nbsp;{formatRatio(e.score)}</span><span>작품&nbsp;{e.count}</span></p></div></div>
           )} />;
     }
   };
@@ -241,7 +241,7 @@ export default function TagTrendsPage() {
         meta={first && last && first !== last ? `수집일 ${windowDates.length}일` : '\u00a0'} />
 
       {first && last && crossesSampleChange(first, last) ? (
-        <p className="period-warn">2025-07-21에 수집 범위가 300편 → 500편으로 바뀌어 이 기간의 작품 수는 견줄 수 없습니다(인기 점수는 비율이라 견줄 만함).</p>
+        <p className="period-warn">2025년 7월 21일에 수집 범위가 300편에서 500편으로 바뀌어 이 기간의 작품 수는 비교할 수 없습니다(인기 점수는 비율이라 비교할 수 있습니다).</p>
       ) : null}
 
       <TabBar<Tab> ariaLabel="목록" value={tab} onChange={t => { setTab(t); setOpenTag(null); }}
@@ -249,8 +249,8 @@ export default function TagTrendsPage() {
 
       {error ? <p className="empty-line">{error} <button type="button" className="link-button" onClick={() => setRetry(n => n + 1)}>다시 시도</button></p>
         : loading && !series ? <SkeletonRows />
-        : tooLong ? <p className="empty-line">기간은 첫날과 마지막 날이 {MAX_SPAN_DAYS}일 이내로 떨어지게 골라 주세요.</p>
-        : tooShort ? <p className="empty-line">기간 안에 수집일이 2일 이상 있어야 견줄 수 있습니다.</p>
+        : tooLong ? <p className="empty-line">기간은 최대 {MAX_SPAN_DAYS}일까지 고를 수 있습니다.</p>
+        : tooShort ? <p className="empty-line">기간 안에 수집일이 2일 이상 있어야 비교할 수 있습니다.</p>
         : <Stale loading={loading}>{table()}</Stale>}
 
       {!error && series ? <Footnotes notes={notes} /> : null}

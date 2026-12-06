@@ -13,12 +13,14 @@ import type { AnalysisReport, ReportWork, ReportLeaver, TagCombo, DiagnoseWork }
 const pct = (v: number | null | undefined, digits = 0) => (v != null ? `${(v * 100).toFixed(digits)}%` : '–');
 const rankText = (v: number | null | undefined) => (v != null ? `${formatInt(Math.round(v))}위` : '–');
 
-const Section = ({ title, note, nums, foot, children }: { title: string; note?: string; nums?: InlineNum[]; foot?: ReactNode; children: ReactNode }) => (
-  <section className="an-sec">
+/** defs = 섹션 끝 용어 풀이 [이름, 설명]. '{이름} = {설명}. …'을 한 문단에 이어 쓰던 것을 이름 | 설명 한 줄씩으로(2026-12-06 사용자 —
+ *  등호 구조가 보기 싫고, 세로로 쌓으면 구분점도 필요 없다). 설명은 등호 없이 읽히는 말로 쓴다. */
+const Section = ({ id, title, note, nums, defs, children }: { id: string; title: string; note?: string; nums?: InlineNum[]; defs?: [string, ReactNode][]; children: ReactNode }) => (
+  <section className="an-sec" id={id}>
     <h2>{title}{note ? <span className="an-h3-note">{note}</span> : null}</h2>
     {nums ? <InlineNums items={nums} /> : null}
     {children}
-    {foot ? <p className="an-sec__foot">{foot}</p> : null}
+    {defs ? <dl className="an-defs">{defs.map(([t, d]) => [<dt key={`${t}-t`}>{t}</dt>, <dd key={`${t}-d`}>{d}</dd>])}</dl> : null}
   </section>
 );
 
@@ -54,17 +56,21 @@ export const FlowSection = ({ report }: { report: AnalysisReport }) => {
   const { entrants, leavers, totals, entrants_basis: b } = report;
   const list = (items: ReactNode[]) => <ol className="an-list">{items}</ol>;
   return (
-    <Section title="새로 들어온 작품과 빠진 작품"
+    <Section id="an-flow" title="새로 들어온 작품과 빠진 작품"
       nums={[
         { label: '들어온 작품', value: `${formatInt(totals.entrants)}편` },
         { label: '그중 처음 진입', value: `${formatInt(totals.first_entrants)}편` },
         { label: '빠진 작품', value: `${formatInt(totals.leavers)}편` },
         { label: '마지막 날 목록', value: `${formatInt(totals.end_works)}편` },
       ]}
-      foot={<>들어온 작품 = 마지막 날 목록에 있고 첫날 없던 작품 · 빠진 작품 = 첫날 있고 마지막 날 없는 작품 · 처음 진입 = 수집 시작({formatDateDot(b.first_collected)}) 뒤 처음 목록에 든 작품</>}>
+      defs={[
+        ['들어온 작품', '마지막 날 목록에 있고 첫날에는 없던 작품'],
+        ['빠진 작품', '첫날 목록에 있고 마지막 날에는 없는 작품'],
+        ['처음 진입', `수집 시작(${formatDateDot(b.first_collected)}) 뒤 처음 목록에 든 작품`],
+      ]}>
       <div className="an-split">
         <div>
-          <h3>새로 들어온 작품 <span className="an-h3-note">지금 순위순</span></h3>
+          <h3>새로 들어온 작품 <span className="an-h3-note">현재 순위순</span></h3>
           {entrants.length === 0 ? <Empty>이 기간에 새로 들어온 작품이 없습니다.</Empty> : list(entrants.map((n: ReportWork) => (
             <li key={n.id}>
               <span className="an-list__rank">{rankText(n.rank)}</span>
@@ -94,14 +100,18 @@ export const PaceSection = ({ report }: { report: AnalysisReport }) => {
   const p = report.pace;
   const f = (v: number | null) => (v != null ? `${v.toFixed(1)}화` : '–');
   return (
-    <Section title="회차가 많이 올라온 작품"
+    <Section id="an-pace" title="회차가 많이 올라온 작품"
       nums={[
         { label: '회차 늘어난 작품', value: `${formatInt(p.growing)}편` },
         { label: '회차 그대로', value: `${formatInt(p.flat)}편` },
       ]}
-      foot="늘어난 회차 = 마지막 날 회차 − 첫날 회차 · 주당 = 늘어난 회차 ÷ 관측 일수 × 7 · 회차 그대로 = 완결 · 휴재를 가르지 않음">
+      defs={[
+        ['늘어난 회차', '마지막 날 회차에서 첫날 회차를 뺀 수'],
+        ['주당', '늘어난 회차를 관측 일수로 나눠 7을 곱한 값'],
+        ['회차 그대로', '마지막 날 회차가 첫날과 같은 작품(완결과 휴재를 구분하지 않음)'],
+      ]}>
       {p.top.length === 0 ? <Empty>이 기간에 회차가 늘어난 작품이 없습니다.</Empty> : (
-        <Table head={['지금 순위', '제목', '늘어난 회차', '주당', '전체 회차']} num={[2, 3, 4]}
+        <Table head={['현재 순위', '제목', '늘어난 회차', '주당', '전체 회차']} num={[2, 3, 4]}
           rows={p.top.map(n => ({
             key: n.id,
             cells: [rankText(n.rank), <Work key="w" id={n.id} title={n.title} author={n.author} />, `+${formatInt(n.added_eps)}`, f(n.per_week), `${formatInt(n.eps)}화`],
@@ -129,18 +139,18 @@ export const RatioSection = ({ report }: { report: AnalysisReport }) => {
     </ol>
   ));
   return (
-    <Section title="조회 대비 추천이 많은 작품"
-      nums={[{ label: '견준 작품', value: `${formatInt(r.counted)}편` }]}
-      foot={<>기간 추천비 = 기간 추천 증가 ÷ 기간 조회 증가(조회 증가 {formatInt(r.floor_delta_view)} 이상인 작품만)</>}>
+    <Section id="an-ratio" title="조회 대비 추천이 많은 작품"
+      nums={[{ label: '비교 대상', value: `${formatInt(r.counted)}편` }]}
+      defs={[['기간 추천비', `기간 추천 증가를 기간 조회 증가로 나눈 값(조회 증가 ${formatInt(r.floor_delta_view)} 이상인 작품만)`]]}>
       <div className="an-split">
-        <div><h3>지금 100위 안</h3>{list(r.top)}</div>
-        <div><h3>지금 100위 밖</h3>{list(r.hidden)}</div>
+        <div><h3>현재 100위 안</h3>{list(r.top)}</div>
+        <div><h3>현재 100위 밖</h3>{list(r.hidden)}</div>
       </div>
     </Section>
   );
 };
 
-// ── 작품 하나를 같은 순위대와 견주기 ─────────────────────────────────────────
+// ── 같은 순위대 작품과 비교 ─────────────────────────────────────────
 
 const DIAGNOSE_METRICS: { key: keyof DiagnoseWork; label: string; fmt: (v: number) => string }[] = [
   { key: 'score', label: '점수', fmt: v => formatInt(Math.round(v)) },
@@ -160,15 +170,18 @@ const median = (vs: number[]) => {
 
 export const DiagnoseSection = ({ report }: { report: AnalysisReport }) => {
   const [q, setQ] = useState('');
-  const [pickedId, setPickedId] = useState<string | null>(null);
+  // undefined = 아직 고르지 않음 → 예시(기간 평균 순위가 가장 높은 작품). 빈 입력창만으로는 무엇을 하는 곳인지 드러나지 않았다(2026-12-06).
+  // null = '선택 해제'로 비운 상태.
+  const [pickedId, setPickedId] = useState<string | null | undefined>(undefined);
   const { works, quartiles } = report.diagnose;
+  const example = useMemo(() => works.reduce<DiagnoseWork | null>((a, w) => (w.band != null && (!a || w.avg_rank < a.avg_rank) ? w : a), null), [works]);
 
   const hits = useMemo(() => {
     const t = q.trim();
     if (!t) return [];
     return works.filter(w => (w.title ?? '').includes(t) || (w.author ?? '').includes(t)).slice(0, 8);
   }, [q, works]);
-  const target = useMemo(() => works.find(w => w.id === pickedId) ?? null, [works, pickedId]);
+  const target = useMemo(() => (pickedId === undefined ? example : works.find(w => w.id === pickedId) ?? null), [works, pickedId, example]);
   const peers = useMemo(() => (target?.band != null ? works.filter(w => w.band === target.band) : []), [works, target]);
   const rows = useMemo(() => {
     if (!target || peers.length < 5) return [];
@@ -183,14 +196,17 @@ export const DiagnoseSection = ({ report }: { report: AnalysisReport }) => {
   const band = target?.band != null ? quartiles[target.band] : null;
 
   return (
-    <Section title="작품 하나를 같은 순위대와 견주기"
+    <Section id="an-diagnose" title="같은 순위대 작품과 비교"
       nums={quartiles.map(qt => ({
         label: qt.label,
         value: <span className={target?.band != null && quartiles[target.band] === qt ? 'an-on' : undefined}>평균 {Math.max(1, Math.round(qt.min))}{qt.max ? `~${Math.round(qt.max)}위` : '위~'}</span>,
       }))}
-      foot="순위대 = 이 기간 목록을 기간 평균 순위로 4등분 · 순위대 안 위치 = 같은 순위대에서 이 작품 이상인 작품의 비율">
+      defs={[
+        ['순위대', '이 기간 목록을 평균 순위로 4등분한 구간'],
+        ['순위대 내 위치', '같은 순위대에서 이 작품 이상인 작품의 비율'],
+      ]}>
       <div className="an-search">
-        <input type="search" className="toolbar-search" value={q} onChange={e => setQ(e.target.value)} placeholder="제목 또는 작가" aria-label="견줄 작품 검색" />
+        <input type="search" className="toolbar-search" value={q} onChange={e => setQ(e.target.value)} placeholder="제목 또는 작가" aria-label="비교할 작품 검색" />
         {hits.length > 0 ? (
           <ul className="an-search__hits">
             {hits.map(w => (
@@ -207,11 +223,11 @@ export const DiagnoseSection = ({ report }: { report: AnalysisReport }) => {
         <>
           <p className="an-picked">
             <Work id={target.id} title={target.title} author={target.author} />
-            <span className="an-list__meta">평균 {rankText(target.avg_rank)} · 최고 {rankText(target.best_rank)}{band ? ` · ${band.label} ${formatInt(peers.length)}편과 견줌` : ''}</span>
+            <span className="an-list__meta">{pickedId === undefined ? '예시 · ' : ''}평균 {rankText(target.avg_rank)} · 최고 {rankText(target.best_rank)}{band ? ` · ${band.label} ${formatInt(peers.length)}편과 비교` : ''}</span>
             <button type="button" className="link-button" onClick={() => setPickedId(null)}>선택 해제</button>
           </p>
-          {rows.length === 0 ? <Empty>같은 순위대에 견줄 작품이 부족합니다.</Empty> : (
-            <Table head={['지표', '이 작품', '순위대 중앙값', '순위대 안 위치']} num={[1, 2, 3]}
+          {rows.length === 0 ? <Empty>같은 순위대에 비교할 작품이 부족합니다.</Empty> : (
+            <Table head={['지표', '이 작품', '순위대 중앙값', '순위대 내 위치']} num={[1, 2, 3]}
               rows={rows.map(r => ({ key: r.label, cells: [r.label, <b key="m">{r.mine}</b>, r.med, `상위 ${Math.max(1, Math.round(r.top * 100))}%`] }))} />
           )}
         </>
@@ -220,9 +236,9 @@ export const DiagnoseSection = ({ report }: { report: AnalysisReport }) => {
   );
 };
 
-// ── 함께 달리는 태그 ─────────────────────────────────────────────────────────
+// ── 함께 쓰이는 태그 ─────────────────────────────────────────────────────────
 
-const Combos = ({ rows, unit, date }: { rows: TagCombo[]; unit: string; date: string }) => (rows.length === 0 ? <Empty>함께 달린 횟수가 충분한 조합이 없습니다.</Empty> : (
+const Combos = ({ rows, unit, date }: { rows: TagCombo[]; unit: string; date: string }) => (rows.length === 0 ? <Empty>함께 쓰인 횟수가 충분한 조합이 없습니다.</Empty> : (
   <ol className="an-list an-list--combo">
     {rows.map(c => (
       <li key={c.tags.join('|')}>
@@ -237,10 +253,14 @@ const Combos = ({ rows, unit, date }: { rows: TagCombo[]; unit: string; date: st
 
 /** 기간을 바꿔도 같다 — 마지막 날 목록 하나로 센다. 그래서 제목 옆에 그 날짜를 적는다(아래 끝 문장에만 있으면 기간 값으로 읽혔다). */
 export const TagSection = ({ report }: { report: AnalysisReport }) => (
-  <Section title="함께 달리는 태그" note={`${formatDateDot(report.end)} 목록`}
-    foot="두 태그 배수 = 함께 달린 작품 수 ÷ 우연히 만날 기대값(두 태그 작품 수의 곱 ÷ 목록 편수) · 세 태그 배수 = 그중 가장 강한 두 태그 짝 대비 · 거의 겹치는 짝(같은 말인 태그)은 제외">
+  <Section id="an-tags" title="함께 쓰이는 태그" note={`${formatDateDot(report.end)} 목록`}
+    defs={[
+      ['두 태그 배수', '함께 쓰인 작품 수가 우연히 겹칠 기댓값(두 태그 작품 수의 곱 ÷ 목록 편수)의 몇 배인지'],
+      ['세 태그 배수', '그중 가장 강한 두 태그 짝보다 몇 배인지'],
+      ['뺀 짝', '거의 겹치는 짝(같은 뜻의 태그)'],
+    ]}>
     <div className="an-split">
-      <div><h3>두 태그 <span className="an-h3-note">10편 이상</span></h3><Combos rows={report.tags.pairs} unit="우연의" date={report.end} /></div>
+      <div><h3>두 태그 <span className="an-h3-note">10편 이상</span></h3><Combos rows={report.tags.pairs} unit="기댓값 대비" date={report.end} /></div>
       <div><h3>세 태그 <span className="an-h3-note">6편 이상</span></h3><Combos rows={report.tags.triples} unit="짝 대비" date={report.end} /></div>
     </div>
   </Section>

@@ -156,7 +156,9 @@
   color: var(--np-text-secondary);
 }
 
-.app-header-mobile-menu {
+.app-header-mobile-menu,
+.app-header-mobile-search,
+.app-header-menu-button.app-header-search-button {
   display: none;
 }
 
@@ -188,16 +190,9 @@
   .app-header-mobile-menu {
     display: flex;
     flex-direction: column;
-    gap: 0.45rem;
     width: min(100%, var(--np-content-max));
     margin: 0 auto;
-    padding: 0 1rem 1rem;
-  }
-
-  .app-header-mobile-menu .app-header-search {
-    display: block;
-    max-width: none;
-    margin-left: 0;
+    padding: 0 1rem 0.5rem;
   }
 
 }
@@ -220,6 +215,15 @@
 
   .app-header-search {
     display: none;
+  }
+
+  .app-header-menu-button.app-header-search-button {
+    display: inline-flex;
+  }
+
+  .app-header-mobile-search {
+    display: block;
+    padding: 0 0.75rem 0.75rem;
   }
 
   .page-shell {

@@ -4,7 +4,11 @@ import { formatInt, formatRatio } from '../../utils/format';
 
 const ok = (v?: number | null): v is number => typeof v === 'number' && v >= 0;
 
-/** 잔류율 옆에 흐리게 붙이는 근거: '1화 6,609 → 30화 2,223'. 값이 없으면 비운다. */
+/**
+ * 잔류율 옆에 흐리게 붙이는 근거: '1화 6,609 → 30화 2,223'. 값이 없으면 비운다.
+ * 번호는 노벨피아 회차 목록에 찍힌 실제 'EP.n'이다(크롤러 `_parse_valid_episodes`) — 프롤로그(EP.0)가 있으면 '0화 → 29화'로 나온다.
+ * 자리 이름('1화 → 30화')으로 바꾸지 않는다(사용자 2026-12-06: 실제 화 번호가 맞다).
+ */
 const basis = (aNum?: number | null, aView?: number | null, bNum?: number | null, bView?: number | null) => (
   ok(aNum) && ok(aView) && ok(bNum) && ok(bView)
     ? <span className="detail-head__basis">{formatInt(aNum)}화 {formatInt(aView)} → {formatInt(bNum)}화 {formatInt(bView)}</span>

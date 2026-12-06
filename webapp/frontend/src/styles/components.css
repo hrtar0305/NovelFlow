@@ -26,20 +26,29 @@
   color: inherit;
 }
 
+/* 모바일 메뉴는 가로선으로 가른 목록 — 둥근 상자 · 붉은 채움은 개편 전 문법이 남은 유일한 곳이었다(2026-12-06).
+   현재 화면 표시는 헤더 · 보기 전환과 같은 '진한 글자 + 2px 밑줄'. */
 .mobile-nav-link {
   display: block;
-  padding: 0.8rem 0.95rem;
-  border: 1px solid var(--np-border);
-  border-radius: var(--np-radius-md);
-  background-color: var(--np-surface);
-  color: var(--np-text-primary);
+  padding: 0.8rem 0.1rem;
+  border-bottom: 1px solid var(--np-border);
+  color: var(--np-text-secondary);
   text-decoration: none;
-  font-weight: 700;
+  font-size: 0.9375rem;
+  font-weight: 600;
 }
 
 .mobile-nav-link--active {
-  background-color: var(--np-accent-soft);
   color: var(--np-text-heading);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+.mobile-nav-link--sub {
+  border-bottom: 0;
+  font-size: var(--np-fs-meta);
+  font-weight: 500;
 }
 
 /* 카드(누르는 영역)를 들어 올리면 커서가 아래 가장자리 3px에 있을 때 hover가 풀렸다 걸렸다를
@@ -212,12 +221,13 @@
   gap: 0.5rem;
 }
 
-/* 시상대 작은 칸(170px 이하)은 '조회 1,003,173' 이 길어 한 줄이면 작가가 두세 글자로 잘린다. 일간 쇼케이스는 수치가 짧아
-   1024px(약 156px)에서도 한 줄로 두어 오른쪽 급상승(한 줄)과 높이를 맞추고, 그보다 좁을 때만 두 줄이다. */
+/* 시상대 작은 칸(200px 이하)은 '누적 1,003,173'(2025) · '일간 65,801'(2026) 옆에 두면 작가가 두세 글자로 잘린다(1280px 2026 우수상 칸
+   약 188px에서 다섯 글자 작가명이 잘려 2026-12-06 170 → 200). 일간 쇼케이스는 수치가 짧아 1024px(약 156px)에서도 한 줄로 두어 오른쪽
+   급상승(한 줄)과 높이를 맞추고, 그보다 좁을 때만 두 줄이다. */
 @container (max-width: 140px) {
   .media-rank-card--poster .media-rank-card__meta { flex-direction: column; align-items: flex-start; gap: 0.06rem; }
 }
-@container (max-width: 170px) {
+@container (max-width: 200px) {
   .contest-award-poster .media-rank-card__meta { flex-direction: column; align-items: flex-start; gap: 0.06rem; }
 }
 

@@ -15,7 +15,7 @@ interface ContestHeaderProps {
   meta?: string;
 }
 
-/** 공모전 세 화면 공통 머리: '우주최강 공모전 2025 ▾ ‹ 날짜 ›' + 오른쪽 작품 / 태그 전환 + 데이터 한 줄. */
+/** 공모전 세 화면 공통 머리: '우주최강 공모전 2025 ▾' + 작품 / 태그 전환 + '‹ 날짜 ›' + 데이터 한 줄(끝에 수집 기준 링크). */
 export default function ContestHeader({ year, date, availableDates, onDateChange, onYearChange, view, meta }: ContestHeaderProps) {
   const suffix = date ? `/${date}` : '';
   return (
@@ -29,6 +29,7 @@ export default function ContestHeader({ year, date, availableDates, onDateChange
         ]} />
       }
       meta={meta}
+      sourceLink
     />
   );
 }

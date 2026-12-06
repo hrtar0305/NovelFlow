@@ -51,7 +51,7 @@ export default function EntryTagBoard({ tags, loading, error, worksHref }: {
       {error ? <p className="empty-line">{error}</p>
         : loading && tags.length === 0 ? <SkeletonRows />
         : (
-          <Stale loading={loading}><RankTable ariaLabel="전체 참여작 태그" rows={rows} rowKey={t => t.tag} columns={columns} rowHeight={52}
+          <Stale loading={loading}><RankTable ariaLabel="전체 참여작 태그" notes={notes} rows={rows} rowKey={t => t.tag} columns={columns} rowHeight={52}
             sort={sort} onSort={k => setSort(s => nextSortOf(s, k as EntrySortKey, 'count' as EntrySortKey))}
             expandedKey={open} onToggleRow={t => setOpen(o => (o === t.tag ? null : t.tag))}
             renderExpanded={t => (
@@ -63,7 +63,7 @@ export default function EntryTagBoard({ tags, loading, error, worksHref }: {
             collapseAfter={50} expandOnMobile
             renderMobileRow={t => (
               <div className="rank-mrow rank-mrow--plain"><div className="rank-mrow__main"><span className="rank-title">{t.tag}</span>
-                <p>참여작&nbsp;<b>{formatInt(t.count)}편</b>&nbsp;· {pool}위&nbsp;진입&nbsp;<b>{formatInt(t.entered)}편</b>&nbsp;· 진입률&nbsp;<b>{pct(entryRate(t))}</b></p></div></div>
+                <p className="mrow-facts"><span>참여작&nbsp;<b>{formatInt(t.count)}편</b></span><span>{pool}위&nbsp;진입&nbsp;<b>{formatInt(t.entered)}편</b></span><span>진입률&nbsp;<b>{pct(entryRate(t))}</b></span></p></div></div>
             )}
             emptyText={tags.length === 0 ? '이 날짜의 공모전 데이터가 없습니다.' : '조건에 맞는 태그가 없습니다.'} /></Stale>
         )}

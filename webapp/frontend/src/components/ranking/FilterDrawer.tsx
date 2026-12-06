@@ -109,7 +109,7 @@ export default function FilterDrawer({ open, onClose, filter, onChange, tagStats
               <input value={ruleText} onChange={e => setRuleText(e.target.value)} onKeyDown={e => e.key === 'Enter' && applyRule()}
                 placeholder="(하렘 AND 순애) OR (TS AND NOT BL)" aria-label="태그 조건식" aria-invalid={!!error} />
               <button type="button" className="filter-drawer__rule-apply" onClick={applyRule}>적용</button>
-              <p className={error ? 'filter-drawer__error' : 'filter-drawer__help'}>{error ?? 'AND · OR · NOT · 괄호를 쓸 수 있습니다. 엔터로 적용합니다.'}</p>
+              <p className={error ? 'filter-drawer__error' : 'filter-drawer__help'}>{error ?? 'AND, OR, NOT, 괄호를 쓸 수 있습니다. 엔터로 적용합니다.'}</p>
             </div>
           ) : (
             <>

@@ -24,7 +24,7 @@ export default class ErrorBoundary extends Component<{ children: ReactNode; rese
     if (!this.state.failed) return this.props.children;
     return (
       <div className="page-shell">
-        <p className="empty-line">화면을 그리다 문제가 생겼습니다. <button type="button" className="link-button" onClick={() => window.location.reload()}>다시 시도</button></p>
+        <p className="empty-line">화면을 표시하는 중 문제가 생겼습니다. <button type="button" className="link-button" onClick={() => window.location.reload()}>다시 시도</button></p>
       </div>
     );
   }

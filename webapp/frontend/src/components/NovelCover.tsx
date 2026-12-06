@@ -48,9 +48,9 @@ const NovelCover = ({ url, title, imageClassName, className, placeholder, priori
 
   return (
     <div className={`novel-cover-mask ${masked ? '' : 'novel-cover-mask--revealed'} ${className ?? ''}`.trim()}>
-      {masked && placeholder ? <span className={`novel-cover-ph ${imageClassName ?? ''}`.trim()} style={{ background: coverPlaceholder(url) }} role="img" aria-label={`${title || '소설'} 썸네일(가림)`} /> : <img
+      {masked && placeholder ? <span className={`novel-cover-ph ${imageClassName ?? ''}`.trim()} style={{ background: coverPlaceholder(url) }} role="img" aria-label={`${title || '작품'} 표지(가림)`} /> : <img
         src={url}
-        alt={`${title || '소설'} 썸네일`}
+        alt={`${title || '작품'} 표지`}
         className={imageClassName}
         loading={priority === 'high' ? 'eager' : 'lazy'}
         // React 18 은 fetchPriority 를 모른다 — 소문자 속성으로 그대로 넘긴다.

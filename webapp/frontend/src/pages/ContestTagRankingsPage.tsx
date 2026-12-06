@@ -27,10 +27,10 @@ import { LATEST_CONTEST_YEAR, contestConfig } from '../utils/contest';
 type Mode = 'sum' | 'avg';
 const RANGES = [20, 50, 100];
 const NOTES = [
-  { id: 'lin', content: <>선형 점수 = 작품마다 (전체 작품 수 − 순위 + 1)을 더한 값. 모든 순위를 같은 간격으로 셉니다.</> },
-  { id: 'inv', content: <>역순위 점수 = 작품마다 1 ÷ 순위를 더한 값. 1위에 가까울수록 훨씬 크게 셉니다.</> },
-  { id: 'log', content: <>로그 점수 = 작품마다 1 ÷ ln(순위 + 1)을 더한 값. 상위권을 완만하게 더 셉니다.</> },
-  { id: 'avg', content: <>평균 = 합계 ÷ 등장 횟수. 태그가 달린 작품 한 편이 평균적으로 얼마나 위에 있는지입니다.</> },
+  { id: 'lin', content: <>선형 점수 = 작품마다 (전체 작품 수 − 순위 + 1)을 더한 값. 모든 순위에 같은 간격으로 점수를 줍니다.</> },
+  { id: 'inv', content: <>역순위 점수 = 작품마다 1 ÷ 순위를 더한 값. 1위에 가까울수록 점수가 훨씬 큽니다.</> },
+  { id: 'log', content: <>로그 점수 = 작품마다 1 ÷ ln(순위 + 1)을 더한 값. 상위권에 완만하게 더 큰 점수를 줍니다.</> },
+  { id: 'avg', content: <>평균 = 합계 ÷ 등장 횟수. 태그가 달린 작품 한 편이 평균적으로 얼마나 상위권인지 나타냅니다.</> },
 ];
 
 /** 로그 눈금용 1·2·5 × 10^k 눈금(데이터 범위 안). */
@@ -68,7 +68,7 @@ function DailyContestTags() {
   useEffect(() => {
     getContestAvailableDates(parseInt(year, 10))
       .then(r => setDates(new Set<string>(r.data.available_dates || [])))
-      .catch(() => { setError('조회 가능한 날짜를 불러오지 못했습니다.'); setLoading(false); });
+      .catch(() => { setError('수집일 목록을 불러오지 못했습니다.'); setLoading(false); });
   }, [year]);
 
   useEffect(() => {
@@ -159,7 +159,7 @@ function CumulativeContestTags() {
   useEffect(() => {
     getContestAvailableDates(parseInt(year, 10))
       .then(r => setDates(new Set<string>(r.data.available_dates || [])))
-      .catch(() => { setError('조회 가능한 날짜를 불러오지 못했습니다.'); setLoading(false); });
+      .catch(() => { setError('수집일 목록을 불러오지 못했습니다.'); setLoading(false); });
   }, [year]);
 
   useEffect(() => {
@@ -228,7 +228,7 @@ function CumulativeContestTags() {
       <div className="rank-mrow__rank"><span className={`rank-num${r.Rank <= 3 ? ' is-top' : ''}`}>{r.Rank}</span></div>
       <div className="rank-mrow__main">
         <span className="rank-title">{r.tag}</span>
-        <p>선형&nbsp;<b>{fmt(r[k('linear')], digits.linear)}</b>&nbsp;· 역순위&nbsp;<b>{fmt(r[k('inverse')], digits.inverse)}</b>&nbsp;· 로그&nbsp;<b>{fmt(r[k('log')], digits.log)}</b>&nbsp;· {formatInt(r.count)}회</p>
+        <p className="mrow-facts"><span>선형&nbsp;<b>{fmt(r[k('linear')], digits.linear)}</b></span><span>역순위&nbsp;<b>{fmt(r[k('inverse')], digits.inverse)}</b></span><span>로그&nbsp;<b>{fmt(r[k('log')], digits.log)}</b></span><span>{formatInt(r.count)}회</span></p>
       </div>
     </div>
   );
@@ -265,7 +265,7 @@ function CumulativeContestTags() {
       {error ? <p className="empty-line">{error}</p>
         : loading && tags.length === 0 ? <SkeletonRows />
         : (
-          <Stale loading={loading}><RankTable ariaLabel="공모전 태그 순위" rows={rows} rowKey={r => r.tag} columns={columns} rowHeight={48} collapseAfter={50}
+          <Stale loading={loading}><RankTable ariaLabel="공모전 태그 순위" notes={NOTES} rows={rows} rowKey={r => r.tag} columns={columns} rowHeight={48} collapseAfter={50}
             sort={sort} onSort={onSort} renderMobileRow={mobileRow} onRowHover={r => setHover(r?.tag ?? null)}
             emptyText={tags.length === 0 ? '이 날짜의 태그 랭킹이 없습니다.' : '검색된 태그가 없습니다.'} /></Stale>
         )}
@@ -276,7 +276,7 @@ function CumulativeContestTags() {
           <section className="contest-map">
             <div className="contest-map__head">
               <h2>태그 포지셔닝 맵</h2>
-              <div className="text-toggle" role="radiogroup" aria-label="지도에 보일 태그 수">
+              <div className="text-toggle" role="radiogroup" aria-label="표시할 태그 수">
                 {RANGES.map(n => (
                   <button key={n} type="button" role="radio" aria-checked={range === n} className={range === n ? 'is-on' : undefined} onClick={() => setRange(n)}>상위 {n}</button>
                 ))}

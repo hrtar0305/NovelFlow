@@ -37,11 +37,11 @@ import { LATEST_CONTEST_YEAR, contestConfig, deltaSpan } from '../utils/contest'
  */
 
 const NOTES = [
-  { id: 'crank', content: <>순위 = 공모전 참여 작품을 누적 조회수 순으로 여기서 매긴 순위입니다. 노벨피아 공식 순위가 아닙니다.</> },
+  { id: 'crank', content: <>순위 = 공모전 참여 작품을 누적 조회수 순으로 이 사이트에서 매긴 순위입니다. 노벨피아 공식 순위가 아닙니다.</> },
   { id: 'cview', content: <>조회수 = 직전 수집일보다 누적 조회수가 늘어난 양입니다. 그날 하루의 조회수가 아닙니다.</> },
 ];
 const DAILY_NOTES = [
-  { id: 'crank', content: <>순위 = 일간 조회 순위입니다(같으면 누적 조회수 순). 직전 수집 뒤 새로 등록된 작품은 누적 조회수 전체가 그날 조회이고, 직전 값을 알 수 없는 작품(잠시 비공개였던 작품 등)은 그날 순위에서 뺍니다. 노벨피아 공식 순위가 아닙니다.</> },
+  { id: 'crank', content: <>순위 = 일간 조회 순위입니다(같으면 누적 조회수 순). 직전 수집 뒤 새로 등록된 작품은 누적 조회수 전체가 그날 조회수이고, 직전 값을 알 수 없는 작품(잠시 비공개였던 작품 등)은 그날 순위에서 뺍니다. 노벨피아 공식 순위가 아닙니다.</> },
   { id: 'cview', content: <>일간 조회 = 직전 수집일 자정보다 누적 조회수가 늘어난 양입니다.</> },
   { id: 'early', content: <>초반 잔류 = 30화 조회수 ÷ 1화 조회수</> },
   { id: 'recent', content: <>최신 잔류 = 최신화 조회수 ÷ 30화 전 조회수. 최신화는 수집일에 올라온 회차를 뺀 가장 최근 회차입니다.</> },
@@ -120,7 +120,7 @@ export default function ContestPage() {
     setShowcase([]);
     getContestAvailableDates(y)
       .then(r => { if (!cancelled) setDatesOf({ year, set: new Set<string>(r.data.available_dates || []) }); })
-      .catch(() => { if (!cancelled) { setError('조회 가능한 날짜를 불러오지 못했습니다.'); setLoading(false); } });
+      .catch(() => { if (!cancelled) { setError('수집일 목록을 불러오지 못했습니다.'); setLoading(false); } });
     // 수상작 쇼케이스(2025 — 운영자가 고른 수상작 순서)만 API 로 받는다. 일간 쇼케이스는 표에서 고른다.
     if (contestConfig(year).headline !== 'daily') {
       getContestShowcase(y).then(r => { if (!cancelled) setShowcase(mapRows(r.data.items || [])); }).catch(() => { if (!cancelled) setShowcase([]); });
@@ -260,8 +260,8 @@ export default function ContestPage() {
         {isDeletedContestNovel(n)
           ? <span className="rank-title rank-title--wrap rank-title--muted">삭제된 작품 ({n.ID})</span>
           : <Link to={`/contests/${year}/novels/${n.ID}`} className="rank-title rank-title--wrap">{n.Title || '(제목 없음)'}</Link>}
-        <p>{n.award ? <><AwardText award={n.award} />&nbsp;· </> : null}{n.AuthorName || '(작자 미상)'}{daily && n.is_veteran != null ? (n.is_veteran ? '\u00a0· 기성' : '\u00a0· 신인') : ''}&nbsp;· {formatInt(n.Eps)}화</p>
-        <p>{deltaLabel.replace(' ', '\u00a0')}&nbsp;<b>{isDeletedContestNovel(n) || (daily && n.daily_rank == null) ? dash : formatInt(n.view_change)}</b>&nbsp;· 누적&nbsp;<b>{isDeletedContestNovel(n) ? dash : formatInt(n.View)}</b>&nbsp;· 추천비&nbsp;<b>{formatRatio(n.like_to_view_ratio, 2)}</b>{daily ? <>&nbsp;· 초반&nbsp;<b>{formatRatio(n.EarlyRetentionRate ?? null, 0)}</b>&nbsp;· 최신&nbsp;<b>{formatRatio(n.RecentRetentionRate ?? null, 0)}</b></> : null}</p>
+        <p className="mrow-facts">{n.award ? <span><AwardText award={n.award} /></span> : null}<span>{[n.AuthorName || '(작자 미상)', daily && n.is_veteran != null ? (n.is_veteran ? '기성' : '신인') : null, `${formatInt(n.Eps)}화`].filter(Boolean).join('\u00a0·\u00a0')}</span></p>
+        <p className="mrow-facts"><span>{deltaLabel.replace(' ', '\u00a0')}&nbsp;<b>{isDeletedContestNovel(n) || (daily && n.daily_rank == null) ? dash : formatInt(n.view_change)}</b></span><span>누적&nbsp;<b>{isDeletedContestNovel(n) ? dash : formatInt(n.View)}</b></span><span>추천비&nbsp;<b>{formatRatio(n.like_to_view_ratio, 2)}</b></span>{daily ? <><span>초반&nbsp;<b>{formatRatio(n.EarlyRetentionRate ?? null, 0)}</b></span><span>최신&nbsp;<b>{formatRatio(n.RecentRetentionRate ?? null, 0)}</b></span></> : null}</p>
         <TagLinks tags={n.Tags} highlighted={hit} onSelect={onTag} />
       </div>
     </div>
@@ -293,7 +293,11 @@ export default function ContestPage() {
                   <div className="media-rank-card__title">{n.Title || '(제목 없음)'}</div>
                   <div className="media-rank-card__meta">
                     <span className="mini-kpi">{n.AuthorName || '(작자 미상)'}</span>
-                    <span className="mini-kpi">조회 {formatInt(n.View)}</span>
+                    {/* 2026 은 대표 순위가 일간이라 시상대도 그날 일간 조회(표의 '일간 조회' 열과 같은 값), 2025 는 누적(2026-12-06).
+                        '조회'만 쓰면 어느 쪽인지 몰라 앞에 짧은 이름을 붙인다. */}
+                    <span className="mini-kpi">{daily
+                      ? <>{multi ? `${multi.days}일치` : '일간'} {n.daily_rank == null ? dash : formatInt(n.view_change)}</>
+                      : <>누적 {formatInt(n.View)}</>}</span>
                   </div>
                 </div>
               </Link>
@@ -302,7 +306,8 @@ export default function ContestPage() {
         </section>
       ) : null}
 
-      <RankToolbar filter={filter} onChange={setFilter} count={count} shown={sorted.length} total={rows.length} onOpenFilter={() => setDrawer(true)} />
+      <RankToolbar filter={filter} onChange={setFilter} count={count} shown={sorted.length} total={rows.length} onOpenFilter={() => setDrawer(true)}
+        basis={daily ? '일간 순위 · 전일 대비 조회 증가순' : '누적 조회순'} />
       <AppliedFilters filter={filter} onChange={setFilter} extra={[
         ...(winnersOnly ? [{ key: 'winners', label: <b>수상작만</b>, onClear: () => setWinnersOnly(false) }] : []),
         ...(career !== 'all' ? [{ key: 'career', label: <b>{career === 'veteran' ? '기성 작가' : '신인 작가'}</b>, onClear: () => setCareer('all') }] : []),
@@ -313,7 +318,7 @@ export default function ContestPage() {
         {error ? <p className="empty-line">{error}</p>
           : loading && rows.length === 0 ? <SkeletonRows />
           : (
-            <Stale loading={loading}><RankTable ariaLabel="공모전 작품 순위" /* 2026 은 열이 12개라 992~1100px 에서 제목 칸이 114px 까지 준다 — 그 폭부터 모바일 행 */ compactBelow={daily ? 1100 : 992} rowHeight={84} rows={sorted} rowKey={n => n.ID} columns={columns}
+            <Stale loading={loading}><RankTable ariaLabel="공모전 작품 순위" notes={daily ? DAILY_NOTES : NOTES} /* 2026 은 열이 12개라 992~1100px 에서 제목 칸이 114px 까지 준다 — 그 폭부터 모바일 행 */ compactBelow={daily ? 1100 : 992} rowHeight={84} rows={sorted} rowKey={n => n.ID} columns={columns}
               // 폰에서는 100위까지만 펼쳐 둔다 — 4,700편을 다 그리면 화면 높이가 53만 px 였다(나머지는 '전체 보기').
               collapseAfter={mobile ? 100 : undefined}
               sort={sort} onSort={k => setSort(s => nextContestSort(s, k as ContestSortKey))}

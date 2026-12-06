@@ -85,7 +85,7 @@ export default function AuthorPage() {
     if (r != null) return strongIf('rank', `${formatInt(r)}위`);
     return (
       <span className="author-out" title={n.Ranking != null ? `마지막 기록 ${formatDateKo(n.Date)} ${n.Ranking}위` : undefined}>
-        순위 밖<small>{formatDateKo(n.Date)}{n.Ranking != null ? ` ${formatInt(n.Ranking)}위` : ''}</small>
+        순위권 밖<small>{formatDateKo(n.Date)}{n.Ranking != null ? ` ${formatInt(n.Ranking)}위` : ''}</small>
       </span>
     );
   };
@@ -111,7 +111,7 @@ export default function AuthorPage() {
       <span className="rank-cover"><NovelCover url={n.ThumbnailURL} title={n.Title} imageClassName="rank-cover__img" placeholder /></span>
       <div className="rank-mrow__main">
         <Link to={`/novels/${n.ID}`} className="rank-title rank-title--wrap">{n.Title || '(제목 없음)'}</Link>
-        <p>{formatInt(n.Eps)}화&nbsp;· 조회&nbsp;<b>{formatMan(n.View)}</b>&nbsp;· 선호&nbsp;{formatInt(n.Fav)}&nbsp;· {todayRank(n) != null ? <b>오늘 {todayRank(n)}위</b> : '순위\u00a0밖'}</p>
+        <p className="mrow-facts"><span>{formatInt(n.Eps)}화</span><span>조회&nbsp;<b>{formatMan(n.View)}</b></span><span>선호&nbsp;{formatInt(n.Fav)}</span><span>{todayRank(n) != null ? <b>오늘&nbsp;{todayRank(n)}위</b> : '순위권\u00a0밖'}</span></p>
         <TagLinks tags={n.Tags ?? []} hrefFor={tagHref} />
       </div>
     </div>

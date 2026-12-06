@@ -1,6 +1,7 @@
 import { Fragment, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { useWindowVirtualizer } from '@tanstack/react-virtual';
 import { useMediaQuery } from '../../hooks/useIsMobile';
+import type { Footnote } from '../ui/Footnotes';
 
 export interface RankColumn<T> {
   key: string;
@@ -39,13 +40,16 @@ interface RankTableProps<T> {
   collapseAfter?: number;
   /** 좁은 화면에서도 행을 눌러 펼친다(태그 표 — 모바일 행에 링크가 없어 펼침이 유일한 길이다). 작품 표는 제목 링크가 있어 끈다. */
   expandOnMobile?: boolean;
+  /** 열 주석(표 아래 Footnotes와 같은 것). 좁은 화면에는 머리글이 없어 주석 번호에 닿을 수 없으므로 '열 설명'으로 펼쳐 보인다. */
+  notes?: Footnote[];
 }
 
 const ariaSort = (on: boolean, dir?: 'ascending' | 'descending') => (on ? dir : 'none') as 'ascending' | 'descending' | 'none';
 
 export default function RankTable<T>(props: RankTableProps<T>) {
-  const { rows: allRows, rowKey, columns, sort, onSort, expandedKey, onToggleRow, renderExpanded, expandFrom, renderMobileRow, emptyText, rowHeight = 60, ariaLabel, compactBelow = 768, onRowHover, collapseAfter, expandOnMobile } = props;
+  const { rows: allRows, rowKey, columns, sort, onSort, expandedKey, onToggleRow, renderExpanded, expandFrom, renderMobileRow, emptyText, rowHeight = 60, ariaLabel, compactBelow = 768, onRowHover, collapseAfter, expandOnMobile, notes } = props;
   const [showAll, setShowAll] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
   const collapsed = collapseAfter != null && !showAll && allRows.length > collapseAfter;
   const rows = collapsed ? allRows.slice(0, collapseAfter) : allRows;
   const isMobile = useMediaQuery(`(max-width: ${compactBelow - 0.02}px)`);
@@ -76,6 +80,36 @@ export default function RankTable<T>(props: RankTableProps<T>) {
 
   if (isEmpty) return <p className="empty-line">{emptyText}</p>;
 
+  // 좁은 화면에는 정렬 버튼이 든 머리글이 없다 — 같은 정렬 상태를 고르는 선택 상자와 방향 버튼을 표 위에 둔다.
+  // onSort 는 모든 화면에서 '같은 열 = 방향 뒤집기, 새 열 = 그 열의 기본 방향'이라 둘 다 onSort 하나로 된다.
+  const sortable = onSort ? columns.filter(c => c.sortKey) : [];
+  const sortOn = sortable.some(c => c.sortKey === sort?.key);
+  const toggles = !!onToggleRow && (!isMobile || !!expandOnMobile);
+  const mobileBar = isMobile && (sortable.length > 0 || !!notes?.length) ? (
+    <div className="rank-table__mbar">
+      {sortable.length > 0 ? (
+        <label className="rank-table__msort">
+          <span>정렬</span>
+          <select value={sortOn ? sort!.key : ''} onChange={e => onSort!(e.target.value)}>
+            {sortOn ? null : <option value="" disabled>선택</option>}
+            {sortable.map(c => <option key={c.key} value={c.sortKey}>{typeof c.header === 'string' ? c.header : c.key}</option>)}
+          </select>
+        </label>
+      ) : null}
+      {sortOn ? (
+        <button type="button" className="rank-table__mdir" onClick={() => onSort!(sort!.key)}
+          aria-label={`${sort!.direction === 'ascending' ? '오름차순' : '내림차순'}, 눌러서 순서 바꾸기`}>
+          {sort!.direction === 'ascending' ? '↑ 오름차순' : '↓ 내림차순'}
+        </button>
+      ) : null}
+      {notes?.length ? (
+        <button type="button" className="link-button rank-table__mnotes-btn" aria-expanded={notesOpen} onClick={() => setNotesOpen(o => !o)}>
+          열 설명
+        </button>
+      ) : null}
+    </div>
+  ) : null;
+
   // 누를 수 있는 행은 키보드로도 연다(Tab → Enter/Space). 안의 링크에서 누른 키는 링크가 받는다.
   const rowKeys = (row: T) => (onToggleRow ? {
     tabIndex: 0,
@@ -95,7 +129,13 @@ export default function RankTable<T>(props: RankTableProps<T>) {
 
   return (
     <>
-    <div className="rank-table" role="table" aria-label={ariaLabel} aria-rowcount={allRows.length}>
+    {mobileBar}
+    {mobileBar && notesOpen && notes ? (
+      <ol className="footnotes rank-table__mnotes">
+        {notes.map((n, i) => <li key={n.id}><span className="footnotes__mark">{i + 1}</span>{n.content}</li>)}
+      </ol>
+    ) : null}
+    <div className={`rank-table${toggles ? ' has-toggle' : ''}`} role="table" aria-label={ariaLabel} aria-rowcount={allRows.length}>
       {!isMobile ? (
         <div className="rank-table__head" role="row" style={{ gridTemplateColumns: template }}>
           {columns.map(c => {

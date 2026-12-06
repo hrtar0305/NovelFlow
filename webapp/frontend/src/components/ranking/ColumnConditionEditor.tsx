@@ -28,7 +28,7 @@ export default function ColumnConditionEditor({ columns, value, onChange }: {
           <select aria-label="비교" value={c.op} onChange={e => set(i, { op: e.target.value as ColumnCondition['op'] })}>
             {opsFor(c.key).map(o => <option key={o.op} value={o.op}>{o.label}</option>)}
           </select>
-          <button type="button" className="col-conds__del" aria-label="조건 빼기" onClick={() => onChange(value.filter((_, j) => j !== i))}>×</button>
+          <button type="button" className="col-conds__del" aria-label="조건 삭제" onClick={() => onChange(value.filter((_, j) => j !== i))}>×</button>
         </div>
       ))}
       <button type="button" className="link-button col-conds__add" onClick={add}>+ 조건 추가</button>

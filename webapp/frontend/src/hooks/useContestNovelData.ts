@@ -52,7 +52,7 @@ export const useContestNovelData = (year: string | undefined, novelId: string | 
       setDataStart(format(startOfDay(start), 'yyyy-MM-dd'));
     } catch {
       if (seq !== reqSeq.current) return;
-      setError('트렌드 데이터를 불러오는 데 실패했습니다.');
+      setError('추이 데이터를 불러오지 못했습니다.');
       setTrendData([]);
     } finally {
       if (seq === reqSeq.current) setLoading(false);
@@ -100,7 +100,7 @@ export const useContestNovelData = (year: string | undefined, novelId: string | 
             // `detailsData.Date`가 가장 최근 날짜를 담고 있습니다.
             const novelLastDateStr = detailsData?.Date;
             if (!novelLastDateStr) {
-                setError('소설의 최근 데이터 날짜를 찾을 수 없습니다.');
+                setError('작품의 최근 수집일을 찾을 수 없습니다.');
                 setLoading(false);
                 return;
             }

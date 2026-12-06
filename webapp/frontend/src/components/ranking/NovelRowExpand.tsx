@@ -10,6 +10,7 @@ import { buildMetricPoints, summarizeMetrics, type MetricRow } from '../../utils
 import { contestTrendRow, type ContestTrendRow } from '../../utils/contestNovels';
 import { uploadSummary } from '../../utils/uploads';
 import { rankPath } from '../../utils/sparkline';
+import { contestConfig } from '../../utils/contest';
 
 const WINDOW = 30;
 // 펼침 높이를 줄이려고 선은 넓고 낮게, 제목·기간은 선 왼쪽 작은 이름표로 접었다(2026-10-04).
@@ -99,6 +100,12 @@ export default function NovelRowExpand({ novelId, date, availableDates, synopsis
     return <text x={anchor === 'start' ? X(i) + 8 : Math.min(W - 30, Math.max(24, X(i)))} y={anchor === 'start' ? y + 4 : (y < 16 ? y + 15 : y - 7)} textAnchor={anchor} className="novel-expand__label">{text}</text>;
   };
   const lonely = (i: number) => ranks[i] != null && ranks[i - 1] == null && ranks[i + 1] == null;
+  // 공모전 일정 기준선(작품 상세와 같은 값, 그 기록 앞 칸과의 사이). 자리가 좁아 이름표 없이 선만 — 이름은 선의 title.
+  const evs = cYear && n > 0 ? (contestConfig(cYear).events ?? []).flatMap(e => {
+    if (e.date < points[0].date || e.date > points[n - 1].date) return [];
+    const i = points.findIndex(p => p.date >= e.date);
+    return [{ ...e, x: i > 0 ? (X(i - 1) + X(i)) / 2 : X(0) }];
+  }) : [];
   const text = synopsis ?? (typeof state === 'object' ? [...state.rows].reverse().find(r => r.Synopsis)?.Synopsis ?? null : null);
 
   return (
@@ -110,12 +117,13 @@ export default function NovelRowExpand({ novelId, date, availableDates, synopsis
         </div>
         {d ? (
           <svg width={W} height={H} className="mx-svg novel-expand__svg" role="img" aria-label={`${n}일 순위 추이`}>
+            {evs.map(e => <line key={e.date} x1={e.x} x2={e.x} y1={0} y2={H} className="mx-event"><title>{`${+e.date.slice(5, 7)}.${+e.date.slice(8)} ${e.label}`}</title></line>)}
             <path d={d} className="mx-rankline" />
             {ranks.map((r, i) => (lonely(i) ? <circle key={i} cx={X(i)} cy={Y(r!)} r={2.6} className="mx-rankdot" /> : null))}
             {bestI >= 0 && bestI !== lastI ? <><circle cx={X(bestI)} cy={Y(ranks[bestI]!)} r={3} className="mx-rankdot" />{label(bestI, `최고 ${ranks[bestI]}위`, 'middle')}</> : null}
             {lastI >= 0 ? <><circle cx={X(lastI)} cy={Y(ranks[lastI]!)} r={4} className="mx-mark" />{label(lastI, `${ranks[lastI]}위`, 'start')}</> : null}
           </svg>
-        ) : <p className="novel-expand__none">{contest ? '이 기간에 순위가 매겨진 날이 없습니다.' : '이 기간에 순위권 기록이 없습니다.'}</p>}
+        ) : <p className="novel-expand__none">{contest ? '이 기간에 순위 기록이 없습니다.' : '이 기간에 순위권 기록이 없습니다.'}</p>}
       </div>
       <div className="novel-expand__upload">
         <div className="novel-expand__meta novel-expand__meta--row"><b>연재</b><span>{upSummary}</span></div>

@@ -10,14 +10,14 @@ const CoverMaskToggle = () => {
       type="button"
       onClick={toggleMaskAll}
       className="theme-toggle-btn"
-      aria-pressed={maskAll}
       aria-label={maskAll ? '모든 표지 보기' : '모든 표지 가리기'}
-      title={maskAll ? '모든 표지를 다시 표시합니다' : '성인 여부와 무관하게 모든 표지를 가립니다'}
+      title={maskAll ? '모든 표지를 다시 표시합니다' : '성인 등급과 상관없이 모든 표지를 가립니다'}
     >
       <span className="theme-toggle-btn__icon">
-        {maskAll ? <EyeSlash size={15} /> : <Eye size={15} />}
+        {maskAll ? <Eye size={15} /> : <EyeSlash size={15} />}
       </span>
-      <StableLabel current={maskAll ? '표지 숨김' : '표지 표시'} options={['표지 숨김', '표지 표시']} />
+      {/* 옆 테마 버튼('라이트')처럼 누르면 일어날 일을 쓴다 — '표지 숨김'은 상태로 읽혀 카드의 '표지 보기'와 문법이 달랐다. */}
+      <StableLabel current={maskAll ? '표지 보기' : '표지 가리기'} options={['표지 보기', '표지 가리기']} />
     </button>
   );
 };

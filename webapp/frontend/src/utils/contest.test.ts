@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { deltaSpan } from './contest';
+import { deltaSpan, phaseRows } from './contest';
+import { buildMetricPoints, type MetricRow } from './metricSeries';
 
 describe('deltaSpan — 그날 일간 값이 며칠치인가(직전 수집일부터)', () => {
   const dates = new Set(['2026-10-23', '2026-10-24', '2026-10-26']);
@@ -11,5 +12,39 @@ describe('deltaSpan — 그날 일간 값이 며칠치인가(직전 수집일부
   });
   it('직전 수집이 없으면 null', () => {
     expect(deltaSpan('2026-10-23', dates)).toBeNull();
+  });
+});
+
+describe('phaseRows — 공모전 구간별 표', () => {
+  const phases = [
+    { label: 'A', start: '2026-10-01', end: '2026-10-02' },
+    { label: 'B', start: '2026-10-03', end: '2026-10-05' },
+    { label: 'C', start: '2026-10-06' },
+    { label: 'D', start: '2026-10-09' },
+  ];
+  const rows: MetricRow[] = [
+    { Date: '2026-09-30', Ranking: null, View: 0, Like: 0, Baseline: true },
+    { Date: '2026-10-01', Ranking: 9, View: 100, Like: 10 },
+    { Date: '2026-10-02', Ranking: 5, View: 150, Like: 12 },
+    // 10-03 수집 없음 → 10-04 는 이틀치(+50)이고 B 에 든다
+    { Date: '2026-10-04', Ranking: 3, View: 200, Like: 20 },
+    { Date: '2026-10-05', Ranking: null, View: 260, Like: 21 },
+    { Date: '2026-10-06', Ranking: 7, View: 300, Like: 25 },
+  ];
+  const points = buildMetricPoints(rows, 'collection', '2026-10-01');
+  const up = { '2026-10-01': 1, '2026-10-02': 0, '2026-10-03': 2, '2026-10-04': 0, '2026-10-05': null, '2026-10-06': 1, '2026-10-07': 1 };
+
+  it('증가량 합 · 최고 · 중앙 순위 · 연재한 날, 마지막 구간은 last 에서 끊고 시작 전 구간은 뺀다', () => {
+    const r = phaseRows(points, up, phases, '2026-10-07');
+    expect(r.map(x => x.label)).toEqual(['A', 'B', 'C']);
+    expect(r[0]).toMatchObject({ view: 150, like: 12, best: 5, mid: 7, end: '2026-10-02' });
+    expect(r[0].up).toMatchObject({ days: 2, uploaded: 1 });
+    expect(r[1]).toMatchObject({ view: 110, like: 9, best: 3, mid: 3 });
+    expect(r[1].up).toMatchObject({ days: 3, uploaded: 1, unknown: 1 });
+    expect(r[2]).toMatchObject({ view: 40, like: 4, best: 7, end: '2026-10-07' });
+    expect(r[2].up).toMatchObject({ days: 2, uploaded: 2 });
+  });
+  it('연재 기록을 받는 중이면 up 은 null', () => {
+    expect(phaseRows(points, 'loading', phases, '2026-10-07')[0].up).toBeNull();
   });
 });

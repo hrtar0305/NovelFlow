@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Search as SearchIcon } from 'react-bootstrap-icons';
 import Footnotes, { FootnoteRef } from '../ui/Footnotes';
@@ -7,7 +7,7 @@ import RankTable, { type RankColumn } from '../ranking/RankTable';
 import TagTerrainMap from './TagTerrainMap';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import {
-  DEFAULT_TAG_SORT, MIN_WORKS, ZONE_LABEL, ZONE_ORDER, formatTop, formatTopShare, nextTagSort, shareNoteText, zoneNoteText, sortTags, withZones, zoneCounts, zoneLines,
+  DEFAULT_TAG_SORT, MIN_WORKS, ZONE_LABEL, edgeLabel, ZONE_ORDER, formatTop, formatTopShare, nextTagSort, shareNoteText, zoneNoteText, sortTags, withZones, zoneCounts, zoneLines,
   type DailyTag, type TagSort, type TagSortKey, type ZonedTag, type ZoneKey,
 } from '../../utils/tagZones';
 import { formatInt, formatRatio } from '../../utils/format';
@@ -21,9 +21,16 @@ import { formatInt, formatRatio } from '../../utils/format';
 type Zone = 'all' | ZoneKey;
 type Row = ZonedTag<DailyTag>;
 
+/** 경계 배지('과포화 문턱' + 설명)의 숫자는 그날 N 에 달려 있어 판이 한 번 내려 준다(표 · 폰 행이 따로 N 을 넘기지 않게). */
+const EdgeN = createContext<number | null>(null);
+const EdgeBadge = ({ zone }: { zone: ZoneKey }) => {
+  const e = edgeLabel(useContext(EdgeN), zone);
+  return <span className="zone-edge" title={e.title}>{e.text}</span>;
+};
+
 /** none = 구역이 없을 때 쓸 말(표 칸은 '–', 태그 트렌드의 '구역 이동'은 '구역 없음' — '– → 대세'는 읽히지 않았다) */
 export const ZoneName = ({ zone, edge, none = '–' }: { zone: ZoneKey | null; edge?: boolean; none?: string }) => (zone
-  ? <span className={`zone-name zone-name--${zone}`}><i className="zone-dot" aria-hidden="true" />{ZONE_LABEL[zone]}{edge ? <span className="zone-edge">경계</span> : null}</span>
+  ? <span className={`zone-name zone-name--${zone}`}><i className="zone-dot" aria-hidden="true" />{ZONE_LABEL[zone]}{edge ? <EdgeBadge zone={zone} /> : null}</span>
   : <span className="zone-name zone-name--none">{none}</span>);
 
 interface DailyTagBoardProps {
@@ -64,7 +71,7 @@ export default function DailyTagBoard({
   // 각주 = 열 순서대로 그 값의 식. 숫자는 그날 N 으로 채운다(데일리 500편, 공모전 약 3,000편).
   const notes = useMemo(() => {
     // '일간 500위 안 작품' — 데일리는 랭킹 전체, 공모전은 참여작 중 일간 500위 안(같은 모집단 크기, 2026-10-18).
-    const n = N ? `일간 ${formatInt(N)}위 안 작품` : '순위 작품';
+    const n = N ? `일간 ${formatInt(N)}위 안 작품` : '순위권 작품';
     return [
       { id: 'score', content: <>인기 점수 = 이 태그 작품들의 {scoreLabel} 합 ÷ {n} 전체의 {scoreLabel} 합. {scoreNote}</> },
       { id: 'count', content: <>작품 수 = {n} 중 이 태그를 단 작품 수.</> },
@@ -126,7 +133,7 @@ export default function DailyTagBoard({
       <div className="rank-mrow__rank"><span className={`rank-num${t.Rank <= 3 ? ' is-top' : ''}`}>{t.Rank}</span></div>
       <div className="rank-mrow__main">
         <span className="rank-title">{t.tag}</span>
-        <p>{t.zone ? <><ZoneName zone={t.zone} edge={t.edge} />&nbsp;· </> : null}인기&nbsp;<b>{formatRatio(t.score_share)}</b>&nbsp;· 작품&nbsp;<b>{formatInt(t.count)}</b>&nbsp;· 100위&nbsp;안&nbsp;<b>{formatTop(t)}</b></p>
+        <p className="mrow-facts">{t.zone ? <span><ZoneName zone={t.zone} edge={t.edge} /></span> : null}<span>인기&nbsp;<b>{formatRatio(t.score_share)}</b></span><span>작품&nbsp;<b>{formatInt(t.count)}</b></span><span>100위&nbsp;안&nbsp;<b>{formatTop(t)}</b></span></p>
       </div>
     </div>
   );
@@ -137,7 +144,7 @@ export default function DailyTagBoard({
   const firstLoad = loading && !error && tags.length === 0;
   // 폰에서는 지도를 두지 않는다 — 360px 폭에서는 점과 이름이 겹쳐 읽히지 않고, 구역 칩이 요약을 맡는다(모바일은 PC 의 일부만, 사용자 2026-10-19).
   const map = mobile ? null : ready && hasZones && mapRows.length > 0 ? (
-    <Stale loading={loading}><section className="tag-map" aria-label="태그 지형 지도">
+    <Stale loading={loading}><section className="tag-map" aria-label="태그 분포도">
       <TagTerrainMap rows={mapRows} active={openTag} matches={matches} onPick={pickFromMap} />
     </section></Stale>
   ) : firstLoad ? (
@@ -145,11 +152,15 @@ export default function DailyTagBoard({
   ) : null;
 
   return (
-    <>
+    <EdgeN.Provider value={N}>
       {ready && hasZones ? (
         <Stale loading={loading}><div className="zone-chips" role="radiogroup" aria-label="구역">
           <button type="button" role="radio" aria-checked={zone === 'all'} className={`zone-chip${zone === 'all' ? ' is-on' : ''}`} onClick={() => setZone('all')}>
             <span className="zone-chip__name">전체</span> <span className="zone-chip__n">{formatInt(tags.length)}</span>
+            {/* 세 구역의 합이 전체에 한참 못 미쳤다(201 중 36) — 나머지가 어디 있는지 적는다(2026-12-06). */}
+            <span className="zone-chip__lead" title={`작품 ${MIN_WORKS}편 미만이거나, 흔한 태그(작품 ${lines?.cut ?? '–'}편 이상)도 숨은 강자도 아닌 태그`}>
+              구역 밖 {formatInt(tags.length - ZONE_ORDER.reduce((a, z) => a + counts[z], 0))}
+            </span>
           </button>
           {ZONE_ORDER.map(z => (
             <button key={z} type="button" role="radio" aria-checked={zone === z} className={`zone-chip zone-name--${z}${zone === z ? ' is-on' : ''}`} onClick={() => setZone(zone === z ? 'all' : z)}>
@@ -178,7 +189,7 @@ export default function DailyTagBoard({
       {error ? <p className="empty-line">{error} <button type="button" className="link-button" onClick={() => window.location.reload()}>다시 시도</button></p>
         : firstLoad ? <SkeletonRows />
         : (
-          <Stale loading={loading}><RankTable ariaLabel={ariaLabel} rows={rows} rowKey={t => t.tag} columns={columns} rowHeight={52}
+          <Stale loading={loading}><RankTable ariaLabel={ariaLabel} notes={notes} rows={rows} rowKey={t => t.tag} columns={columns} rowHeight={52}
             sort={sort} onSort={k => setSort(s => nextTagSort(s, k as TagSortKey))}
             {...(renderExpanded ? {
               expandedKey: openTag,
@@ -192,6 +203,6 @@ export default function DailyTagBoard({
         )}
 
       {ready ? <Footnotes notes={notes} /> : null}
-    </>
+    </EdgeN.Provider>
   );
 }

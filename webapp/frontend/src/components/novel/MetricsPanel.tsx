@@ -6,6 +6,7 @@ import { rankTicks, signed, summarizeMetrics, type MetricPoint } from '../../uti
 import { uploadSummary, type UploadDays, type UploadsState } from '../../utils/uploads';
 import { linePath } from '../../utils/sparkline';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import type { ContestEvent } from '../../utils/contest';
 
 /**
  * 작품 상세 '지표' 영역(2026-09-30 개편). 사용자가 고른 기간 동안 한 작품의 지표를 따라가는 곳이다.
@@ -23,6 +24,8 @@ interface Props {
   kind: 'daily' | 'contest';
   /** 연재 기록의 날짜별 화 수(`/api/uploads`, 기간 = 이 지표의 기간). 없으면 연재 줄을 그리지 않는다(2025 공모전 — 기록하지 않는다). */
   uploads?: UploadsState;
+  /** 공모전 일정 기준선(기록 날짜). 기간 안에 든 것만 그린다. */
+  events?: ContestEvent[];
 }
 
 const TABLE_FOLD = 14;
@@ -42,7 +45,7 @@ function useWidth<T extends HTMLElement>() {
   return [ref, w] as const;
 }
 
-export default function MetricsPanel({ points, kind, uploads }: Props) {
+export default function MetricsPanel({ points, kind, uploads, events }: Props) {
   const [wrapRef, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const [allRows, setAllRows] = useState(false);
@@ -67,6 +70,26 @@ export default function MetricsPanel({ points, kind, uploads }: Props) {
   };
 
   const hl = (h: number) => (hv != null ? <rect x={X(hv) - col / 2} y={0} width={col} height={h} className="mx-hl" /> : null);
+
+  // ── 일정 기준선 ── 그날 칸의 왼쪽 끝(= 그 기록부터 사건 뒤). 수집이 빠진 날이면 다음 기록 칸에 붙인다.
+  // 이름표는 짧은 이름만. 나중 사건부터 선 오른쪽(첫 줄 → 둘째 줄) → 왼쪽 순으로 자리를 찾고, 다 겹치면 이름표 없이 선만 둔다 — 전체 이름은 아래 범례와 툴팁에.
+  // 둘째 줄은 폰 90일(칸 약 4.6px)에서 네 이름표가 한 줄에 들지 않아 둔다(2026-12-06).
+  const evs = (events ?? []).flatMap(e => {
+    const i = n > 0 && e.date >= points[0].date && e.date <= points[n - 1].date ? points.findIndex(p => p.date >= e.date) : -1;
+    return i < 0 ? [] : [{ ...e, i, x: X(i) - col / 2 }];
+  });
+  const evLabels = (() => {
+    const placed: { e: (typeof evs)[number]; x0: number; x1: number; anchor: 'start' | 'end'; row: number }[] = [];
+    const free = (x0: number, x1: number, row: number) => x0 >= PL && x1 <= PL + PW && !placed.some(p => p.row === row && x0 < p.x1 + 6 && p.x0 < x1 + 6);
+    for (const e of [...evs].reverse()) {
+      const w = e.short.length * 11;
+      const spot = ([[0, 'start'], [1, 'start'], [0, 'end'], [1, 'end']] as const).find(([row, a]) => (a === 'start' ? free(e.x, e.x + 4 + w, row) : free(e.x - 4 - w, e.x, row)));
+      if (spot) placed.push({ e, row: spot[0], anchor: spot[1], x0: spot[1] === 'start' ? e.x : e.x - 4 - w, x1: spot[1] === 'start' ? e.x + 4 + w : e.x });
+    }
+    return placed;
+  })();
+  const evH = evLabels.some(l => l.row === 1) ? 31 : 16;
+  const evLines = (h: number) => evs.map(e => <line key={e.date} x1={e.x} x2={e.x} y1={0} y2={h} className="mx-event" />);
 
   // ── 순위 ──
   const recs = points.filter(p => p.rec && p.rank != null);
@@ -104,6 +127,7 @@ export default function MetricsPanel({ points, kind, uploads }: Props) {
     return (
       <svg width={width} height={RH} className="mx-svg" role="img" aria-label="기간 순위 추이">
         {hl(RH)}
+        {evLines(RH)}
         {(hi === lo ? [lo] : rankTicks(a, b)).map(t => (
           <g key={t}>
             <line x1={PL} x2={PL + PW} y1={Y(t)} y2={Y(t)} className="mx-grid" />
@@ -165,12 +189,23 @@ export default function MetricsPanel({ points, kind, uploads }: Props) {
     });
     const vals = per.filter((v): v is number => v != null);
     const mx = Math.max(1, ...vals);
+    // 점수 선은 기간 최소~최대로 그려 모양을 살리고, 왼쪽 눈금 자리에 최고 · 최저 값을 적는다 — 0 부터 그리면 거의 일직선이라
+    // 아무것도 읽히지 않았고, 값 없이 최소~최대만 두면 6.6% 내림이 바닥까지 떨어진 폭락처럼 보였다(2026-12-06).
     const mn = r.kind === 'line' ? Math.min(...vals) : 0;
-    const line = r.kind === 'line' ? linePath(per, X, v => 6 + (1 - (v - mn) / (mx - mn || 1)) * (h - 12)) : '';
+    const ly = (v: number) => 6 + (1 - (v - mn) / (mx - mn || 1)) * (h - 12);
+    const line = r.kind === 'line' ? linePath(per, X, ly) : '';
+    const fmt = mobile ? formatMan : formatInt;   // 폰 눈금 자리(44px)에 '316,800'이 들지 않는다
     return (
-      <svg width={width} height={h} className="mx-svg" aria-hidden="true">
+      <svg width={width} height={h} className={`mx-svg mx-c--${r.key}`} aria-hidden="true">
         {hl(h)}
+        {evLines(h)}
         <line x1={PL} x2={PL + PW} y1={h - 0.5} y2={h - 0.5} className="mx-grid" />
+        {r.kind === 'line' && vals.length ? (
+          <>
+            <text x={PL - 8} y={ly(mx) + 4} textAnchor="end" className="mx-tick">{fmt(mx)}</text>
+            {mn < mx ? <text x={PL - 8} y={ly(mn) + 2} textAnchor="end" className="mx-tick">{fmt(mn)}</text> : null}
+          </>
+        ) : null}
         {r.kind === 'line' ? <path d={line} className="mx-scoreline" /> : per.map((v, i) => {
           if (v == null || v <= 0) return null;
           const multi = points[i].span > 1;
@@ -188,6 +223,7 @@ export default function MetricsPanel({ points, kind, uploads }: Props) {
     return (
       <svg width={width} height={h} className="mx-svg" aria-hidden="true">
         {hl(h)}
+        {evLines(h)}
         <UploadCells dates={dates} days={upDays} X={X} cw={Math.max(3, Math.min(col - 3, 28))} h={h - 4} y={2} hover={hv} />
       </svg>
     );
@@ -208,6 +244,7 @@ export default function MetricsPanel({ points, kind, uploads }: Props) {
     return (
       <div className="mx-tip" style={{ left }}>
         <div className="mx-tip__d">{formatDateKo(p.date)}</div>
+        {evs.filter(e => e.i === hv).map(e => <div key={e.date} className="mx-tip__note">{md(e.date)} {e.label}</div>)}
         {!p.rec ? <div>{kind === 'daily' ? '순위권 밖' : '기록 없음'}</div> : (
           <>
             <div>순위 <b>{p.rank != null ? `${formatInt(p.rank)}위` : '–'}</b> <ChangeMark value={p.change} /></div>
@@ -262,11 +299,17 @@ export default function MetricsPanel({ points, kind, uploads }: Props) {
           <>
             <div className="mx-block">
               <div className="mx-row__h"><span>순위</span></div>
+              {evLabels.length ? (
+                <svg width={width} height={evH} className="mx-svg" aria-hidden="true">
+                  {evLines(evH)}
+                  {evLabels.map(({ e, anchor, row }) => <text key={e.date} x={anchor === 'start' ? e.x + 4 : e.x - 4} y={11 + row * 15} textAnchor={anchor} className="mx-event__label">{e.short}</text>)}
+                </svg>
+              ) : null}
               {rankSvg}
             </div>
             {rows.map(r => (
               <div key={r.key} className="mx-block">
-                <div className="mx-row__h"><span>{r.label}</span>{r.total != null ? <span className="mx-row__total">{r.kind === 'upload' ? r.total : <>{r.kind === 'line' ? '마지막 날' : '기간'} <b>{r.total}</b></>}</span> : null}</div>
+                <div className="mx-row__h"><span>{r.label}{r.kind === 'upload' ? <span className="mx-legend"><i />올린 날<i className="is-rest" />쉰 날</span> : null}</span>{r.total != null ? <span className="mx-row__total">{r.kind === 'upload' ? r.total : <>{r.kind === 'line' ? '마지막 날' : '기간'} <b>{r.total}</b></>}</span> : null}</div>
                 {rowSvg(r)}
               </div>
             ))}
@@ -275,7 +318,8 @@ export default function MetricsPanel({ points, kind, uploads }: Props) {
           </>
         ) : null}
       </div>
-      {points.some(p => p.span > 1) ? <p className="mx-cap">점선 막대는 직전 기록이 하루 전이 아니라 여러 날치 증가량이라, 하루 평균 높이로 그렸습니다.</p> : null}
+      {evs.length ? <p className="mx-cap">세로선 = {evs.map(e => `${md(e.date)} ${e.label}`).join(' · ')}. 선은 그날 기록 칸의 왼쪽 끝이고, 정오에 발표한 날은 그날 기록에 발표 전후가 반나절씩 섞여 있습니다.</p> : null}
+      {points.some(p => p.span > 1) ? <p className="mx-cap">점선 막대는 직전 기록이 하루 전이 아니어서, 여러 날 동안 늘어난 양을 하루 평균으로 나눠 그렸습니다.</p> : null}
 
       {/* 날짜별 표는 폰에서 뺀다 — 열이 9~10개라 가로로 밀어야 했고, 위 그래프가 같은 흐름을 보여 준다(모바일은 PC 의 일부만, 사용자 2026-10-19). */}
       {phone ? null : <>

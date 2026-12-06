@@ -47,7 +47,7 @@ export const useNovelData = (novelId: string | undefined) => {
       setDataStart(format(startOfDay(start), 'yyyy-MM-dd'));
     } catch {
       if (stale()) return;
-      setError('해당 소설을 찾을 수 없습니다.');
+      setError('작품을 찾을 수 없습니다.');
       setNovelData([]);
     } finally {
       if (!stale()) setLoading(false);
@@ -97,13 +97,13 @@ export const useNovelData = (novelId: string | undefined) => {
             
             fetchNovelData(initialStartDate, initialEndDate, allDateObjects);
         } else {
-            setError('해당 소설을 찾을 수 없습니다.');
+            setError('작품을 찾을 수 없습니다.');
             setLoading(false);
         }
 
     }).catch(() => {
         if (cancelled) return;
-        setError('해당 소설을 찾을 수 없습니다.');
+        setError('작품을 찾을 수 없습니다.');
         setLoading(false);
     });
     return () => { cancelled = true; };

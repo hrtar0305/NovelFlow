@@ -127,7 +127,18 @@ export function shareAxis(p0: number, maxShare: number) {
 const pct1 = (v: number) => `${Math.round(v * 1000) / 10}%`;
 export const shareNoteText = (N: number | null | undefined): string => {
   const lines = zoneLines(N);
-  return `100위 안 비율 = 100위 안 ÷ 작품 수. 전체 ${lines ? pct1(lines.p0) : ''} = 100 ÷ ${N ? N.toLocaleString('ko-KR') : '순위 작품 수'}(태그를 가리지 않은 모든 작품의 100위 안 비율). ${MIN_WORKS}편 미만 태그는 생략.`;
+  return `100위 안 비율 = 100위 안 ÷ 작품 수. 전체 ${lines ? pct1(lines.p0) : ''} = 100 ÷ ${N ? N.toLocaleString('ko-KR') : '순위권 작품 수'}(태그 구분 없이 전체 작품의 100위 안 비율). ${MIN_WORKS}편 미만 태그는 생략.`;
+};
+/**
+ * '경계' 배지 글귀. '경계'는 '주의할 태그'로, '20% 경계'는 무슨 20%인지 모르게 읽혀(2026-12-06 검토 두 번) 넘어갈 수 있는 쪽
+ * 구역 이름을 쓴다 — 대세 태그는 '과포화 문턱', 과포화 태그는 '대세 문턱'. 판정은 그대로다(zoneOf, 경계는 대세 · 과포화에만 생김).
+ * 경계는 다음 날 구역이 바뀌는 비율이 15%로 경계 아닌 태그(2%)의 7배다(DECISIONS 태그 트렌드 항목).
+ */
+export const edgeLabel = (N: number | null | undefined, zone: ZoneKey, rules: ZoneRules = DAILY_RULES): { text: string; title: string } => {
+  const other = ZONE_LABEL[zone === 'mainstream' ? 'saturated' : 'mainstream'];
+  const l = zoneLines(N, rules);
+  const near = l ? `기준선 ${pct1(l.p0)}에 가까워(±${Math.round(rules.edge * l.p0 * 1000) / 10}%p)` : '기준선에 가까워';
+  return { text: `${other} 문턱`, title: `100위 안 비율이 ${near} 다음 날 ${other}로 바뀔 수 있는 태그입니다.` };
 };
 export const zoneNoteText = (N: number | null | undefined, rules: ZoneRules = DAILY_RULES): string | null => {
   const l = zoneLines(N, rules);
@@ -135,5 +146,5 @@ export const zoneNoteText = (N: number | null | undefined, rules: ZoneRules = DA
   const all = pct1(l.p0);
   return `구역 — 대세: 작품 ${l.cut}편 이상 · 100위 안 비율 ${all} 이상 / 과포화: 작품 ${l.cut}편 이상 · ${all} 미만 / `
     + `숨은 강자: 작품 ${MIN_WORKS}~${l.cut - 1}편 · 100위 안 ${rules.gemMinTop}편 이상 · 비율 ${pct1(l.gemShare)} 이상 / `
-    + `경계: 비율이 ${all} ±${Math.round(rules.edge * l.p0 * 1000) / 10}%p 안`;
+    + `문턱: 비율이 ${all} ±${Math.round(rules.edge * l.p0 * 1000) / 10}%p 이내라 대세와 과포화가 바뀌기 쉬움`;
 };

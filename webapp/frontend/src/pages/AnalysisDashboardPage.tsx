@@ -20,6 +20,11 @@ import { formatDateDot } from '../utils/format';
  * (공유·새로고침에서 30일로 돌아가지 않게).
  */
 const DAYS = [7, 30, 90] as const;
+/** 제목 아래 목차 한 줄 — 첫 화면이 진입 · 이탈 목록으로 차서 아래 섹션이 있는 줄 몰랐다(2026-12-06). id 는 sections.tsx 의 Section. */
+const TOC = [
+  ['an-flow', '들어온 작품과 빠진 작품'], ['an-pace', '회차가 많이 올라온 작품'], ['an-ratio', '조회 대비 추천'],
+  ['an-diagnose', '같은 순위대와 비교'], ['an-tags', '함께 쓰이는 태그'],
+] as const;
 type Days = (typeof DAYS)[number];
 
 export default function AnalysisDashboardPage() {
@@ -40,7 +45,7 @@ export default function AnalysisDashboardPage() {
       .catch(err => {
         if (!alive) return;
         setReport(null);
-        setError(err?.response?.status === 404 ? '이 기간에 쓸 수 있는 수집 기록이 아직 부족합니다.' : '리포트를 불러오지 못했습니다.');
+        setError(err?.response?.status === 404 ? '이 기간의 수집 기록이 아직 부족합니다.' : '분석 결과를 불러오지 못했습니다.');
       })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
@@ -63,6 +68,7 @@ export default function AnalysisDashboardPage() {
           </div>
         }
         meta={meta} />
+      {report ? <nav className="an-toc" aria-label="페이지 목차">{TOC.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}</nav> : null}
 
       {error ? <p className="empty-line">{error} <button type="button" className="link-button" onClick={() => setRetry(n => n + 1)}>다시 시도</button></p>
         : !report ? (
@@ -75,7 +81,7 @@ export default function AnalysisDashboardPage() {
             {report.ai_summary ? (
               <section className="an-summary" aria-label="기간 요약">
                 <p>{report.ai_summary.text}</p>
-                <p className="an-summary__by">요약 · {formatDateDot(report.end)} 수집분까지를 바탕으로 자동 생성{report.ai_summary.model ? ` · ${report.ai_summary.model}` : ''}</p>
+                <p className="an-summary__by">요약 · {formatDateDot(report.end)} 까지 수집한 기록으로 자동 생성{report.ai_summary.model ? ` · ${report.ai_summary.model}` : ''}</p>
               </section>
             ) : null}
             <FlowSection report={report} />

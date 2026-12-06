@@ -75,20 +75,28 @@
 
 .aa-ItemContent {
   display: flex;
-  flex-direction: column;
-  gap: 0.18rem;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* 종류(작품 · 작가)는 맨 앞 테두리 상자 — 태그 '문턱' 배지(.zone-edge)와 같은 모양. 흐린 맨 글자를 기준선에 두었더니 이름과 높이가
+ * 어긋나 보이고 이름에서 떨어져 보였다(2026-12-06 검토). 두 낱말 모두 두 글자라 상자 폭이 같아 이름 시작선도 맞는다. */
+.aa-ItemType {
+  flex: none;
+  padding: 3px 0.3rem; /* 줄 높이 1.5 로 두면 글자가 상자 위쪽에 붙어 보였다(사용자) — 줄 높이 1 + 위아래 같은 여백이 잉크 기준 위 4.75 · 아래 4.5px */
+  border: 1px solid var(--np-border);
+  border-radius: 3px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--np-text-faint);
 }
 
 .aa-ItemTitle {
+  min-width: 0;
   font-weight: 600;
   color: var(--np-text-heading);
   font-size: var(--np-fs-body);
-}
-
-.aa-ItemContentDescription {
-  font-size: var(--np-fs-micro);
-  color: var(--np-text-secondary);
-  letter-spacing: 0.02em;
 }
 
 .search-no-results {

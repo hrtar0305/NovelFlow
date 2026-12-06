@@ -135,8 +135,8 @@ export default function NovelRankingsPage() {
       <span className="rank-cover"><NovelCover url={n.ThumbnailURL} title={n.Title} imageClassName="rank-cover__img" placeholder /></span>
       <div className="rank-mrow__main">
         <Link to={`/novels/${n.ID}`} className="rank-title rank-title--wrap">{n.Title}</Link>
-        <p>{n.AuthorName}&nbsp;· 점수&nbsp;<b>{formatInt(n.Score)}</b>&nbsp;· {formatInt(n.Eps)}화</p>
-        <p>추천비&nbsp;<b>{formatRatio(n.like_to_view_ratio, 2)}</b>&nbsp;· 초반&nbsp;<b>{formatRatio(n.EarlyRetentionRate, 0)}</b>&nbsp;· 최신&nbsp;<b>{formatRatio(n.RecentRetentionRate, 0)}</b></p>
+        <p className="mrow-facts"><span>{n.AuthorName}</span><span>점수&nbsp;<b>{formatInt(n.Score)}</b></span><span>{formatInt(n.Eps)}화</span></p>
+        <p className="mrow-facts"><span>추천비&nbsp;<b>{formatRatio(n.like_to_view_ratio, 2)}</b></span><span>초반&nbsp;<b>{formatRatio(n.EarlyRetentionRate, 0)}</b></span><span>최신&nbsp;<b>{formatRatio(n.RecentRetentionRate, 0)}</b></span></p>
         <TagLinks tags={n.Tags} highlighted={hit} onSelect={onTag} />
       </div>
     </div>
@@ -147,7 +147,7 @@ export default function NovelRankingsPage() {
     <div className="page-shell novel-rankings-page">
       <PageTitle title="일간 랭킹"
         nav={<DateNav value={dateParam ?? null} availableDates={dates} onChange={d => navigate(`/novels/rankings/${d}`)} />}
-        meta={`노벨피아 7일 조회순 상위 ${rows.length || 500}작품`} />
+        meta={`매일 밤 9시 갱신 · 노벨피아 7일 조회순 상위 ${rows.length || 500}작품`} sourceLink />
 
       {error || mobile ? null : rows.length > 0 ? <Stale loading={loading}><Showcase top={showcase.top} movers={showcase.movers} /></Stale>
         : loading ? <ShowcaseSkeleton /> : null}
@@ -160,7 +160,7 @@ export default function NovelRankingsPage() {
         {error ? <p className="empty-line">{error} <button type="button" className="link-button" onClick={() => window.location.reload()}>다시 시도</button></p>
           : loading && rows.length === 0 ? <SkeletonRows />
           : (
-            <Stale loading={loading}><RankTable ariaLabel="일간 랭킹" compactBelow={992} rowHeight={84} rows={sorted} rowKey={n => n.ID} columns={columns}
+            <Stale loading={loading}><RankTable ariaLabel="일간 랭킹" notes={NOTES} compactBelow={992} rowHeight={84} rows={sorted} rowKey={n => n.ID} columns={columns}
               // 폰에서는 100위까지만 펼친다(공모전과 같게, 나머지는 '전체 보기' — 사용자 2026-10-19).
               collapseAfter={mobile ? 100 : undefined}
               sort={sort} onSort={k => setSort(s => nextSort(s, k as SortKey))}

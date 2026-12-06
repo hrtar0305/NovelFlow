@@ -31,20 +31,22 @@ const searchClient: SearchClient = {
 
 function HitComponent({ hit }: { hit: Hit }) {
   const { clear } = useSearchBox();
-  const url = hit.type === 'novel' ? `/novels/${hit.id}` : `/authors/${hit.id}`;
-  const typeDisplay = hit.type === 'novel' ? '소설' : '작가';
+  const isNovel = hit.type === 'novel';
+  const url = isNovel ? `/novels/${hit.id}` : `/authors/${hit.id}`;
 
+  // 한 줄에 [종류 | 이름]. 전에는 이름 아래 줄마다 '소설'이 반복돼 결과가 두 배로 길었다 — 종류는 맨 앞 고정 폭 칸에 흐리게 두어
+  // 이름 시작선을 맞춘다(2026-12-06). 작품 색인에는 이름·ID 말고 실린 값이 없어(update_search_index.py) 작가명 같은 구별 정보는 아직 못 붙인다.
   return (
     <Link to={url} className="aa-ItemLink" onClick={clear}>
       <div className="aa-ItemContent">
+        <span className="aa-ItemType">{isNovel ? '작품' : '작가'}</span>
         <div className="aa-ItemTitle">{hit.name}</div>
-        <div className="aa-ItemContentDescription">{typeDisplay}</div>
       </div>
     </Link>
   );
 }
 
-function SearchContent() {
+function SearchContent({ autoFocus }: { autoFocus?: boolean }) {
   const { uiState, results } = useInstantSearch();
   const { clear } = useSearchBox();
   const query = uiState.novels_and_authors?.query || '';
@@ -65,7 +67,8 @@ function SearchContent() {
 
   return (
     <div className="search-wrapper" ref={wrapperRef}>
-      <SearchBox placeholder="검색" className="search-box" />
+      {/* 표 위 '이 목록에서 찾기'와 범위를 가른다 — 이 상자는 수집한 모든 작품·작가를 찾는다. */}
+      <SearchBox placeholder="작품·작가 검색" className="search-box" autoFocus={autoFocus} />
       {showResults && (
         <div className="search-results">
           {results.nbHits === 0 ? (
@@ -79,10 +82,10 @@ function SearchContent() {
   );
 }
 
-export function Search() {
+export function Search({ autoFocus }: { autoFocus?: boolean } = {}) {
   if (!appId || appId === 'YOUR_APP_ID') {
     return (
-      <div className="search-placeholder">검색을 잠시 쓸 수 없습니다.</div>
+      <div className="search-placeholder">잠시 검색할 수 없습니다.</div>
     );
   }
 
@@ -92,7 +95,7 @@ export function Search() {
       indexName="novels_and_authors"
       future={{ preserveSharedStateOnUnmount: true }}
     >
-      <SearchContent />
+      <SearchContent autoFocus={autoFocus} />
     </InstantSearch>
   );
 }
