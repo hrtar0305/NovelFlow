@@ -124,7 +124,7 @@ python scripts/backfill_ranking_snapshots.py --dry-run
 - 프론트 스타일은 `bootstrap.min.css`보다 **먼저** 로드됩니다(`main.tsx` import 순서). 같은 우선순위의 `body` 규칙과 `:root`의 `--bs-*`는 Bootstrap이 이기니, 서체·제목색은 토큰이 아니라 선택자로 직접 지정하세요.
 - iOS Safari: sticky `top:0` 헤더에 `backdrop-filter` 금지(상태바 색상 lock-in 버그). theme-color는 이중 meta의 `media` 속성 swap으로 갱신.
 
-## Git — trunk 기반 (1인, PR 없음)
+## Git — trunk 기반 + PR (1인, AI 리뷰)
 
 - **`main` = 운영에 배포된 상태.** main 에 직접 커밋하지 않습니다. 배포하지 않을 변경은 main 에 올리지 않습니다.
 - 작업은 main 에서 짧게 사는 브랜치로: `<type>/<요약>`, type 은 `feat` · `fix` · `refactor` · `docs` · `chore`
@@ -132,9 +132,16 @@ python scripts/backfill_ranking_snapshots.py --dry-run
 - **오래 사는 웹 브랜치에 파이프라인 코드(crawler·contests·data-pipeline·scripts)를 섞지 않습니다.** 웹은 사용자가 따로
   배포하므로 거기 들어간 파이프라인 변경은 배포되지 않은 채 남습니다(2026-10-04: 09-30 인생픽·연재 요일 추출이 웹 브랜치에만
   있어 데일리에 한 번도 실리지 않았다). 파이프라인 변경은 main 에서 딴 짧은 브랜치로 따로 합칩니다.
-- 합치기는 로컬에서, 이력은 일직선:
-  `git rebase main` → `git switch main && git merge --ff-only <branch>` → `git push origin main` → `git branch -d <branch>`.
+- **main 에는 PR 로 합칩니다.** 이력은 일직선(rebase 머지):
+  `git rebase main` → `git push -u origin <branch>` → `gh pr create`(제목 = 한 줄 요약, 본문 = 왜 · 검증(실행한 명령과 결과) · 되돌리는 법)
+  → Orca 리뷰 봇(목적별: 버그 · 규칙 · 보안)이 줄 단위 노트를 남김 → 노트마다 고쳐서 푸시하거나 근거를 달아 답하고 스레드를 닫음
+  → 사용자가 머지를 요청하면 `gh pr merge --rebase --delete-branch` → `git switch main && git pull --ff-only`.
+- **리뷰 노트는 의견입니다.** 맞으면 고치고, 의도된 설계(이 파일 「변경 전 반드시 확인」 · DECISIONS.md)를 지적한 것이면 고치지 말고
+  그 항목을 근거로 답합니다. 답은 `[반영]` · `[오탐]` · `[의도됨]` · `[무관]` 중 하나로 시작합니다(봇의 잡음을 나중에 세기 위해).
+  같은 지적이 되풀이되거나 리뷰가 놓친 것이 있으면, 봇이 무엇을 못 봤는지 따져 이 파일 · DECISIONS.md 에 반영합니다. 필수 검사 · 승인 같은 강제 게이트는 두지 않습니다 — 머지 판단은 사용자. 리뷰는 이 PC 의 Orca 가
+  켜져 있을 때만 돌므로, 머지 전에 노트가 달렸는지 봅니다.
+- rebase 머지는 커밋 해시를 새로 만듭니다. **배포 태그는 머지 뒤 main 커밋에** 겁니다.
 - **배포에는 태그**(`crawler-v1.6.1` · `contest2026-v1.0.0` 처럼 컴포넌트-버전)를 겁니다. ECR 은 비용 때문에 최신 이미지만 남기므로
   롤백은 태그에서 다시 빌드하는 것입니다. 2026 공모전은 zip·이미지를 `deploy.sh code` 가 한꺼번에 올리므로 스택 하나에 태그 하나이고,
   배포한 버전(`git describe`)이 이미지 태그와 Lambda 설명에 남습니다 — 태그를 먼저 걸고 배포하면 설명에 깔끔한 버전이 찍힙니다.
-- 커밋 메시지는 한국어 한 줄 요약 + 본문에 "왜". 커밋/푸시는 사용자가 요청할 때만.
+- 커밋 메시지는 한국어 한 줄 요약 + 본문에 "왜". 커밋 · 푸시 · PR 생성 · 머지는 사용자가 요청할 때만.
