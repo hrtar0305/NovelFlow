@@ -51,6 +51,11 @@ infra() {
   aws s3api put-public-access-block --bucket $BUCKET --public-access-block-configuration \
     BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
   aws s3api put-bucket-versioning --bucket $BUCKET --versioning-configuration Status=Enabled
+  # 이전 버전은 30일 뒤 지우되 최근 10개는 남긴다 — 매일 덮어쓰는 state/ 목록 파일의 이전 버전이 쌓여 1.7GB였다(2026-12-06).
+  # 현재 버전(runs/*/expected.json 등 reprocess 가 읽는 파일)은 건드리지 않는다.
+  aws s3api put-bucket-lifecycle-configuration --bucket $BUCKET --lifecycle-configuration '{"Rules":[{"ID":"expire-noncurrent-versions",
+    "Filter":{},"Status":"Enabled","NoncurrentVersionExpiration":{"NoncurrentDays":30,"NewerNoncurrentVersions":10},
+    "AbortIncompleteMultipartUpload":{"DaysAfterInitiation":7}}]}'
 
   echo "== DynamoDB $TABLE (PITR·삭제 방지 — 백로그 #9)"
   if ! exists aws dynamodb describe-table --region $R --table-name $TABLE; then
@@ -67,6 +72,10 @@ infra() {
   echo "== ECR $ECR_REPO"
   exists aws ecr describe-repositories --region $R --repository-names $ECR_REPO || \
     aws ecr create-repository --region $R --repository-name $ECR_REPO >/dev/null
+  # 최신 이미지 하나만 남긴다(롤백은 git 태그에서 다시 빌드 — CLAUDE.md). 배포마다 버전 태그가 붙어 예전 이미지가 쌓였다(2026-12-06).
+  aws ecr put-lifecycle-policy --region $R --repository-name $ECR_REPO --lifecycle-policy-text '{"rules":[{"rulePriority":1,
+    "description":"keep only the newest image (rollback = rebuild from git tag)","selection":{"tagStatus":"any",
+    "countType":"imageCountMoreThan","countNumber":1},"action":{"type":"expire"}}]}' >/dev/null
 }
 
 
