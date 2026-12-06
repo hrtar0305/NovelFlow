@@ -26,6 +26,8 @@ import { LATEST_CONTEST_YEAR, contestConfig } from '../utils/contest';
 
 type Mode = 'sum' | 'avg';
 const RANGES = [20, 50, 100];
+// 2026 공모전 태그 수치의 모집단 = 그날 일간 500위 안(백엔드 CONTEST_TAG_POOL). 응답의 ranked_total 은 성인작을 뺀 '편수'라 순위 상한으로 쓰면 안 된다.
+const CONTEST_TAG_POOL = 500;
 const NOTES = [
   { id: 'lin', content: <>선형 점수 = 작품마다 (전체 작품 수 − 순위 + 1)을 더한 값. 모든 순위에 같은 간격으로 점수를 줍니다.</> },
   { id: 'inv', content: <>역순위 점수 = 작품마다 1 ÷ 순위를 더한 값. 1위에 가까울수록 점수가 훨씬 큽니다.</> },
@@ -111,11 +113,11 @@ function DailyContestTags() {
       <ContestHeader year={year} date={dateParam ?? null} availableDates={dates} view="tags"
         onDateChange={d => navigate(`/contests/${year}/tags/rankings/${d}`)}
         onYearChange={y => navigate(`/contests/${y}/tags/rankings`)}
-        meta={all ? `${cfg.schedule} · 참여작${entrants ? ` ${formatInt(entrants)}편` : ''}에 달린 태그` : `${cfg.schedule} · 일간 ${formatInt(tags[0]?.ranked_total ?? 500)}위 안 작품에 달린 태그`} />
+        meta={all ? `${cfg.schedule} · 참여작${entrants ? ` ${formatInt(entrants)}편` : ''}에 달린 태그` : `${cfg.schedule} · 일간 ${CONTEST_TAG_POOL}위 안 작품에 달린 태그`} />
       <div className="text-toggle contest-pool" role="radiogroup" aria-label="집계 대상">
         {[false, true].map(v => (
           <button key={String(v)} type="button" role="radio" aria-checked={all === v} className={all === v ? 'is-on' : undefined} onClick={() => pickPool(v)}>
-            {v ? '전체 참여작' : '일간 500위 안'}
+            {v ? '전체 참여작' : `일간 ${CONTEST_TAG_POOL}위 안`}
           </button>
         ))}
       </div>
@@ -132,7 +134,7 @@ function DailyContestTags() {
           <div className="row-expand row-expand--tag">
             <span>작품 <b>{formatInt(t.count)}편</b></span>
             {/* 태그 수치와 같은 모집단(일간 500위 안)으로 연다 — 작품 목록에 수치 조건 '일간 순위 N위 이내'가 걸린다. */}
-            <Link to={`/contests/${year}/${dateParam}?tag=${encodeURIComponent(t.tag)}&within=${t.ranked_total ?? 500}`} className="row-expand__go" onClick={e => e.stopPropagation()}>'{t.tag}' 작품 보기</Link>
+            <Link to={`/contests/${year}/${dateParam}?tag=${encodeURIComponent(t.tag)}&within=${CONTEST_TAG_POOL}`} className="row-expand__go" onClick={e => e.stopPropagation()}>'{t.tag}' 작품 보기</Link>
           </div>
         )} />}
     </div>
