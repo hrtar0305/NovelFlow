@@ -41,12 +41,18 @@ describe('describeCurrentRank', () => {
 
 describe('describeContestRank', () => {
   it('직전 수집일(달력 −1일이 아니라 실제 직전 기록)과 비교한다', () => {
-    const s = [{ Date: '2026-09-26', Ranking: 5 }, { Date: '2026-09-28', Ranking: 3 }];
-    expect(describeContestRank({ detailDate: '2026-09-28', detailRank: 3, series: s })).toEqual({ kind: 'ranked', rank: 3, change: 2 });
+    const s = [{ Date: '2026-09-26', Ranking: 5 }, { Date: '2026-09-27', Ranking: null }, { Date: '2026-09-28', Ranking: 3 }];
+    const collected = new Set(['2026-09-26', '2026-09-28']);   // 09-27 은 수집이 없던 날(추이는 빈 행으로 채운다)
+    expect(describeContestRank({ detailDate: '2026-09-28', detailRank: 3, series: s, collected })).toEqual({ kind: 'ranked', rank: 3, change: 2 });
+  });
+  it('직전 수집일에 순위가 없으면 더 앞날로 건너뛰지 않고 변동을 비운다', () => {
+    const s = [{ Date: '2026-09-26', Ranking: 5 }, { Date: '2026-09-27', Ranking: null }, { Date: '2026-09-28', Ranking: 3 }];
+    const collected = new Set(['2026-09-26', '2026-09-27', '2026-09-28']);
+    expect(describeContestRank({ detailDate: '2026-09-28', detailRank: 3, series: s, collected })).toEqual({ kind: 'ranked', rank: 3, change: null });
   });
   it('직전 기록이 없으면 변동을 비운다(공모전은 NEW가 없다)', () => {
-    expect(describeContestRank({ detailDate: '2026-09-28', detailRank: 3, series: [{ Date: '2026-09-28', Ranking: 3 }] }))
+    expect(describeContestRank({ detailDate: '2026-09-28', detailRank: 3, series: [{ Date: '2026-09-28', Ranking: 3 }], collected: new Set(['2026-09-28']) }))
       .toEqual({ kind: 'ranked', rank: 3, change: null });
   });
-  it('순위가 없으면 unknown', () => expect(describeContestRank({ detailDate: null, detailRank: null, series: [] })).toEqual({ kind: 'unknown' }));
+  it('순위가 없으면 unknown', () => expect(describeContestRank({ detailDate: null, detailRank: null, series: [], collected: new Set() })).toEqual({ kind: 'unknown' }));
 });

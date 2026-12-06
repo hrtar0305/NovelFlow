@@ -312,7 +312,7 @@ export default function ContestPage() {
       <AppliedFilters filter={filter} onChange={setFilter} extra={[
         ...(winnersOnly ? [{ key: 'winners', label: <b>수상작만</b>, onClear: () => setWinnersOnly(false) }] : []),
         ...(career !== 'all' ? [{ key: 'career', label: <b>{career === 'veteran' ? '기성 작가' : '신인 작가'}</b>, onClear: () => setCareer('all') }] : []),
-        ...conds.flatMap((c, i) => (c.value == null ? [] : [{ key: `cond-${i}`, label: <b>{describeCondition(c)}</b>, onClear: () => setConds(cs => cs.filter((_, j) => j !== i)) }])),
+        ...conds.flatMap((c, i) => (c.value == null ? [] : [{ key: `cond-${i}`, label: <b>{describeCondition(c)}</b>, onClear: () => setConds(cs => cs.filter(x => x !== c)) }])),   // 인덱스로 지우면 '초기화'가 연달아 부를 때 앞 삭제로 당겨져 일부가 남는다
       ]} />
 
       <div className={isPending ? 'is-pending' : undefined}>
