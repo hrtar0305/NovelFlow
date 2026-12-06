@@ -133,7 +133,8 @@ python scripts/backfill_ranking_snapshots.py --dry-run
   배포하므로 거기 들어간 파이프라인 변경은 배포되지 않은 채 남습니다(2026-10-04: 09-30 인생픽·연재 요일 추출이 웹 브랜치에만
   있어 데일리에 한 번도 실리지 않았다). 파이프라인 변경은 main 에서 딴 짧은 브랜치로 따로 합칩니다.
 - **main 에는 PR 로 합칩니다.** 이력은 일직선(rebase 머지):
-  `git rebase main` → `git push -u origin <branch>` → `gh pr create`(제목 = 한 줄 요약, 본문 = 왜 · 검증(실행한 명령과 결과) · 되돌리는 법)
+  `git rebase main` → `git push -u origin <branch>` → `gh pr create`(제목 = 한 줄 요약, 본문 소제목 = `바꾼 이유` · `확인한 내용`(실행한 명령과 결과) · `되돌리는 방법`.
+  제목 · 본문 모두 자연스러운 한국어로 — 영어 PR 양식의 'Why · Test' 같은 제목을 그대로 옮기지 않습니다)
   → Orca 리뷰 봇(목적별: 버그 · 규칙 · 보안)이 줄 단위 노트를 남김 → 노트마다 고쳐서 푸시하거나 근거를 달아 답하고 스레드를 닫음
   → 사용자가 머지를 요청하면 `gh pr merge --rebase --delete-branch` → `git switch main && git pull --ff-only`.
 - **리뷰 노트는 의견입니다.** 맞으면 고치고, 의도된 설계(이 파일 「변경 전 반드시 확인」 · DECISIONS.md)를 지적한 것이면 고치지 말고
