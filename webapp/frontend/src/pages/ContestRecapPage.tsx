@@ -268,8 +268,9 @@ export default function ContestRecapPage() {
 
   return (
     <div className="page-shell recap-page">
+      <Link to="/contests/2026" className="detail-back">‹ 우주최강 공모전 2026</Link>
       <PageTitle title="우주최강 공모전 2026 결산"
-        meta={<>{formatDateDot(R.timeline.dates[0])} ~ {formatDateDot(R.asOf)} 매일 자정 기록 · <Link to="/contests/2026">공모전 화면</Link></>} />
+        meta={`${formatDateDot(R.timeline.dates[0])} ~ ${formatDateDot(R.asOf)} 매일 자정 기록`} />
 
       <section className="recap-hero" aria-label="규모">
         <p className="recap-hero__line">

@@ -1,17 +1,11 @@
 import { awardTier } from '../../utils/contestNovels';
 
 /**
- * 수상 표기: 상 이름은 본문색, 단계는 앞의 작은 메달 점 — 샴페인(대상)·플래티넘(최우수상)·로즈골드(탑툰상·우수상·특별상).
- * 본선은 점 없이 흐리게. 수상만을 위한 예외 색이다(순위의 빨강과 섞이지 않게). 색을 글자에 주면 라이트 모드에서
- * 읽히는 금색이 갈색이 돼서, 글자가 아닌 점에 둔다(2026-10-04 사용자 선택).
+ * 수상 표기: 제목 위 작은 굵은 코랄 글자(머리말), 대상 · 최우수상은 코랄 채움 라벨. 표 · 모바일 행 · 작품 상세 같음. 본선은 흐린 글자.
+ * 제목 아래 점 · 알약 · 막대 태그와 표지 띠는 눈에 띄지 않거나 어색했다(사용자 2026-12-06, 여섯 번 검토 끝에 머리말).
+ * 표지 위 쇼케이스 칩은 따로(contest-award-chip, 금 · 은 · 동 채움).
  */
 export default function AwardText({ award }: { award?: string | null }) {
   if (!award) return null;
-  const tier = awardTier(award);
-  return (
-    <span className={`award-text award-text--${tier}`}>
-      {tier !== 'minor' ? <i className={`award-dot award-dot--${tier}`} aria-hidden="true" /> : null}
-      {award}
-    </span>
-  );
+  return <span className={`award-text award-text--${awardTier(award)}`}>{award}</span>;
 }

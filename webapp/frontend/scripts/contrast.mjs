@@ -14,7 +14,7 @@ const lum = (hex) => {
 };
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 const TEXT = ['--np-text-primary', '--np-text-secondary', '--np-text-faint', '--np-rank-up', '--np-rank-down', '--np-new-text',
-  '--np-zone-mainstream-text', '--np-zone-gem-text', '--np-zone-saturated-text'];
+  '--np-zone-mainstream-text', '--np-zone-gem-text', '--np-zone-saturated-text', '--np-award-mark'];
 const dark = block(':root'); const light = { ...dark, ...block('[data-theme="light"]') };
 let bad = 0;
 for (const [name, t] of [['dark', dark], ['light', light]]) {
@@ -25,6 +25,9 @@ for (const [name, t] of [['dark', dark], ['light', light]]) {
       if (r < 4.5) { console.log(`${name} ${k} ${t[k]} on ${bg} ${t[bg]} = ${r.toFixed(2)}`); bad++; }
     }
   }
+  // 채움 위 글자(대상 · 최우수상 라벨)
+  const r = ratio(t['--np-on-award-mark'], t['--np-award-mark']);
+  if (r < 4.5) { console.log(`${name} --np-on-award-mark on --np-award-mark = ${r.toFixed(2)}`); bad++; }
 }
 console.log(bad ? `미달 ${bad}건` : '모두 4.5:1 이상');
 process.exit(bad ? 1 : 0);

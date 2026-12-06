@@ -44,11 +44,12 @@ function Synopsis({ text }: { text: string }) {
 /**
  * 작품 머리(2026-09-30 개편). 랭킹 표에 있는 값은 모두 여기에도 있고, 표에 없는 것(알람 · 인생픽 · 연재 요일 ·
  * 배지 · 이용 등급 · 잔류율의 근거 조회수)을 더한다. 태그는 제목 무리에, 작품 소개는 표지 아래 전체 폭에 둔다.
- * byExtra: 작가 줄 끝에 붙일 문구(공모전 수상·기성/신인). nums: 한 줄 수치를 바꿀 때(공모전은 잔류율이 없다).
+ * byExtra: 작가 줄 끝에 붙일 문구(공모전 기성/신인). kicker: 제목 위 머리말(공모전 수상).
+ * nums: 한 줄 수치를 바꿀 때(공모전은 잔류율이 없다).
  */
-export default function NovelHeader({ details, current, backTo, byExtra, nums, tagHref }: {
+export default function NovelHeader({ details, current, backTo, byExtra, kicker, nums, tagHref }: {
   details: NovelHeaderDetails; current: CurrentRank; backTo: { to: string; label: string };
-  byExtra?: ReactNode; nums?: InlineNum[]; tagHref?: (tag: string) => string;
+  byExtra?: ReactNode; kicker?: ReactNode; nums?: InlineNum[]; tagHref?: (tag: string) => string;
 }) {
   const novelUrl = `https://novelpia.com/novel/${details.ID.includes('#') ? details.ID.split('#')[1] : details.ID}`;
   const ratio = details.View && details.View > 0 && details.Like != null ? details.Like / details.View : null;
@@ -80,6 +81,7 @@ export default function NovelHeader({ details, current, backTo, byExtra, nums, t
       <header className="detail-head">
         <div className="detail-head__cover"><NovelCover url={details.ThumbnailURL} title={details.Title} imageClassName="detail-head__cover-img" /></div>
         <div className="detail-head__body">
+          {kicker}
           <h1 className="detail-head__title">{details.Title || '(제목 없음)'}</h1>
           <p className="detail-head__by">
             {details.AuthorID ? <Link to={`/authors/${details.AuthorID}`}>{details.AuthorName}</Link> : <span>{details.AuthorName}</span>}

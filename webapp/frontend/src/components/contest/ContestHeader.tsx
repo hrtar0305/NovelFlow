@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import PageTitle from '../ui/PageTitle';
 import DateNav from '../ui/DateNav';
 import ViewSwitch from '../ui/ViewSwitch';
-import { ChevronDown } from 'react-bootstrap-icons';
+import { Link } from 'react-router-dom';
+import { ChevronDown, TrophyFill } from 'react-bootstrap-icons';
 import { CONTEST_YEARS } from '../../utils/contest';
 
 interface ContestHeaderProps {
@@ -18,7 +19,7 @@ interface ContestHeaderProps {
 /** 공모전 세 화면 공통 머리: '우주최강 공모전 2025 ▾' + 작품 / 태그 전환 + '‹ 날짜 ›' + 데이터 한 줄(끝에 수집 기준 링크). */
 export default function ContestHeader({ year, date, availableDates, onDateChange, onYearChange, view, meta }: ContestHeaderProps) {
   const suffix = date ? `/${date}` : '';
-  return (
+  return (<>
     <PageTitle
       title={<span className="contest-title">우주최강 공모전 <YearMenu year={year} onChange={onYearChange} /></span>}
       nav={<DateNav value={date} availableDates={availableDates} onChange={onDateChange} />}
@@ -31,6 +32,20 @@ export default function ContestHeader({ year, date, availableDates, onDateChange
       meta={meta}
       sourceLink
     />
+    {year === '2026' ? <RecapLink /> : null}
+  </>);
+}
+
+/**
+ * 2026 결산 버튼 — 작품 · 태그 화면 제목 아래. 제목 줄 끝 글자 링크는 눈에 띄지 않았고, 보기 전환(작품 / 태그)에 넣으면 날짜에 따라
+ * 바뀌는 보기와 섞였고, 전체 폭 띠는 색 막대와 빈 폭이 어색했다(사용자 2026-12-06) — 설명 없이 버튼 하나.
+ */
+function RecapLink() {
+  return (
+    <Link to="/contests/2026/recap" className="recap-link">
+      <span className="recap-link__mark"><TrophyFill size={13} aria-hidden="true" /></span>
+      우주최강 공모전 2026 결산 보기
+    </Link>
   );
 }
 

@@ -68,7 +68,6 @@ const ContestNovelDetailBody = () => {
   const award = details.award;
   const veteran = (details as { is_veteran?: boolean | null }).is_veteran;
   const byExtraParts: ReactNode[] = [
-    award ? <AwardText award={award} /> : null,
     veteran === true ? '기성 작가' : veteran === false ? '신인 작가' : null,
     // 최신 수집이 자리표시(삭제·비공개 등)면 알린다 — 수치는 직전 정상 수집일 것이거나 비어 있다.
     details.is_unavailable ? `최근 수집 때 열리지 않음${details.values_date ? `(수치는 ${formatDateKo(details.values_date)} 기준)` : ''}` : null,
@@ -83,8 +82,10 @@ const ContestNovelDetailBody = () => {
         current={current}
         backTo={{ to: `/contests/${year}`, label: `우주최강 공모전 ${year}` }}
         tagHref={t => `/contests/${year}?tag=${encodeURIComponent(t)}`}
-        // 공모전 이름은 위 '‹ 우주최강 공모전 {year}' 링크에 이미 있다 — 작가 줄에는 수상·기성/신인·열리지 않음만.
+        // 공모전 이름은 위 '‹ 우주최강 공모전 {year}' 링크에 이미 있다 — 작가 줄에는 기성/신인·열리지 않음만.
+        // 수상은 표처럼 제목 위 머리말(작가 줄 태그는 눈에 띄지 않았다, 2026-12-06).
         byExtra={byExtraParts.length ? <span className="detail-head__contest">{byExtraParts.map((p, i) => <span key={i}>{i ? ' · ' : ''}{p}</span>)}</span> : undefined}
+        kicker={<AwardText award={award} />}
         nums={[
           { label: '조회', value: formatMan(details.View) },
           { label: '추천', value: formatMan(details.Like) },

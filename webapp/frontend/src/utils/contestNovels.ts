@@ -61,7 +61,7 @@ export const nextContestSort = (current: ContestSort, key: ContestSortKey): Cont
 export const AWARD_ORDER: Record<string, number> = { 대상: 0, 최우수상: 1, 탑툰상: 2, 우수상: 3, 성인상: 4, 특별상: 5 };
 
 
-/** 수상 단계(금·은·동·흐림 — AwardText). 모르는 상 이름은 동(가운데 단계). */
+/** 수상 단계(AwardText — 대상 · 최우수상은 코랄 채움, 나머지 상은 코랄 글자, 본선은 흐림). 모르는 상 이름은 가운데 단계. */
 export type AwardTier = 'grand' | 'top' | 'mid' | 'minor';
 export const awardTier = (award: string): AwardTier =>
   (award === '대상' ? 'grand' : award === '최우수상' ? 'top' : award === '본선' ? 'minor' : 'mid');

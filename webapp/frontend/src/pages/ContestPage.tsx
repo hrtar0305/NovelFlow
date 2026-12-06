@@ -29,10 +29,10 @@ import { LATEST_CONTEST_YEAR, contestConfig, deltaSpan } from '../utils/contest'
 /**
  * 공모전 작품 랭킹(2026-09-30 개편) — 일간 랭킹과 같은 문법(필터 서랍, 10열 표, 제목 칸 안 표지,
  * 왼쪽 정렬, 정렬 기준 볼드, 검색은 엔터로 적용). 탭은 두지 않는다 — 급상승은 변동 정렬, 수상작은
- * 필터 서랍의 '수상작만'으로 본다. 수상은 여러 색 칩 대신 강조색 글자 하나.
+ * 필터 서랍의 '수상작만'으로 본다. 수상은 제목 위 작은 굵은 색 글자(AwardText, 2026-12-06).
  *
  * 2026 부터는 대표 순위가 일간 순위다(적재 때 확정한 DailyRank, `utils/contest.ts`). 본선 발표(수상 값이 생기기) 전에는
- * 수상 열·'수상작만'을 숨기고, 기성/신인 열·필터와 잔류율 두 열을 둔다. 쇼케이스는 일간 랭킹과 같은 배치(상위 5 +
+ * '수상작만'을 숨기고, 기성/신인 열·필터와 잔류율 두 열을 둔다. 쇼케이스는 일간 랭킹과 같은 배치(상위 5 +
  * 급상승 5)·같은 규칙(고른 날짜의 표에서) — 2025 의 시상대 배치는 수상작을 놓기 위한 것이라 일간 순위에는 맞지 않는다(사용자 검토 2026-10-03).
  */
 
@@ -206,23 +206,23 @@ export default function ContestPage() {
   };
   // 열 폭 = max(머리글 글자, 가장 긴 값) — 14px 표 글꼴 실측(2026-10-03). 2025 예선 기간 실측 최댓값: 누적 843,670 · 일간 49,355 ·
   // 변동 3,492(4자리) · 순위 4,719. 2025 는 예선 뒤에도 모아 누적이 8자리(16,677,971)까지 가서 누적 열을 더 넓게 둔다.
-  // 잔류·일간 조회는 숫자보다 머리글('초반 잔류 ³ ↕' 69px)이 길어 머리글 기준. 남는 폭은 제목·태그로 간다.
+  // 잔류·일간 조회는 숫자보다 머리글('초반 잔류 ³ ↕' 71px — 제자리 각주 버튼이 된 뒤 2026-12-06 실측, 70px 에서 ↕ 가 아랫줄로
+  // 내려갔다)이 길어 머리글 기준. 남는 폭은 제목·태그로 간다.
   const columns: RankColumn<ContestNovel>[] = [
     { key: 'rank', header: '순위', aside: <FootnoteRef id="crank" n={1} />, width: '56px',
       sortKey: daily ? 'daily_rank' : undefined, render: n => <RankNum n={n} /> },
     { key: 'chg', header: '변동', width: '48px', sortKey: daily ? 'daily_rank_change' : 'rank_change', render: n => <ChangeMark value={headChange(n)} /> },
-    // 2026 은 수상을 열이 아니라 제목 아래에 둔다 — 고정 열이 많아 수상 열(64px)만큼 제목·태그가 약 20% 줄었고, 값은 5천여 편 중
-    // 본선 50편에만 있다(사용자 2026-11-12). 2025 는 열이 적어 수상 열 그대로.
-    ...(!daily ? [{ key: 'award', header: '수상', width: '64px', render: (n: ContestNovel) => <AwardText award={n.award} /> }] : []),
+    // 수상은 열이 아니라 제목 위 머리말(AwardText)로 둔다 — 값은 5천여 편 중 본선 50편에만 있어 열(64px)은 거의 비었고 그만큼
+    // 제목 · 태그가 줄었다(사용자 2026-11-12, 2026). 제목 아래 점 · 태그, 표지 띠는 눈에 띄지 않거나 어색했다(2026-12-06) — 2025 도 같게.
     { key: 'title', header: '제목', width: 'minmax(0,1fr)',
       render: n => (
         <span className="rank-titlecell">
           <span className="rank-cover"><NovelCover url={n.ThumbnailURL} title={n.Title} imageClassName="rank-cover__img" placeholder /></span>
           <span className="rank-titlecell__text">
+            <AwardText award={n.award} />
             {isDeletedContestNovel(n)
               ? <span className="rank-title rank-title--muted">삭제된 작품 ({n.ID})</span>
               : <Link to={`/contests/${year}/novels/${n.ID}`} className="rank-title" onClick={e => e.stopPropagation()}>{n.Title || '(제목 없음)'}</Link>}
-            {daily ? <AwardText award={n.award} /> : null}
           </span>
         </span>
       ) },
@@ -232,7 +232,7 @@ export default function ContestPage() {
           ? <Link to={`/authors/${n.AuthorID}`} className="rank-author" title={n.AuthorName ?? undefined} onClick={e => e.stopPropagation()}>{n.AuthorName || '(작자 미상)'}</Link>
           : <span className="rank-author" title={n.AuthorName ?? undefined}>{n.AuthorName || '(작자 미상)'}</span>) },
     ...(daily ? [{ key: 'career', header: '구분', width: '32px', render: (n: ContestNovel) => <CareerText v={n.is_veteran} /> }] : []),
-    { key: 'vchg', header: deltaLabel, aside: <FootnoteRef id="cview" n={2} />, width: '70px', sortKey: 'view_change',
+    { key: 'vchg', header: deltaLabel, aside: <FootnoteRef id="cview" n={2} />, width: '72px', sortKey: 'view_change',
       // 2026: 비교할 직전 기록이 없으면(일간 순위 없음) 0 이 아니라 '알 수 없음'이다.
       render: n => (isDeletedContestNovel(n) || (daily && n.daily_rank == null) ? dash : strongIf(['view_change', 'daily_rank'], formatInt(n.view_change))) },
     // 2025 는 누적이 천만 단위(16,731,510)라 80px 에서 줄바꿈됐다(1920 폭 실측).
@@ -243,9 +243,9 @@ export default function ContestPage() {
     { key: 'eps', header: '회차', width: '44px', sortKey: 'Eps',
       render: n => (isDeletedContestNovel(n) ? dash : strongIf(['Eps'], formatInt(n.Eps))) },
     ...(daily ? [
-      { key: 'early', header: '초반 잔류', aside: <FootnoteRef id="early" n={3} />, width: '70px', sortKey: 'EarlyRetentionRate',
+      { key: 'early', header: '초반 잔류', aside: <FootnoteRef id="early" n={3} />, width: '72px', sortKey: 'EarlyRetentionRate',
         render: (n: ContestNovel) => strongIf(['EarlyRetentionRate'], formatRatio(n.EarlyRetentionRate ?? null, 0)) },
-      { key: 'recent', header: '최신 잔류', aside: <FootnoteRef id="recent" n={4} />, width: '70px', sortKey: 'RecentRetentionRate',
+      { key: 'recent', header: '최신 잔류', aside: <FootnoteRef id="recent" n={4} />, width: '72px', sortKey: 'RecentRetentionRate',
         render: (n: ContestNovel) => strongIf(['RecentRetentionRate'], formatRatio(n.RecentRetentionRate ?? null, 0)) },
     ] as RankColumn<ContestNovel>[] : []),
     // 2026 은 열이 셋(구분·잔류 둘) 늘어 태그 폭을 줄여 제목이 덜 잘리게 한다.
@@ -257,10 +257,11 @@ export default function ContestPage() {
       <div className="rank-mrow__rank"><RankNum n={n} /><ChangeMark value={headChange(n)} /></div>
       <span className="rank-cover"><NovelCover url={n.ThumbnailURL} title={n.Title} imageClassName="rank-cover__img" placeholder /></span>
       <div className="rank-mrow__main">
+        <AwardText award={n.award} />
         {isDeletedContestNovel(n)
           ? <span className="rank-title rank-title--wrap rank-title--muted">삭제된 작품 ({n.ID})</span>
           : <Link to={`/contests/${year}/novels/${n.ID}`} className="rank-title rank-title--wrap">{n.Title || '(제목 없음)'}</Link>}
-        <p className="mrow-facts">{n.award ? <span><AwardText award={n.award} /></span> : null}<span>{[n.AuthorName || '(작자 미상)', daily && n.is_veteran != null ? (n.is_veteran ? '기성' : '신인') : null, `${formatInt(n.Eps)}화`].filter(Boolean).join('\u00a0·\u00a0')}</span></p>
+        <p className="mrow-facts"><span>{[n.AuthorName || '(작자 미상)', daily && n.is_veteran != null ? (n.is_veteran ? '기성' : '신인') : null, `${formatInt(n.Eps)}화`].filter(Boolean).join('\u00a0·\u00a0')}</span></p>
         <p className="mrow-facts"><span>{deltaLabel.replace(' ', '\u00a0')}&nbsp;<b>{isDeletedContestNovel(n) || (daily && n.daily_rank == null) ? dash : formatInt(n.view_change)}</b></span><span>누적&nbsp;<b>{isDeletedContestNovel(n) ? dash : formatInt(n.View)}</b></span><span>추천비&nbsp;<b>{formatRatio(n.like_to_view_ratio, 2)}</b></span>{daily ? <><span>초반&nbsp;<b>{formatRatio(n.EarlyRetentionRate ?? null, 0)}</b></span><span>최신&nbsp;<b>{formatRatio(n.RecentRetentionRate ?? null, 0)}</b></span></> : null}</p>
         <TagLinks tags={n.Tags} highlighted={hit} onSelect={onTag} />
       </div>
@@ -273,9 +274,7 @@ export default function ContestPage() {
         onDateChange={d => navigate(`/contests/${year}/${d}`)} onYearChange={y => navigate(`/contests/${y}`)}
         meta={<>{[cfg.schedule, rows.length ? `참여 작품 ${formatInt(rows.length)}편` : null,
           multi ? `일간 값은 ${Number(multi.prev.slice(5, 7))}월 ${Number(multi.prev.slice(8))}일 수집부터 ${multi.days}일치(그 사이 수집 없음)` : null]
-          .filter(Boolean).join(' · ')}
-          {/* 결산은 2026 만(공모전이 끝난 뒤 정적 집계) — 2026-12-06 */}
-          {year === '2026' ? <> · <Link className="page-title__link" to="/contests/2026/recap">2026 결산</Link></> : null}</>} />
+          .filter(Boolean).join(' · ')}</>} />
 
       {awardShowcase || error || mobile ? null : rows.length > 0 ? <Stale loading={loading}><Showcase top={dailyShowcase.top} movers={dailyShowcase.movers} /></Stale>
         : loading && daily ? <ShowcaseSkeleton /> : null}
