@@ -29,6 +29,7 @@ export const useContestNovelData = (year: string | undefined, novelId: string | 
   const [minDate, setMinDate] = useState<Date | null>(null);
   const [maxDate, setMaxDate] = useState<Date | null>(null);
   const [novelAvailableDatesSet, setNovelAvailableDatesSet] = useState<Set<string>>(new Set());
+  const [contestDatesSet, setContestDatesSet] = useState<Set<string>>(new Set());   // 상세 머리의 '직전 수집일'
   // 기간 버튼·날짜를 연달아 바꾸면 응답이 순서 없이 온다 — 마지막 요청의 응답만 화면에 반영한다.
   const reqSeq = useRef(0);
 
@@ -71,6 +72,7 @@ export const useContestNovelData = (year: string | undefined, novelId: string | 
     ]).then(([contestDatesRes, detailsRes, novelDatesRes]) => {
         const contestDates = (contestDatesRes.data.available_dates || []).sort((a: string, b: string) => a.localeCompare(b));
         contestDatesRef.current = new Set<string>(contestDates);
+        setContestDatesSet(contestDatesRef.current);
 
         const novelDates = new Set<string>(novelDatesRes.data.available_dates || []);
         setNovelAvailableDatesSet(novelDates);
@@ -124,5 +126,5 @@ export const useContestNovelData = (year: string | undefined, novelId: string | 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [year, novelId]);
 
-  return { startDate, endDate, setStartDate, setEndDate, trendData, dataStart, details, loading, error, minDate, maxDate, novelAvailableDatesSet, fetchTrendData };
+  return { startDate, endDate, setStartDate, setEndDate, trendData, dataStart, details, loading, error, minDate, maxDate, novelAvailableDatesSet, contestDatesSet, fetchTrendData };
 };

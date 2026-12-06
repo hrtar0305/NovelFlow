@@ -30,12 +30,15 @@ export function describeCurrentRank({ detailDate, detailRank, latestDate, series
 }
 
 /** 공모전 작품의 현재 순위와 변동. 공모전은 참여 작품 전체의 순위라 '순위권 밖'과 NEW가 없고,
- *  전날은 달력 −1일이 아니라 실제 직전 수집일이다(DECISIONS 2026-07-01 — 통일하지 말 것). */
-export function describeContestRank({ detailDate, detailRank, series }: {
+ *  전날은 달력 −1일이 아니라 실제 직전 수집일이다(DECISIONS 2026-07-01 — 통일하지 말 것).
+ *  collected 는 공모전 전체의 수집일이다. 직전 수집일에 순위가 없으면 더 앞날로 건너뛰지 않고 변동을 비운다 —
+ *  건너뛰면 이틀 넘게 벌어진 변동이 '전일 대비'로 보이고 목록(직전 수집일 행만 본다)과 값이 달라진다. */
+export function describeContestRank({ detailDate, detailRank, series, collected }: {
   detailDate?: string | null; detailRank?: number | null;
-  series: Array<{ Date: string; Ranking: number | null }>;
+  series: Array<{ Date: string; Ranking: number | null }>; collected: ReadonlySet<string>;
 }): CurrentRank {
   if (!detailDate || detailRank == null) return { kind: 'unknown' };
-  const prev = [...series].filter(p => p.Date < detailDate && p.Ranking != null).sort((a, b) => a.Date.localeCompare(b.Date)).at(-1);
-  return { kind: 'ranked', rank: detailRank, change: prev ? (prev.Ranking as number) - detailRank : null };
+  const prevDate = [...collected].filter(d => d < detailDate).sort().at(-1);
+  const prev = series.find(p => p.Date === prevDate)?.Ranking;
+  return { kind: 'ranked', rank: detailRank, change: prev != null ? prev - detailRank : null };
 }

@@ -36,7 +36,7 @@ const ContestNovelDetailBody = () => {
   const cfg = contestConfig(year);
   const daily = cfg.headline === 'daily';
   const data = useContestNovelData(year, novelId);
-  const { trendData, dataStart, details, error } = data;
+  const { trendData, dataStart, details, error, contestDatesSet } = data;
 
 
   // 머리의 전일 대비는 차트 기간과 따로, 마지막 기록일까지 열흘치를 불러와 직전 수집일과 비교한다.
@@ -53,8 +53,8 @@ const ContestNovelDetailBody = () => {
   }, [year, novelId, detailDate, daily]);
   const current = useMemo(() => describeContestRank({
     detailDate, detailRank: (details as { Ranking?: number } | null)?.Ranking,
-    series: head && head.id === novelId ? head.series : [],
-  }), [details, detailDate, head, novelId]);
+    series: head && head.id === novelId ? head.series : [], collected: contestDatesSet,
+  }), [details, detailDate, head, novelId, contestDatesSet]);
 
   // 공모전은 전날 = 실제 직전 수집일(DECISIONS 2026-07-01).
   const points = useMemo(() => buildMetricPoints(trendData, 'collection', dataStart ?? undefined), [trendData, dataStart]);
