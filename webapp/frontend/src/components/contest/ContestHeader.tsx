@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import PageTitle from '../ui/PageTitle';
 import DateNav from '../ui/DateNav';
 import ViewSwitch from '../ui/ViewSwitch';
@@ -12,7 +12,7 @@ interface ContestHeaderProps {
   onDateChange: (iso: string) => void;
   onYearChange: (year: string) => void;
   view: 'novels' | 'tags';
-  meta?: string;
+  meta?: ReactNode;
 }
 
 /** 공모전 세 화면 공통 머리: '우주최강 공모전 2025 ▾' + 작품 / 태그 전환 + '‹ 날짜 ›' + 데이터 한 줄(끝에 수집 기준 링크). */

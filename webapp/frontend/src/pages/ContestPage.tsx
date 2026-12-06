@@ -271,9 +271,11 @@ export default function ContestPage() {
     <div className="page-shell contest-page novel-rankings-page">
       <ContestHeader year={year} date={dateParam ?? null} availableDates={dates} view="novels"
         onDateChange={d => navigate(`/contests/${year}/${d}`)} onYearChange={y => navigate(`/contests/${y}`)}
-        meta={[cfg.schedule, rows.length ? `참여 작품 ${formatInt(rows.length)}편` : null,
+        meta={<>{[cfg.schedule, rows.length ? `참여 작품 ${formatInt(rows.length)}편` : null,
           multi ? `일간 값은 ${Number(multi.prev.slice(5, 7))}월 ${Number(multi.prev.slice(8))}일 수집부터 ${multi.days}일치(그 사이 수집 없음)` : null]
-          .filter(Boolean).join(' · ')} />
+          .filter(Boolean).join(' · ')}
+          {/* 결산은 2026 만(공모전이 끝난 뒤 정적 집계) — 2026-12-06 */}
+          {year === '2026' ? <> · <Link className="page-title__link" to="/contests/2026/recap">2026 결산</Link></> : null}</>} />
 
       {awardShowcase || error || mobile ? null : rows.length > 0 ? <Stale loading={loading}><Showcase top={dailyShowcase.top} movers={dailyShowcase.movers} /></Stale>
         : loading && daily ? <ShowcaseSkeleton /> : null}

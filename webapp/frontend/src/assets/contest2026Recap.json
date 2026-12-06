@@ -1,0 +1,1684 @@
+{
+ "asOf": "2026-12-05",
+ "days": 66,
+ "overview": {
+  "entries": 5439,
+  "authors": 4573,
+  "eligible": 1496,
+  "finalists": 50,
+  "awarded": 43,
+  "finalistsAwarded": 37,
+  "episodes": 89648,
+  "finViewTotal": 41867303,
+  "finViewFinalistShare": 0.491,
+  "finAlive": 4207
+ },
+ "timeline": {
+  "dates": [
+   "2026-10-01",
+   "2026-10-02",
+   "2026-10-03",
+   "2026-10-04",
+   "2026-10-05",
+   "2026-10-06",
+   "2026-10-07",
+   "2026-10-08",
+   "2026-10-09",
+   "2026-10-10",
+   "2026-10-11",
+   "2026-10-12",
+   "2026-10-13",
+   "2026-10-14",
+   "2026-10-15",
+   "2026-10-16",
+   "2026-10-17",
+   "2026-10-18",
+   "2026-10-19",
+   "2026-10-20",
+   "2026-10-21",
+   "2026-10-22",
+   "2026-10-23",
+   "2026-10-24",
+   "2026-10-25",
+   "2026-10-26",
+   "2026-10-27",
+   "2026-10-28",
+   "2026-10-29",
+   "2026-10-30",
+   "2026-10-31",
+   "2026-11-01",
+   "2026-11-02",
+   "2026-11-03",
+   "2026-11-04",
+   "2026-11-05",
+   "2026-11-06",
+   "2026-11-07",
+   "2026-11-08",
+   "2026-11-09",
+   "2026-11-10",
+   "2026-11-11",
+   "2026-11-12",
+   "2026-11-13",
+   "2026-11-14",
+   "2026-11-15",
+   "2026-11-16",
+   "2026-11-17",
+   "2026-11-18",
+   "2026-11-19",
+   "2026-11-20",
+   "2026-11-21",
+   "2026-11-22",
+   "2026-11-23",
+   "2026-11-24",
+   "2026-11-25",
+   "2026-11-26",
+   "2026-11-27",
+   "2026-11-28",
+   "2026-11-29",
+   "2026-11-30",
+   "2026-12-01",
+   "2026-12-02",
+   "2026-12-03",
+   "2026-12-04",
+   "2026-12-05"
+  ],
+  "viewGain": [
+   89166,
+   207952,
+   266461,
+   337843,
+   382528,
+   406264,
+   408693,
+   424384,
+   445173,
+   510430,
+   572890,
+   574784,
+   569371,
+   565438,
+   571497,
+   584497,
+   598664,
+   664907,
+   687347,
+   662791,
+   671751,
+   632772,
+   648073,
+   667381,
+   745380,
+   781738,
+   768491,
+   733481,
+   714702,
+   718075,
+   740872,
+   782264,
+   830386,
+   826075,
+   793811,
+   807425,
+   778797,
+   747292,
+   834650,
+   875246,
+   833029,
+   796865,
+   887048,
+   1142163,
+   1188018,
+   1250279,
+   1308303,
+   1244612,
+   1278231,
+   1163505,
+   1146974,
+   1139054,
+   1217800,
+   1273622,
+   1190947,
+   1139314,
+   1090121,
+   1028711,
+   1034296,
+   1086685,
+   1112346,
+   1007373,
+   973810,
+   1056950,
+   1294836,
+   1253107
+  ],
+  "newEntries": [
+   1806,
+   408,
+   261,
+   233,
+   274,
+   222,
+   178,
+   160,
+   158,
+   149,
+   147,
+   130,
+   136,
+   96,
+   113,
+   109,
+   90,
+   82,
+   101,
+   100,
+   71,
+   64,
+   55,
+   43,
+   43,
+   62,
+   38,
+   55,
+   55,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "weeks": [
+  {
+   "label": "10/01",
+   "entries": 1806,
+   "eligible": 671,
+   "finalists": 36,
+   "topAwards": 7,
+   "expected": 37.5,
+   "lo": 29,
+   "hi": 47
+  },
+  {
+   "label": "10/02–07",
+   "entries": 1576,
+   "eligible": 340,
+   "finalists": 6,
+   "topAwards": 1,
+   "expected": 8.8,
+   "lo": 4,
+   "hi": 13
+  },
+  {
+   "label": "10/08–14",
+   "entries": 976,
+   "eligible": 209,
+   "finalists": 6,
+   "topAwards": 5,
+   "expected": 2.6,
+   "lo": 0,
+   "hi": 5
+  },
+  {
+   "label": "10/15–21",
+   "entries": 666,
+   "eligible": 148,
+   "finalists": 2,
+   "topAwards": 0,
+   "expected": 1.0,
+   "lo": 0,
+   "hi": 3
+  },
+  {
+   "label": "10/22–29",
+   "entries": 415,
+   "eligible": 128,
+   "finalists": 0,
+   "topAwards": 0,
+   "expected": 0.1,
+   "lo": 0,
+   "hi": 1
+  }
+ ],
+ "cram": {
+  "n": 174,
+  "finalists": 0,
+  "expected": 0.1,
+  "lo": 0,
+  "hi": 1,
+  "medianView": 27,
+  "restMedianView": 842
+ },
+ "metrics": [
+  {
+   "key": "pre_View",
+   "label": "누적 조회",
+   "lowerIsBetter": false,
+   "unit": "int",
+   "n": 1496,
+   "nFinalists": 50,
+   "top50": 32.0,
+   "random": 1.7,
+   "finMedian": 86088.5,
+   "restMedian": 558.5,
+   "controlledCoef": null,
+   "controlledP": null
+  },
+  {
+   "key": "pre_Like",
+   "label": "추천 수",
+   "lowerIsBetter": false,
+   "unit": "int",
+   "n": 1496,
+   "nFinalists": 50,
+   "top50": 31.0,
+   "random": 1.7,
+   "finMedian": 8175.5,
+   "restMedian": 58.0,
+   "controlledCoef": 0.16,
+   "controlledP": 0.2721
+  },
+  {
+   "key": "pre_Fav",
+   "label": "선호 수",
+   "lowerIsBetter": false,
+   "unit": "int",
+   "n": 1496,
+   "nFinalists": 50,
+   "top50": 32.5,
+   "random": 1.7,
+   "finMedian": 1529.5,
+   "restMedian": 22.0,
+   "controlledCoef": 0.13,
+   "controlledP": 0.3821
+  },
+  {
+   "key": "pre_Alr",
+   "label": "알림 수",
+   "lowerIsBetter": false,
+   "unit": "int",
+   "n": 1496,
+   "nFinalists": 50,
+   "top50": 31.0,
+   "random": 1.7,
+   "finMedian": 81.0,
+   "restMedian": 3.0,
+   "controlledCoef": 0.17,
+   "controlledP": 0.2449
+  },
+  {
+   "key": "pre_Eps",
+   "label": "회차 수",
+   "lowerIsBetter": false,
+   "unit": "int",
+   "n": 1496,
+   "nFinalists": 50,
+   "top50": 3.0,
+   "random": 1.7,
+   "finMedian": 30.5,
+   "restMedian": 26.0,
+   "controlledCoef": -0.42,
+   "controlledP": 0.0945
+  },
+  {
+   "key": "pre_view_per_ep",
+   "label": "회차당 조회",
+   "lowerIsBetter": false,
+   "unit": "int",
+   "n": 1496,
+   "nFinalists": 50,
+   "top50": 32.0,
+   "random": 1.7,
+   "finMedian": 2634.281,
+   "restMedian": 19.7085,
+   "controlledCoef": -0.06,
+   "controlledP": 0.6069
+  },
+  {
+   "key": "pre_like_per_view",
+   "label": "추천/조회",
+   "lowerIsBetter": false,
+   "unit": "pct",
+   "n": 1495,
+   "nFinalists": 50,
+   "top50": 0.0,
+   "random": 1.7,
+   "finMedian": 0.0902,
+   "restMedian": 0.0772,
+   "controlledCoef": 0.82,
+   "controlledP": 0.0002
+  },
+  {
+   "key": "pre_fav_per_view",
+   "label": "선호/조회",
+   "lowerIsBetter": false,
+   "unit": "pct",
+   "n": 1495,
+   "nFinalists": 50,
+   "top50": 0.0,
+   "random": 1.7,
+   "finMedian": 0.0174,
+   "restMedian": 0.0363,
+   "controlledCoef": 0.81,
+   "controlledP": 0.018
+  },
+  {
+   "key": "pre_early_ret",
+   "label": "초반 잔류율",
+   "lowerIsBetter": false,
+   "unit": "pct",
+   "n": 476,
+   "nFinalists": 29,
+   "top50": 15.0,
+   "random": 3.0,
+   "finMedian": 0.2851,
+   "restMedian": 0.081,
+   "controlledCoef": 0.42,
+   "controlledP": 0.084
+  },
+  {
+   "key": "pre_recent_ret",
+   "label": "최신 잔류율",
+   "lowerIsBetter": false,
+   "unit": "pct",
+   "n": 460,
+   "nFinalists": 29,
+   "top50": 6.0,
+   "random": 3.2,
+   "finMedian": 0.3137,
+   "restMedian": 0.1163,
+   "controlledCoef": 0.73,
+   "controlledP": 0.0318
+  },
+  {
+   "key": "view_day7",
+   "label": "등록 7일째 누적 조회",
+   "lowerIsBetter": false,
+   "unit": "int",
+   "n": 1496,
+   "nFinalists": 50,
+   "top50": 24.0,
+   "random": 1.7,
+   "finMedian": 10124.0,
+   "restMedian": 120.5,
+   "controlledCoef": -0.07,
+   "controlledP": 0.427
+  },
+  {
+   "key": "W1pre_best_daily",
+   "label": "예선 최고 일간 순위",
+   "lowerIsBetter": true,
+   "unit": "rank",
+   "n": 1496,
+   "nFinalists": 50,
+   "top50": 27.0,
+   "random": 1.7,
+   "finMedian": 17.0,
+   "restMedian": 514.0,
+   "controlledCoef": 1.96,
+   "controlledP": 0.4581
+  },
+  {
+   "key": "W1_days",
+   "label": "예선 기간 업로드한 날",
+   "lowerIsBetter": false,
+   "unit": "day",
+   "n": 1496,
+   "nFinalists": 50,
+   "top50": 4.9,
+   "random": 1.7,
+   "finMedian": 28.0,
+   "restMedian": 20.0,
+   "controlledCoef": -0.5,
+   "controlledP": 0.1184
+  },
+  {
+   "key": "W2_days",
+   "label": "예선 심사 기간 업로드한 날",
+   "lowerIsBetter": false,
+   "unit": "day",
+   "n": 1496,
+   "nFinalists": 50,
+   "top50": 5.1,
+   "random": 1.7,
+   "finMedian": 13.0,
+   "restMedian": 5.0,
+   "controlledCoef": 1.26,
+   "controlledP": 0.002
+  },
+  {
+   "key": "max_upload_gap_until_1126",
+   "label": "가장 긴 업로드 공백",
+   "lowerIsBetter": true,
+   "unit": "day",
+   "n": 1478,
+   "nFinalists": 50,
+   "top50": 2.6,
+   "random": 1.7,
+   "finMedian": 1.5,
+   "restMedian": 2.0,
+   "controlledCoef": 1.1,
+   "controlledP": 0.0664
+  },
+  {
+   "key": "n_tags",
+   "label": "태그 수",
+   "lowerIsBetter": false,
+   "unit": "int",
+   "n": 1496,
+   "nFinalists": 50,
+   "top50": 1.1,
+   "random": 1.7,
+   "finMedian": 6.0,
+   "restMedian": 7.0,
+   "controlledCoef": -0.6,
+   "controlledP": 0.0056
+  },
+  {
+   "key": "author_prior_novels",
+   "label": "작가의 이전 작품 수",
+   "lowerIsBetter": false,
+   "unit": "int",
+   "n": 1496,
+   "nFinalists": 50,
+   "top50": 5.3,
+   "random": 1.7,
+   "finMedian": 3.0,
+   "restMedian": 0.0,
+   "controlledCoef": 0.29,
+   "controlledP": 0.0579
+  },
+  {
+   "key": "id_order",
+   "label": "등록 순서",
+   "lowerIsBetter": true,
+   "unit": "order",
+   "n": 1496,
+   "nFinalists": 50,
+   "top50": 8.0,
+   "random": 1.7,
+   "finMedian": 801.5,
+   "restMedian": 2390.5,
+   "controlledCoef": -0.51,
+   "controlledP": 0.073
+  }
+ ],
+ "ratio": {
+  "favElasticity": 0.72,
+  "alrElasticity": 0.44,
+  "bins": [
+   {
+    "viewMin": 1,
+    "viewMax": 75,
+    "n": 301,
+    "finalists": 0,
+    "favPerView": 0.0811,
+    "likePerView": 0.0154
+   },
+   {
+    "viewMin": 76,
+    "viewMax": 320,
+    "n": 298,
+    "finalists": 0,
+    "favPerView": 0.0581,
+    "likePerView": 0.1107
+   },
+   {
+    "viewMin": 323,
+    "viewMax": 1134,
+    "n": 299,
+    "finalists": 0,
+    "favPerView": 0.0393,
+    "likePerView": 0.0924
+   },
+   {
+    "viewMin": 1139,
+    "viewMax": 4339,
+    "n": 298,
+    "finalists": 2,
+    "favPerView": 0.0287,
+    "likePerView": 0.0788
+   },
+   {
+    "viewMin": 4383,
+    "viewMax": 480912,
+    "n": 299,
+    "finalists": 48,
+    "favPerView": 0.0185,
+    "likePerView": 0.0699
+   }
+  ]
+ },
+ "tags": [
+  {
+   "tag": "판타지",
+   "entries": 3491,
+   "eligible": 873,
+   "finalists": 27,
+   "expected": 26.4,
+   "lo": 19,
+   "hi": 34,
+   "medianView": 520,
+   "shareEntries": 0.6418,
+   "shareFinalists": 0.54
+  },
+  {
+   "tag": "현대판타지",
+   "entries": 1683,
+   "eligible": 500,
+   "finalists": 18,
+   "expected": 18.7,
+   "lo": 13,
+   "hi": 25,
+   "medianView": 707,
+   "shareEntries": 0.3094,
+   "shareFinalists": 0.36
+  },
+  {
+   "tag": "현대",
+   "entries": 1602,
+   "eligible": 477,
+   "finalists": 18,
+   "expected": 18.3,
+   "lo": 12,
+   "hi": 25,
+   "medianView": 417,
+   "shareEntries": 0.2945,
+   "shareFinalists": 0.36
+  },
+  {
+   "tag": "하렘",
+   "entries": 1460,
+   "eligible": 400,
+   "finalists": 23,
+   "expected": 26.0,
+   "lo": 19,
+   "hi": 33,
+   "medianView": 2319,
+   "shareEntries": 0.2684,
+   "shareFinalists": 0.46
+  },
+  {
+   "tag": "일상",
+   "entries": 774,
+   "eligible": 249,
+   "finalists": 5,
+   "expected": 8.0,
+   "lo": 4,
+   "hi": 13,
+   "medianView": 674,
+   "shareEntries": 0.1423,
+   "shareFinalists": 0.1
+  },
+  {
+   "tag": "로맨스",
+   "entries": 760,
+   "eligible": 244,
+   "finalists": 3,
+   "expected": 4.5,
+   "lo": 1,
+   "hi": 8,
+   "medianView": 197,
+   "shareEntries": 0.1397,
+   "shareFinalists": 0.06
+  },
+  {
+   "tag": "성장",
+   "entries": 612,
+   "eligible": 232,
+   "finalists": 5,
+   "expected": 5.6,
+   "lo": 2,
+   "hi": 9,
+   "medianView": 520,
+   "shareEntries": 0.1125,
+   "shareFinalists": 0.1
+  },
+  {
+   "tag": "라이트노벨",
+   "entries": 852,
+   "eligible": 213,
+   "finalists": 8,
+   "expected": 7.7,
+   "lo": 4,
+   "hi": 12,
+   "medianView": 797,
+   "shareEntries": 0.1566,
+   "shareFinalists": 0.16
+  },
+  {
+   "tag": "먼치킨",
+   "entries": 591,
+   "eligible": 185,
+   "finalists": 14,
+   "expected": 13.2,
+   "lo": 8,
+   "hi": 18,
+   "medianView": 1680,
+   "shareEntries": 0.1087,
+   "shareFinalists": 0.28
+  },
+  {
+   "tag": "집착",
+   "entries": 673,
+   "eligible": 184,
+   "finalists": 9,
+   "expected": 12.8,
+   "lo": 8,
+   "hi": 18,
+   "medianView": 3607,
+   "shareEntries": 0.1237,
+   "shareFinalists": 0.18
+  },
+  {
+   "tag": "TS",
+   "entries": 515,
+   "eligible": 156,
+   "finalists": 7,
+   "expected": 7.7,
+   "lo": 4,
+   "hi": 12,
+   "medianView": 2529,
+   "shareEntries": 0.0947,
+   "shareFinalists": 0.14
+  },
+  {
+   "tag": "SF",
+   "entries": 409,
+   "eligible": 155,
+   "finalists": 2,
+   "expected": 1.2,
+   "lo": 0,
+   "hi": 3,
+   "medianView": 136,
+   "shareEntries": 0.0752,
+   "shareFinalists": 0.04
+  },
+  {
+   "tag": "착각",
+   "entries": 521,
+   "eligible": 155,
+   "finalists": 14,
+   "expected": 12.1,
+   "lo": 7,
+   "hi": 18,
+   "medianView": 2813,
+   "shareEntries": 0.0958,
+   "shareFinalists": 0.28
+  },
+  {
+   "tag": "드라마",
+   "entries": 416,
+   "eligible": 155,
+   "finalists": 0,
+   "expected": 1.9,
+   "lo": 0,
+   "hi": 4,
+   "medianView": 82,
+   "shareEntries": 0.0765,
+   "shareFinalists": 0.0
+  },
+  {
+   "tag": "중세",
+   "entries": 580,
+   "eligible": 135,
+   "finalists": 4,
+   "expected": 3.2,
+   "lo": 1,
+   "hi": 6,
+   "medianView": 509,
+   "shareEntries": 0.1066,
+   "shareFinalists": 0.08
+  },
+  {
+   "tag": "고수위",
+   "entries": 333,
+   "eligible": 131,
+   "finalists": 2,
+   "expected": 4.4,
+   "lo": 1,
+   "hi": 8,
+   "medianView": 3194,
+   "shareEntries": 0.0612,
+   "shareFinalists": 0.04
+  },
+  {
+   "tag": "빙의",
+   "entries": 387,
+   "eligible": 123,
+   "finalists": 10,
+   "expected": 8.9,
+   "lo": 5,
+   "hi": 13,
+   "medianView": 2128,
+   "shareEntries": 0.0712,
+   "shareFinalists": 0.2
+  },
+  {
+   "tag": "전생",
+   "entries": 429,
+   "eligible": 121,
+   "finalists": 4,
+   "expected": 2.7,
+   "lo": 1,
+   "hi": 5,
+   "medianView": 553,
+   "shareEntries": 0.0789,
+   "shareFinalists": 0.08
+  },
+  {
+   "tag": "무협",
+   "entries": 389,
+   "eligible": 120,
+   "finalists": 5,
+   "expected": 5.1,
+   "lo": 2,
+   "hi": 8,
+   "medianView": 461,
+   "shareEntries": 0.0715,
+   "shareFinalists": 0.1
+  },
+  {
+   "tag": "코미디",
+   "entries": 266,
+   "eligible": 112,
+   "finalists": 3,
+   "expected": 6.2,
+   "lo": 3,
+   "hi": 9,
+   "medianView": 914,
+   "shareEntries": 0.0489,
+   "shareFinalists": 0.06
+  },
+  {
+   "tag": "순애",
+   "entries": 306,
+   "eligible": 108,
+   "finalists": 4,
+   "expected": 5.0,
+   "lo": 2,
+   "hi": 9,
+   "medianView": 2159,
+   "shareEntries": 0.0563,
+   "shareFinalists": 0.08
+  },
+  {
+   "tag": "헌터",
+   "entries": 306,
+   "eligible": 96,
+   "finalists": 3,
+   "expected": 4.2,
+   "lo": 2,
+   "hi": 7,
+   "medianView": 1795,
+   "shareEntries": 0.0563,
+   "shareFinalists": 0.06
+  },
+  {
+   "tag": "아카데미",
+   "entries": 347,
+   "eligible": 94,
+   "finalists": 4,
+   "expected": 4.2,
+   "lo": 2,
+   "hi": 7,
+   "medianView": 992,
+   "shareEntries": 0.0638,
+   "shareFinalists": 0.08
+  },
+  {
+   "tag": "회귀",
+   "entries": 237,
+   "eligible": 79,
+   "finalists": 2,
+   "expected": 1.3,
+   "lo": 0,
+   "hi": 4,
+   "medianView": 842,
+   "shareEntries": 0.0436,
+   "shareFinalists": 0.04
+  },
+  {
+   "tag": "다크판타지",
+   "entries": 217,
+   "eligible": 67,
+   "finalists": 1,
+   "expected": 1.0,
+   "lo": 0,
+   "hi": 3,
+   "medianView": 472,
+   "shareEntries": 0.0399,
+   "shareFinalists": 0.02
+  },
+  {
+   "tag": "대체역사",
+   "entries": 132,
+   "eligible": 63,
+   "finalists": 3,
+   "expected": 2.5,
+   "lo": 1,
+   "hi": 5,
+   "medianView": 671,
+   "shareEntries": 0.0243,
+   "shareFinalists": 0.06
+  },
+  {
+   "tag": "피폐",
+   "entries": 211,
+   "eligible": 61,
+   "finalists": 2,
+   "expected": 2.8,
+   "lo": 0,
+   "hi": 6,
+   "medianView": 2502,
+   "shareEntries": 0.0388,
+   "shareFinalists": 0.04
+  },
+  {
+   "tag": "이세계",
+   "entries": 191,
+   "eligible": 61,
+   "finalists": 0,
+   "expected": 0.1,
+   "lo": 0,
+   "hi": 1,
+   "medianView": 509,
+   "shareEntries": 0.0351,
+   "shareFinalists": 0.0
+  },
+  {
+   "tag": "사이다",
+   "entries": 118,
+   "eligible": 60,
+   "finalists": 0,
+   "expected": 1.1,
+   "lo": 0,
+   "hi": 3,
+   "medianView": 409,
+   "shareEntries": 0.0217,
+   "shareFinalists": 0.0
+  },
+  {
+   "tag": "미스터리",
+   "entries": 131,
+   "eligible": 59,
+   "finalists": 0,
+   "expected": 0.0,
+   "lo": 0,
+   "hi": 1,
+   "medianView": 103,
+   "shareEntries": 0.0241,
+   "shareFinalists": 0.0
+  },
+  {
+   "tag": "생존",
+   "entries": 153,
+   "eligible": 57,
+   "finalists": 1,
+   "expected": 0.2,
+   "lo": 0,
+   "hi": 1,
+   "medianView": 333,
+   "shareEntries": 0.0281,
+   "shareFinalists": 0.02
+  },
+  {
+   "tag": "아포칼립스",
+   "entries": 165,
+   "eligible": 55,
+   "finalists": 2,
+   "expected": 0.5,
+   "lo": 0,
+   "hi": 2,
+   "medianView": 644,
+   "shareEntries": 0.0303,
+   "shareFinalists": 0.04
+  },
+  {
+   "tag": "구원",
+   "entries": 119,
+   "eligible": 44,
+   "finalists": 0,
+   "expected": 0.9,
+   "lo": 0,
+   "hi": 3,
+   "medianView": 994,
+   "shareEntries": 0.0219,
+   "shareFinalists": 0.0
+  },
+  {
+   "tag": "인터넷방송",
+   "entries": 110,
+   "eligible": 41,
+   "finalists": 2,
+   "expected": 2.8,
+   "lo": 0,
+   "hi": 6,
+   "medianView": 3952,
+   "shareEntries": 0.0202,
+   "shareFinalists": 0.04
+  },
+  {
+   "tag": "갤러리",
+   "entries": 151,
+   "eligible": 40,
+   "finalists": 4,
+   "expected": 4.3,
+   "lo": 1,
+   "hi": 7,
+   "medianView": 6025,
+   "shareEntries": 0.0278,
+   "shareFinalists": 0.08
+  },
+  {
+   "tag": "복수",
+   "entries": 134,
+   "eligible": 39,
+   "finalists": 0,
+   "expected": 0.2,
+   "lo": 0,
+   "hi": 1,
+   "medianView": 234,
+   "shareEntries": 0.0246,
+   "shareFinalists": 0.0
+  },
+  {
+   "tag": "괴이",
+   "entries": 137,
+   "eligible": 37,
+   "finalists": 2,
+   "expected": 2.4,
+   "lo": 1,
+   "hi": 4,
+   "medianView": 1145,
+   "shareEntries": 0.0252,
+   "shareFinalists": 0.04
+  },
+  {
+   "tag": "모험",
+   "entries": 99,
+   "eligible": 37,
+   "finalists": 0,
+   "expected": 0.2,
+   "lo": 0,
+   "hi": 1,
+   "medianView": 281,
+   "shareEntries": 0.0182,
+   "shareFinalists": 0.0
+  },
+  {
+   "tag": "힐링",
+   "entries": 85,
+   "eligible": 36,
+   "finalists": 0,
+   "expected": 0.8,
+   "lo": 0,
+   "hi": 3,
+   "medianView": 1054,
+   "shareEntries": 0.0156,
+   "shareFinalists": 0.0
+  },
+  {
+   "tag": "탑등반",
+   "entries": 141,
+   "eligible": 36,
+   "finalists": 3,
+   "expected": 3.7,
+   "lo": 1,
+   "hi": 6,
+   "medianView": 3438,
+   "shareEntries": 0.0259,
+   "shareFinalists": 0.06
+  },
+  {
+   "tag": "환생",
+   "entries": 128,
+   "eligible": 35,
+   "finalists": 2,
+   "expected": 0.8,
+   "lo": 0,
+   "hi": 3,
+   "medianView": 1421,
+   "shareEntries": 0.0235,
+   "shareFinalists": 0.04
+  },
+  {
+   "tag": "전쟁",
+   "entries": 80,
+   "eligible": 35,
+   "finalists": 2,
+   "expected": 0.9,
+   "lo": 0,
+   "hi": 2,
+   "medianView": 470,
+   "shareEntries": 0.0147,
+   "shareFinalists": 0.04
+  },
+  {
+   "tag": "후회",
+   "entries": 133,
+   "eligible": 34,
+   "finalists": 2,
+   "expected": 3.6,
+   "lo": 1,
+   "hi": 6,
+   "medianView": 7514,
+   "shareEntries": 0.0245,
+   "shareFinalists": 0.04
+  },
+  {
+   "tag": "게임",
+   "entries": 115,
+   "eligible": 33,
+   "finalists": 1,
+   "expected": 1.1,
+   "lo": 0,
+   "hi": 3,
+   "medianView": 878,
+   "shareEntries": 0.0211,
+   "shareFinalists": 0.02
+  },
+  {
+   "tag": "로맨스판타지",
+   "entries": 92,
+   "eligible": 33,
+   "finalists": 0,
+   "expected": 1.1,
+   "lo": 0,
+   "hi": 3,
+   "medianView": 2064,
+   "shareEntries": 0.0169,
+   "shareFinalists": 0.0
+  },
+  {
+   "tag": "괴담",
+   "entries": 108,
+   "eligible": 32,
+   "finalists": 1,
+   "expected": 1.6,
+   "lo": 0,
+   "hi": 3,
+   "medianView": 1258,
+   "shareEntries": 0.0199,
+   "shareFinalists": 0.02
+  },
+  {
+   "tag": "스포츠",
+   "entries": 101,
+   "eligible": 32,
+   "finalists": 3,
+   "expected": 2.8,
+   "lo": 1,
+   "hi": 5,
+   "medianView": 1530,
+   "shareEntries": 0.0186,
+   "shareFinalists": 0.06
+  },
+  {
+   "tag": "액션",
+   "entries": 66,
+   "eligible": 31,
+   "finalists": 0,
+   "expected": 0.1,
+   "lo": 0,
+   "hi": 1,
+   "medianView": 110,
+   "shareEntries": 0.0121,
+   "shareFinalists": 0.0
+  },
+  {
+   "tag": "상태창",
+   "entries": 89,
+   "eligible": 30,
+   "finalists": 1,
+   "expected": 0.3,
+   "lo": 0,
+   "hi": 1,
+   "medianView": 1153,
+   "shareEntries": 0.0164,
+   "shareFinalists": 0.02
+  },
+  {
+   "tag": "경영",
+   "entries": 75,
+   "eligible": 30,
+   "finalists": 2,
+   "expected": 1.3,
+   "lo": 0,
+   "hi": 3,
+   "medianView": 1015,
+   "shareEntries": 0.0138,
+   "shareFinalists": 0.04
+  }
+ ],
+ "groups": {
+  "veteran": {
+   "eligible": 614,
+   "finalists": 40,
+   "rate": 0.0651,
+   "expected": 36.8,
+   "lo": 28,
+   "hi": 46,
+   "shareEntries": 0.376,
+   "shareFinalists": 0.8,
+   "awardRateInFinal": 0.8,
+   "finalistsAwarded": 32
+  },
+  "rookie": {
+   "eligible": 882,
+   "finalists": 10,
+   "rate": 0.0113,
+   "expected": 13.2,
+   "lo": 8,
+   "hi": 19,
+   "awardRateInFinal": 0.5,
+   "finalistsAwarded": 5
+  },
+  "adult": {
+   "eligible": 203,
+   "finalists": 5,
+   "rate": 0.0246,
+   "expected": 7.7,
+   "lo": 3,
+   "hi": 13,
+   "shareEntries": 0.098,
+   "adultAwards": 10,
+   "adultAwardsFinalists": 4
+  },
+  "nonAdult": {
+   "eligible": 1293,
+   "finalists": 45,
+   "rate": 0.0348,
+   "expected": 42.3,
+   "lo": 33,
+   "hi": 52
+  }
+ },
+ "tiers": [
+  {
+   "tier": "대상",
+   "n": 1,
+   "finView": 1348650,
+   "finalGain": 500437,
+   "fav": 12655,
+   "alr": 669,
+   "recentRet": 0.462
+  },
+  {
+   "tier": "최우수상",
+   "n": 2,
+   "finView": 832866,
+   "finalGain": 322799,
+   "fav": 8574,
+   "alr": 385,
+   "recentRet": 0.505
+  },
+  {
+   "tier": "우수상",
+   "n": 10,
+   "finView": 548251,
+   "finalGain": 241948,
+   "fav": 5977,
+   "alr": 252,
+   "recentRet": 0.455
+  },
+  {
+   "tier": "특별상",
+   "n": 20,
+   "finView": 337594,
+   "finalGain": 144028,
+   "fav": 3203,
+   "alr": 152,
+   "recentRet": 0.355
+  },
+  {
+   "tier": "성인상",
+   "n": 4,
+   "finView": 220285,
+   "finalGain": 120042,
+   "fav": 2606,
+   "alr": 133,
+   "recentRet": 0.329
+  },
+  {
+   "tier": "무수상",
+   "n": 13,
+   "finView": 291562,
+   "finalGain": 134087,
+   "fav": 2492,
+   "alr": 85,
+   "recentRet": 0.349
+  }
+ ],
+ "strip": [
+  {
+   "v": 1348650,
+   "tier": "대상"
+  },
+  {
+   "v": 978833,
+   "tier": "우수상"
+  },
+  {
+   "v": 896820,
+   "tier": "최우수상"
+  },
+  {
+   "v": 812704,
+   "tier": "우수상"
+  },
+  {
+   "v": 811385,
+   "tier": "우수상"
+  },
+  {
+   "v": 770633,
+   "tier": "우수상"
+  },
+  {
+   "v": 768912,
+   "tier": "최우수상"
+  },
+  {
+   "v": 717819,
+   "tier": "특별상"
+  },
+  {
+   "v": 639738,
+   "tier": "특별상"
+  },
+  {
+   "v": 625818,
+   "tier": "우수상"
+  },
+  {
+   "v": 596581,
+   "tier": "특별상"
+  },
+  {
+   "v": 565750,
+   "tier": "특별상"
+  },
+  {
+   "v": 489027,
+   "tier": "특별상"
+  },
+  {
+   "v": 470684,
+   "tier": "우수상"
+  },
+  {
+   "v": 438542,
+   "tier": "성인상"
+  },
+  {
+   "v": 433902,
+   "tier": "우수상"
+  },
+  {
+   "v": 431279,
+   "tier": "무수상"
+  },
+  {
+   "v": 418228,
+   "tier": "무수상"
+  },
+  {
+   "v": 413035,
+   "tier": "특별상"
+  },
+  {
+   "v": 400461,
+   "tier": "특별상"
+  },
+  {
+   "v": 384535,
+   "tier": "특별상"
+  },
+  {
+   "v": 372296,
+   "tier": "특별상"
+  },
+  {
+   "v": 364900,
+   "tier": "우수상"
+  },
+  {
+   "v": 340792,
+   "tier": "특별상"
+  },
+  {
+   "v": 334396,
+   "tier": "특별상"
+  },
+  {
+   "v": 332465,
+   "tier": "특별상"
+  },
+  {
+   "v": 330259,
+   "tier": "무수상"
+  },
+  {
+   "v": 327726,
+   "tier": "무수상"
+  },
+  {
+   "v": 325298,
+   "tier": "무수상"
+  },
+  {
+   "v": 306626,
+   "tier": "우수상"
+  },
+  {
+   "v": 305258,
+   "tier": "무수상"
+  },
+  {
+   "v": 304411,
+   "tier": "특별상"
+  },
+  {
+   "v": 291562,
+   "tier": "무수상"
+  },
+  {
+   "v": 288290,
+   "tier": "특별상"
+  },
+  {
+   "v": 271273,
+   "tier": "특별상"
+  },
+  {
+   "v": 263958,
+   "tier": "특별상"
+  },
+  {
+   "v": 240491,
+   "tier": "성인상"
+  },
+  {
+   "v": 239209,
+   "tier": "우수상"
+  },
+  {
+   "v": 223507,
+   "tier": "무수상"
+  },
+  {
+   "v": 202926,
+   "tier": "무수상"
+  },
+  {
+   "v": 202179,
+   "tier": "무수상"
+  },
+  {
+   "v": 200080,
+   "tier": "성인상"
+  },
+  {
+   "v": 175871,
+   "tier": "무수상"
+  },
+  {
+   "v": 172986,
+   "tier": "특별상"
+  },
+  {
+   "v": 157196,
+   "tier": "특별상"
+  },
+  {
+   "v": 156983,
+   "tier": "특별상"
+  },
+  {
+   "v": 155581,
+   "tier": "무수상"
+  },
+  {
+   "v": 117695,
+   "tier": "특별상"
+  },
+  {
+   "v": 83661,
+   "tier": "성인상"
+  },
+  {
+   "v": 73118,
+   "tier": "무수상"
+  }
+ ],
+ "eventStudy": {
+  "dates": [
+   "2026-11-01",
+   "2026-11-02",
+   "2026-11-03",
+   "2026-11-04",
+   "2026-11-05",
+   "2026-11-06",
+   "2026-11-07",
+   "2026-11-08",
+   "2026-11-09",
+   "2026-11-10",
+   "2026-11-11",
+   "2026-11-12",
+   "2026-11-13",
+   "2026-11-14",
+   "2026-11-15",
+   "2026-11-16",
+   "2026-11-17",
+   "2026-11-18",
+   "2026-11-19",
+   "2026-11-20",
+   "2026-11-21",
+   "2026-11-22",
+   "2026-11-23",
+   "2026-11-24",
+   "2026-11-25",
+   "2026-11-26",
+   "2026-11-27",
+   "2026-11-28",
+   "2026-11-29",
+   "2026-11-30",
+   "2026-12-01",
+   "2026-12-02",
+   "2026-12-03",
+   "2026-12-04",
+   "2026-12-05"
+  ],
+  "baseFrom": "2026-11-05",
+  "baseTo": "2026-11-11",
+  "awarded": [
+   6329,
+   6800,
+   5943,
+   6467,
+   6811,
+   6997,
+   6151,
+   6725,
+   7024,
+   6661,
+   5691,
+   8115,
+   11022,
+   11138,
+   12157,
+   12570,
+   12079,
+   11453,
+   10243,
+   10931,
+   10438,
+   12001,
+   12340,
+   11551,
+   10133,
+   9125,
+   9330,
+   9791,
+   10376,
+   11308,
+   9681,
+   9247,
+   10336,
+   14602,
+   16214
+  ],
+  "n_awarded": 37,
+  "unawarded": [
+   3084,
+   3306,
+   2695,
+   3178,
+   3120,
+   3128,
+   2737,
+   3565,
+   3551,
+   3414,
+   3277,
+   5916,
+   11044,
+   9841,
+   10233,
+   10226,
+   9507,
+   10052,
+   8290,
+   8627,
+   8410,
+   9137,
+   8480,
+   7894,
+   7996,
+   8192,
+   6499,
+   7080,
+   7600,
+   7910,
+   6542,
+   6753,
+   4998,
+   3237,
+   1971
+  ],
+  "n_unawarded": 13,
+  "matched": [
+   2476,
+   2429,
+   2224,
+   2377,
+   2422,
+   2706,
+   2396,
+   2956,
+   2776,
+   2616,
+   2338,
+   2657,
+   3156,
+   3015,
+   3628,
+   3859,
+   3744,
+   4532,
+   3671,
+   3690,
+   3204,
+   3352,
+   3036,
+   3308,
+   3202,
+   3147,
+   3460,
+   2876,
+   3084,
+   2855,
+   2989,
+   2940,
+   2750,
+   2242,
+   2382
+  ],
+  "n_matched": 50,
+  "matchedDeletedLater": 0,
+  "change": {
+   "awarded": {
+    "final": 1.75,
+    "award": 1.38
+   },
+   "unawarded": {
+    "final": 3.04,
+    "award": 0.48
+   },
+   "matched": {
+    "final": 1.41,
+    "award": 0.81
+   }
+  }
+ },
+ "deletions": {
+  "total": 1500,
+  "finalists": 0,
+  "beforeAnnounce": 5,
+  "nonFinalists": 5389,
+  "weeks": [
+   {
+    "from": "2026-11-12",
+    "to": "2026-11-18",
+    "n": 830
+   },
+   {
+    "from": "2026-11-19",
+    "to": "2026-11-25",
+    "n": 361
+   },
+   {
+    "from": "2026-11-26",
+    "to": "2026-12-02",
+    "n": 220
+   },
+   {
+    "from": "2026-12-03",
+    "to": "2026-12-05",
+    "n": 84
+   }
+  ]
+ }
+}

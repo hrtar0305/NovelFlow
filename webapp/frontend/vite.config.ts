@@ -11,6 +11,7 @@ import react from '@vitejs/plugin-react'
 const ROUTE_PAGES: [string, string][] = [
   ['^/contests/\\d{4}/tags/rankings', 'ContestTagRankingsPage'],
   ['^/contests/\\d{4}/novels/', 'ContestNovelDetailPage'],
+  ['^/contests/2026/recap', 'ContestRecapPage'],
   ['^/contests(/|$)', 'ContestPage'],
   ['^/($|novels/rankings)', 'NovelRankingsPage'],
   ['^/novels/[^/]+/?$', 'NovelDetailPage'],

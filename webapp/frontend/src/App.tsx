@@ -13,6 +13,7 @@ const AuthorPage = lazy(() => import('./pages/AuthorPage'));
 const ContestPage = lazy(() => import('./pages/ContestPage'));
 const ContestNovelDetailPage = lazy(() => import('./pages/ContestNovelDetailPage'));
 const ContestTagRankingsPage = lazy(() => import('./pages/ContestTagRankingsPage'));
+const ContestRecapPage = lazy(() => import('./pages/ContestRecapPage'));
 const DataCollectionPage = lazy(() => import('./pages/DataCollectionPage'));
 const TagTrendsPage = lazy(() => import('./pages/TagTrendsPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
@@ -41,6 +42,8 @@ function App() {
               옛 링크와 북마크를 위해 리다이렉트를 남긴다. */}
           <Route path='/trends/tags' element={<Navigate to="/tags/trends" replace />} />
           <Route path='/novels/:novelId' element={<NovelDetailPage />} />
+          {/* 정적 경로라 '/contests/:year/:date?' 보다 먼저 맞는다(react-router 순위). 결산은 2026 만 있다. */}
+          <Route path='/contests/2026/recap' element={<ContestRecapPage />} />
           <Route path='/contests/:year/:date?' element={<ContestPage />} />
           <Route path='/contests/:year/tags/rankings/:date?' element={<ContestTagRankingsPage />} />
           <Route path='/contests/:year/novels/:novelId' element={<ContestNovelDetailPage />} />
