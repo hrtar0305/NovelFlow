@@ -44,7 +44,8 @@ function DailyContestTags() {
   const [params, setParams] = useSearchParams();
   const all = params.get('pool') !== '500';
   const [entry, setEntry] = useState<{ date: string; tags: EntryTag[] } | null>(null);
-  const [entryState, setEntryState] = useState<{ loading: boolean; error: string | null }>({ loading: false, error: null });
+  // 기본 보기라 처음부터 받는 중 — 수집일 목록이 오기 전에 '데이터 없음'이 먼저 보이지 않게.
+  const [entryState, setEntryState] = useState<{ loading: boolean; error: string | null }>({ loading: true, error: null });
   const [dates, setDates] = useState<Set<string>>(new Set());
   const [tags, setTags] = useState<DailyTag[]>([]);
   const [loading, setLoading] = useState(true);
@@ -53,7 +54,10 @@ function DailyContestTags() {
   useEffect(() => {
     getContestAvailableDates(parseInt(year, 10))
       .then(r => setDates(new Set<string>(r.data.available_dates || [])))
-      .catch(() => { setError('수집일 목록을 불러오지 못했습니다.'); setLoading(false); });
+      .catch(() => {
+        const msg = '수집일 목록을 불러오지 못했습니다.';
+        setError(msg); setLoading(false); setEntryState({ loading: false, error: msg });   // 두 보기 모두에 알린다
+      });
   }, [year]);
 
   useEffect(() => {

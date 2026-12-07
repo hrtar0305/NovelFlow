@@ -1,6 +1,6 @@
 import {
   getAnalysisReport, getAvailableDates, getContestAvailableDates, getContestDailyTagRankingsByDate, getContestDataByDate,
-  getContestTagRankingsByDate, getNovelRankingsByDate, getTagRankingsByDate,
+  getContestEntryTagsByDate, getContestTagRankingsByDate, getNovelRankingsByDate, getTagRankingsByDate,
 } from './api';
 import { LATEST_CONTEST_YEAR, contestConfig, isContestYear } from '../utils/contest';
 
@@ -51,8 +51,11 @@ export function runBootPrefetch(pathname: string, search: string): void {
     return;
   }
   const daily = contestConfig(String(plan.year)).headline === 'daily';
+  // 2026~ 태그는 기본이 전체 참여작, `?pool=500` 일 때만 일간 500위 안(ContestTagRankingsPage 와 같은 분기).
+  const pool500 = new URLSearchParams(search).get('pool') === '500';
   const byDate = (d: string) => (plan.page === 'novels' ? getContestDataByDate(plan.year, d)
-    : daily ? getContestDailyTagRankingsByDate(plan.year, d) : getContestTagRankingsByDate(plan.year, d));
+    : !daily ? getContestTagRankingsByDate(plan.year, d)
+    : pool500 ? getContestDailyTagRankingsByDate(plan.year, d) : getContestEntryTagsByDate(plan.year, d));
   const dates = getContestAvailableDates(plan.year);
   if (plan.date) quiet(byDate(plan.date));
   quiet(dates.then(r => { const d = plan.date ?? latest(r.data.available_dates ?? []); if (d) quiet(byDate(d)); }));

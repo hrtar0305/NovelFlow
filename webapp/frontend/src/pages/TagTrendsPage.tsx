@@ -63,7 +63,8 @@ export default function TagTrendsPage() {
   const [startDate, setStartDate] = useState<Date | null>(null);
   const [endDate, setEndDate] = useState<Date | null>(null);
   const [rangeDays, setRangeDays] = useState<number | null>(DEFAULT_DAYS);
-  const [series, setSeries] = useState<TagSeriesResponse | null>(null);
+  // 받은 시계열과 그때 본 기간(첫날 · 마지막 날)을 함께 둔다 — 시작일만 고른 동안이나 기간을 바꿔 받는 동안에도 직전 결과를 그 기간대로 보인다.
+  const [series, setSeries] = useState<(TagSeriesResponse & { viewFirst: string; viewLast: string }) | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('risers');
@@ -119,26 +120,27 @@ export default function TagTrendsPage() {
     setError(null);
     setOpenTag(null);
     getTagSeries(fetchFrom, last)
-      .then(r => { if (!cancelled) setSeries(r.data as TagSeriesResponse); })
+      .then(r => { if (!cancelled) setSeries({ ...(r.data as TagSeriesResponse), viewFirst: first, viewLast: last }); })
       .catch(() => { if (!cancelled) { setSeries(null); setError('태그 데이터를 불러오지 못했습니다.'); } })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [first, last, fetchFrom, hasDates, tooLong, retry, picking]);
 
-  const from = useMemo(() => (series && first ? series.dates.findIndex(d => d >= first) : -1), [series, first]);
+  const from = useMemo(() => (series ? series.dates.findIndex(d => d >= series.viewFirst) : -1), [series]);
+  const shownLast = series?.viewLast;
   const lists = useMemo(() => buildTagTrends(series, from), [series, from]);
   const notes = notesFor(tab);
   const ref = (id: string) => <FootnoteRef id={id} n={notes.findIndex(x => x.id === id) + 1} />;
 
   // 처음 펼칠 때 마지막 날 작품 목록을 받는다(태그 한 장).
   useEffect(() => {
-    if (!openTag || !last || novels?.date === last) return;
-    const key = last;
+    if (!openTag || !shownLast || novels?.date === shownLast) return;
+    const key = shownLast;
     setNovels({ date: key, data: 'loading' });
     getNovelRankingsByDate(key)
       .then(r => setNovels(cur => (cur?.date === key ? { date: key, data: normalizeNovels(Array.isArray(r.data) ? r.data : []) } : cur)))
       .catch(() => setNovels(cur => (cur?.date === key ? { date: key, data: 'error' } : cur)));
-  }, [openTag, last, novels?.date]);
+  }, [openTag, shownLast, novels?.date]);
 
   const pickRange = (n: number) => {
     if (!latest) return;
@@ -147,11 +149,11 @@ export default function TagTrendsPage() {
     setEndDate(latest);
   };
   const toggle = (tag: string) => setOpenTag(cur => (cur === tag ? null : tag));
-  const expand = (t: TagTrend) => (series && last && first
-    ? <TagCard tag={t.tag} line={{ values: t.line, from: first, to: last }}
-      novels={novels && novels.date === last ? novels.data : 'loading'}
+  const expand = (t: TagTrend) => (series
+    ? <TagCard tag={t.tag} line={{ values: t.line, from: series.viewFirst, to: series.viewLast }}
+      novels={novels && novels.date === series.viewLast ? novels.data : 'loading'}
       novelHref={id => `/novels/${id}`}
-      novelsHref={`/novels/rankings/${last}?tag=${encodeURIComponent(t.tag)}`} />
+      novelsHref={`/novels/rankings/${series.viewLast}?tag=${encodeURIComponent(t.tag)}`} />
     : null);
 
   // 기본 = 평소 대비 배수(상승은 큰 순, 하락은 많이 내린 순). 변화 · 작품 수로도 다시 볼 수 있다.
