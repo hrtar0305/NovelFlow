@@ -136,7 +136,7 @@ python scripts/backfill_ranking_snapshots.py --dry-run
 - **main 에는 PR 로 합칩니다.** 이력은 semi-linear(main 위로 rebase 한 뒤 머지 커밋 — 그래프에 PR 단위가 남음):
   `git rebase main` → `git push -u origin <branch>` → `gh pr create`(본문 구조는 아래)
   → CI 가 테스트를 돌리고, Orca 리뷰 봇(목적별: 버그 · 규칙 · 보안)이 결과를 PR 댓글로 남기며 같은 결과를 봇의 Orca Home 채팅에서도 전함
-  → 지적마다 고쳐서 푸시하거나 근거를 달아 PR 댓글로 답함. 새 커밋이 테스트를 통과하면 CI 가 `bot-rereview` 라벨을 다시 붙여 봇이 다시 봄
+  → 지적마다 고쳐서 푸시하거나 근거를 달아 PR 댓글로 답함. 새 커밋이 CI 를 통과하면 봇이 다시 봄(Orca `github.ci_passed`)
   → 봇 세 개의 결과가 모두 달렸고 지적이 모두 처리됐으며(다시 보기에서 새 지적 없음) CI 가 통과하면 에이전트가 머지합니다(2026-12-07 사용자 위임, 배포는 사용자):
   main 보다 뒤처졌을 때만 `git rebase main` → `git push --force-with-lease`, 그다음 `gh pr merge --merge --delete-branch`
   → `git switch main && git pull --ff-only`.
