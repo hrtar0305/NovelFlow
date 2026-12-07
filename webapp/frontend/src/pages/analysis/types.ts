@@ -38,24 +38,16 @@ export interface ReportLeaver {
   added_eps: number;
 }
 
-export interface TagCombo { tags: string[]; count: number; lift: number }
-
 export interface Quartile { label: string; min: number; max: number | null; count: number }
 
 export interface DiagnoseWork {
   id: string; title: string | null; author: string | null;
   avg_rank: number; best_rank: number; band: number | null;
   score: number | null; eps: number;
-  delta_view: number; period_ratio: number | null; per_week: number;
+  delta_view: number; period_ratio: number | null;
+  /** 주당 회차 수 증가. 값을 하루만 읽은 작품은 null(2026-12-06 — 0 으로 두면 '늘지 않음'에 섞였다). */
+  per_week: number | null;
   early: number | null; recent: number | null;
-}
-
-/** 하루 세 번(7/30/90일) 미리 만들어 두는 기간 요약. 아직 생성 경로가 없어
- *  백엔드가 `null` 을 준다 — 화면은 그때 자리를 숨긴다. */
-export interface AiSummary {
-  text: string;
-  model: string | null;
-  generated_at: string | null;
 }
 
 /** '처음 진입'을 어떻게 판정했는지.
@@ -75,7 +67,6 @@ export interface AnalysisReport {
   dates_missing: number;
   start: string;
   end: string;
-  ai_summary: AiSummary | null;
   entrants_basis: EntrantsBasis;
   totals: { end_works: number; entrants: number; first_entrants: number; leavers: number };
   pace: {
@@ -87,9 +78,11 @@ export interface AnalysisReport {
   leavers: ReportLeaver[];
   period_ratio: {
     floor_delta_view: number; counted: number;
-    top: ReportWork[]; hidden: ReportWork[];
+    hidden: ReportWork[];
   };
   diagnose: { quartiles: Quartile[]; works: DiagnoseWork[] };
-  /** 두 태그: 우연 대비 배수. 세 태그: 가장 강한 두 태그 짝 대비 배수(2026-09-30, analysis_report.tag_combinations). */
-  tags: { pairs: TagCombo[]; triples: TagCombo[] };
+  /** 교체율 = 마지막 날 목록 중 첫날 목록에 없던 비율. prev = 직전 같은 길이 기간(그 스냅샷이 없으면 null). */
+  turnover: { rate: number | null; prev: number | null; prev_start: string | null };
+  /** 인기 점수 비중(태그 작품 점수 합 ÷ 전체)이 첫날 → 마지막 날 가장 많이 오른 태그. 마지막 날 5편 이상. */
+  rising_tag: { tag: string; from: number; to: number } | null;
 }

@@ -1,4 +1,5 @@
 import { sortBy, type Sort } from './rankingQuery';
+import { zoneOf, type ZoneBasis, type ZoneKey } from './tagZones';
 
 /**
  * 공모전 태그 '전체 참여작' 보기(2026-10-18) — 참여작들이 어떤 태그를 골랐고, 그 태그 작품이 얼마나 위로 올라가나.
@@ -14,7 +15,14 @@ export const entryRate = (t: EntryTag): number | null => (t.count >= MIN_ENTRY ?
 
 export type EntrySortKey = 'count' | 'entered' | 'rate';
 export type EntrySort = Sort<EntrySortKey>;
-export const DEFAULT_ENTRY_SORT: EntrySort = { key: 'count', direction: 'descending' };
+/** 기본 = 진입률 순(2026-12-06) — 참여작 수 순이면 '많이 쓰는 태그'만 보였다. 많이 쓰는 태그와 잘 드는 태그는 다르다. */
+export const DEFAULT_ENTRY_SORT: EntrySort = { key: 'rate', direction: 'descending' };
+
+/** 진입률 구역의 기준 — 모집단 = 보이는 참여작, '100위 안' 자리에 500위 진입. 태그 랭킹과 같은 판정(우연 범위 밖만). */
+export const entryBasis = (t: EntryTag | undefined): ZoneBasis =>
+  ({ ranked_total: t?.entrants, shown_total: t?.entrants, shown_top100: t?.entered_total ?? t?.pool });
+export const entryZone = (t: EntryTag): ZoneKey | null =>
+  (t.count >= MIN_ENTRY ? zoneOf({ count: t.count, top100: t.entered, ...entryBasis(t) }).zone : null);
 
 /** 값 없는 행(10편 미만의 진입률)은 끝, 같으면 참여작 많은 순 → 이름. */
 export const sortEntryTags = (rows: EntryTag[], s: EntrySort): EntryTag[] => {

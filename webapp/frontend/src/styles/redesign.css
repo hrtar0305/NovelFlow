@@ -688,3 +688,95 @@ html { scrollbar-color: var(--np-border-strong) var(--np-canvas); }
   background: var(--np-award-mark); color: var(--np-on-award-mark); }
 /* 수집하지 않은 날짜로 들어와 최신일로 옮겼다는 한 줄(MissingDateNote) — 경고 띠가 아니라 머리말 아래 글 한 줄 */
 .date-note { margin: 0.35rem 0 0; font-size: 0.8125rem; color: var(--np-text-secondary); }
+
+/* ── 분석 재구성 (2026-12-06) ── 결론 줄 · 점 그림(연재 속도와 순위 · 작품 견주기) — 결산의 '기대 범위 + 실제'와 같은 문법(막대 = 가운데 절반, 눈금 = 중앙값, 점 = 그 값) */
+.an-lines { margin: 1.25rem 0 0; padding: 0; list-style: none; max-width: 46rem; }
+.an-lines li { font-size: 1rem; line-height: 1.7; color: var(--np-text-primary); }
+.an-lines li + li { margin-top: 0.4rem; }
+.an-lines a { color: var(--np-text-secondary); text-decoration: underline; text-decoration-color: var(--np-border-strong); text-underline-offset: 3px; }
+.an-lines a:hover { color: var(--np-text-heading); text-decoration-color: currentColor; }
+.an-lede { margin: 0 0 0.5rem; font-size: 0.875rem; color: var(--np-text-secondary); }
+.an-rrs { margin: 0; padding: 0; list-style: none; max-width: 52rem; }
+.an-rr { display: grid; grid-template-columns: 8rem minmax(0, 1fr) 9rem; align-items: center; gap: 0.2rem 1rem; padding: 0.5rem 0; border-top: 1px solid var(--np-border); }
+.an-rr__label { font-size: 0.9375rem; font-weight: 700; color: var(--np-text-heading); line-height: 1.35; }
+.an-rr__label small { display: block; font-size: 0.75rem; font-weight: 400; color: var(--np-text-faint); }
+.an-rr__track { position: relative; height: 18px; }
+.an-rr__track::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--np-border); }
+.an-rr__range { position: absolute; top: 5px; height: 8px; min-width: 2px; border-radius: 4px; background: var(--np-chart-bar); opacity: 0.55; }
+.an-rr__mid { position: absolute; top: 3px; height: 12px; width: 2px; margin-left: -1px; background: var(--np-text-faint); }
+.an-rr__dot { position: absolute; top: 3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--np-accent); box-shadow: 0 0 0 2px var(--np-canvas); }
+.an-rr__nums { display: flex; flex-direction: column; font-size: 0.75rem; line-height: 1.35; color: var(--np-text-faint); font-variant-numeric: tabular-nums; }
+.an-rr__nums b { font-size: 0.9375rem; color: var(--np-text-heading); }
+.an-rr--scale { padding: 0 0 0.35rem; border-top: 0; }
+.an-rr__scale { grid-column: 2; display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--np-text-faint); }
+.an-rr__legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; font-size: 0.75rem; color: var(--np-text-faint); }
+.an-key-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--np-accent); }
+.an-key-range { display: inline-block; width: 16px; height: 7px; margin-left: 0.4rem; border-radius: 4px; background: var(--np-chart-bar); opacity: 0.55; }
+.an-key-mid { display: inline-block; width: 2px; height: 11px; margin-left: 0.4rem; background: var(--np-text-faint); }
+.an-more { margin-top: 1.25rem; }
+.an-more summary { padding: 0.5rem 0; font-size: 0.875rem; font-weight: 600; color: var(--np-text-secondary); cursor: pointer; }
+.an-more summary:hover { color: var(--np-text-heading); }
+.an-sec h3.an-sub { margin: 2rem 0 0.75rem; }
+.an-faint { margin-left: 0.25rem; font-size: 0.8125rem; font-weight: 400; color: var(--np-text-faint); }
+/* 두 단은 위에서 아래로 먼저 채운다 — 격자(행 우선)로 두면 왼쪽 단이 21.0 · 13.6 · 13.6 · 12.9%처럼 순서가 건너뛰어 읽혔다. */
+.an-list--cols { columns: 2; column-gap: 2.5rem; }
+.an-list--cols li { break-inside: avoid; }
+@media (max-width: 767.98px) { .an-list--cols { columns: 1; } }
+@media (max-width: 575.98px) {
+  .an-rr { grid-template-columns: 5.25rem minmax(0, 1fr) 5.75rem; gap: 0.2rem 0.6rem; }
+  .an-rr__label { font-size: 0.875rem; }
+  .an-lines li { font-size: 0.9375rem; }
+  .an-rr--scale > span:empty { display: none; }
+  .an-rr__legend { grid-column: 1 / -1; }
+}
+
+/* ── 상세 · 작가 비교 기준 (2026-12-06) ── */
+/* 작품 상세 비교 기준 한 줄 — 수치 줄 아래 흐린 글자. 구분점은 항목 앞에 두고 줄 왼쪽을 그 폭만큼 잘라 줄 머리에 남지 않게 한다(사실 줄과 같은 방식). */
+.detail-head__base { overflow: hidden; margin: 0.1rem 0 0.35rem; font-size: 0.8125rem; color: var(--np-text-secondary); }
+.detail-head__base-row { display: flex; flex-wrap: wrap; margin-left: -1.15rem; }
+.detail-head__base-row > span::before { content: "·"; display: inline-block; width: 1.15rem; text-align: center; color: var(--np-text-faint); }
+.detail-head__base b { margin-left: 0.2rem; font-weight: 700; color: var(--np-text-primary); }
+@media (max-width: 767.98px) { .detail-head__base { grid-column: 1 / -1; } }
+/* 순위가 기간 내내 같거나(7일 내내 1위) 공모전에서 순위가 없을 때 차트 대신 한 줄 */
+.mx-flat { margin: 0.35rem 0 0.9rem; font-size: 0.9375rem; color: var(--np-text-secondary); }
+.mx-flat b { color: var(--np-text-heading); font-weight: 700; }
+/* 조회 증가 줄의 비교 기준선(같은 순위대 중앙값) — 막대 색과 겹치지 않게 본문 흐린 색 점선 */
+.mx-ref line { stroke: var(--np-text-secondary); stroke-width: 1.25; stroke-dasharray: 4 3; }
+.mx-ref text { font-size: 11px; fill: var(--np-text-secondary); }
+.ranking-showcase-group__note { font-size: 0.8125rem; color: var(--np-text-secondary); white-space: nowrap; }
+.author-spark { display: inline-flex; align-items: center; height: 28px; }
+.author-spark--none { color: var(--np-text-faint); }
+/* 구간 표 머리가 '일평균 조회'처럼 길어져 폰에서 칸이 좁아지면 '최고 순위'가 다시 한 글자씩 쌓였다 — 두 글자 낱말 폭은 지킨다. */
+@media (max-width: 767.98px) { .ph-table thead th { min-width: 2.4em; } }
+
+/* ── 태그 (2026-12-06: 규모 · 성과 묶음, 태그 한 장, 함께 쓰이는 태그) */
+/* 열 묶음 이름(규모 · 성과)은 열 머리 위 작은 글자 — 머리글은 아래 끝을 맞춘다. */
+.rank-table__head:has(.col-group) { height: 52px; align-items: end; padding-bottom: 9px; }
+.col-group { position: relative; }
+.col-group small { position: absolute; left: 0; bottom: calc(100% + 1px); font-size: 0.6875rem; font-weight: 500; color: var(--np-text-faint); white-space: nowrap; }
+/* 태그 한 장(행 펼침): 흐름선 · 작품 둘 · 함께 다는 태그 · 작품 보기 */
+.row-expand.tag-card { display: grid; grid-template-columns: 236px repeat(3, minmax(0, 1fr)) auto; gap: 1.5rem; align-items: start; padding-left: 0.875rem; }
+.tag-card h4 { margin: 0 0 0.45rem; font-size: 0.75rem; font-weight: 600; color: var(--np-text-secondary); }
+.tag-card ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.3rem; }
+.tag-card li { display: flex; gap: 0.5rem; align-items: baseline; min-width: 0; font-size: 0.8125rem; color: var(--np-text-primary); }
+.tag-card li a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; text-decoration: none; }
+.tag-card li a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.tag-card li b { margin-left: auto; font-weight: 600; color: var(--np-text-heading); white-space: nowrap; }
+.tag-card__rank { font-size: 0.75rem; color: var(--np-text-secondary); }
+.tag-card__sub { margin: 0.35rem 0 0; font-size: 0.75rem; color: var(--np-text-secondary); }
+.tag-card__sub b { color: var(--np-text-heading); }
+.tag-card__none { margin: 0; font-size: 0.8125rem; color: var(--np-text-secondary); }
+.tag-card__wide { grid-column: span 3; }
+.tag-card > .row-expand__go { align-self: start; margin-top: 1.3rem; }
+@media (max-width: 1279.98px) { .row-expand.tag-card { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tag-card > .row-expand__go { margin-top: 0; justify-self: start; } }
+.rank-table__expand--m .row-expand.tag-card { grid-template-columns: minmax(0, 1fr); gap: 1rem; padding-left: 0; }
+.tag-card__line { max-width: 260px; }
+/* 흐름선 열(태그 트렌드) · 폰 행 오른쪽 흐름선 */
+.rank-mrow--plain:has(.rank-mrow__aside) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+/* 함께 쓰이는 태그 */
+.tag-pairs { margin-top: 2.5rem; }
+.tag-combo { font-weight: 700; color: var(--np-text-heading); }
+.tag-combo a { color: inherit; text-decoration: none; }
+.tag-combo a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.tag-combo i { font-style: normal; font-weight: 400; color: var(--np-text-secondary); }
+.tag-combo__low { color: var(--np-zone-saturated-text); }

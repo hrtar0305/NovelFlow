@@ -39,6 +39,9 @@ export default function ContestPhases({ year, novelId, phases, novelDates, last,
 
   const rows = useMemo(() => (typeof state === 'object' ? phaseRows(state, uploads, phases, last) : []), [state, uploads, phases, last]);
 
+  // 구간 길이가 3일 ~ 29일로 달라 합끼리는 견줄 수 없다 — 하루 평균을 앞에, 구간 합을 아래 작게(2026-12-06).
+  const perDay = (sum: number | null, days: number, fmt: (v: number) => string) => (sum == null || days === 0 ? '–'
+    : <>{fmt(Math.round(sum / days))}<small>합 {fmt(sum)}</small></>);
   const upCell = (u: ReturnType<typeof phaseRows>[number]['up']) => (uploads === 'loading' ? '…' : !u || u.known === 0 ? '–'
     : <>{u.uploaded}/{u.days}일{u.unknown ? <small>미확인 {u.unknown}</small> : null}</>);
 
@@ -53,7 +56,7 @@ export default function ContestPhases({ year, novelId, phases, novelDates, last,
               <table className="mx-table ph-table">
                 <thead>
                   <tr>
-                    <th scope="col">구간</th><th scope="col">조회 증가</th><th scope="col">추천 증가</th>
+                    <th scope="col">구간</th><th scope="col">일평균 조회</th><th scope="col">일평균 추천</th>
                     <th scope="col">연재한 날</th><th scope="col">최고 순위</th><th scope="col">중앙 순위</th>
                   </tr>
                 </thead>
@@ -61,8 +64,8 @@ export default function ContestPhases({ year, novelId, phases, novelDates, last,
                   {rows.map(r => (
                     <tr key={r.label}>
                       <th scope="row"><b>{r.label}</b><span className="ph-dates">{md(r.start)}–{md(r.end)}</span></th>
-                      <td>{r.view != null ? `+${formatMan(r.view)}` : '–'}</td>
-                      <td>{r.like != null ? signedMan(r.like) : '–'}</td>
+                      <td>{perDay(r.view, r.days, v => `+${formatMan(v)}`)}</td>
+                      <td>{perDay(r.like, r.days, signedMan)}</td>
                       <td>{upCell(r.up)}</td>
                       <td>{r.best != null ? <b>{formatInt(r.best)}위</b> : '–'}</td>
                       <td>{r.mid != null ? `${formatInt(r.mid)}위` : '–'}</td>
@@ -72,7 +75,7 @@ export default function ContestPhases({ year, novelId, phases, novelDates, last,
               </table>
             </div>
             <p className="mx-cap">
-              조회와 추천 증가 = 구간 내 기록일의 증가량 합(직전 수집일 대비). 순위 = 그 구간 일간 순위의 최고와 중앙값.
+              일평균 조회 · 추천 = 구간 안 조회 · 추천 증가의 합 ÷ 그 증가가 덮는 날 수(직전 수집일 대비, 아래 작은 값이 구간 합). 순위 = 그 구간 일간 순위의 최고와 중앙값(조회가 늘지 않은 날은 순위 없음).
               연재한 날 = 연재 기록에서 회차를 올린 날 / 구간 일수. 날짜는 기록 날짜(그날 자정까지)이고, 마지막 구간은 {md(last)}까지입니다.
             </p>
           </>

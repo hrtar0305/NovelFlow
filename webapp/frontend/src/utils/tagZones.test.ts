@@ -1,48 +1,71 @@
 import { describe, expect, it } from 'vitest';
-import { shareAxis, formatTop, formatTopShare, nextTagSort, sortTags, withZones, zoneCounts, zoneOf, type DailyTag } from './tagZones';
+import { DEFAULT_TAG_SORT, funnelHalf, poolFromSeries, shareAxis, formatTop, formatTopShare, nextTagSort, sortTags, withZones, zoneCounts, zoneLines, zoneOf, type DailyTag } from './tagZones';
+import type { TagSeriesResponse } from './tagTrends';
 
 const t = (Rank: number, count: number, local_lift: number | null, power_score = 10 - Rank): DailyTag =>
   ({ Rank, tag: `t${Rank}`, count, local_lift, power_score });
 
-describe('zoneOf (하루 판정, 데일리 N=500)', () => {
-  const z = (count: number, top100: number) => zoneOf({ count, top100, ranked_total: 500 });
-  it('흔한 태그(30편 이상)는 100위 안 비율 20% 를 기준으로 대세 · 과포화', () => {
-    expect(z(30, 6).zone).toBe('mainstream');
-    expect(z(100, 19).zone).toBe('saturated');
-    expect(z(29, 9).zone).toBe('gem');            // 29편은 흔한 태그가 아니다
+describe('zoneOf (우연 범위 밖일 때만, 데일리 N=500)', () => {
+  const z = (count: number, top100: number) => zoneOf({ count, top100, ranked_total: 500 }).zone;
+  it('흔한 태그(30편 이상)는 범위(100편이면 13~27%) 위면 대세, 아래면 상위권 약세, 안이면 구역 없음', () => {
+    expect(z(100, 28)).toBe('mainstream');
+    expect(z(100, 12)).toBe('saturated');
+    expect(z(100, 22)).toBeNull();            // 평균(20%)보다 높지만 우연 범위 안 — 하루 이분이면 대세였다
+    expect(z(100, 18)).toBeNull();
   });
-  it('평균의 ±10%(데일리 ±2%p)는 경계', () => {
-    expect(z(100, 22)).toEqual({ zone: 'mainstream', edge: true });
-    expect(z(100, 18)).toEqual({ zone: 'saturated', edge: true });
-    expect(z(100, 23).edge).toBe(false);
+  it('숨은 강자 = 5~29편 · 100위 안 4편 이상 · 범위 위(작은 태그일수록 범위가 넓다)', () => {
+    expect(z(10, 5)).toBe('gem');             // 50% > 44.6%
+    expect(z(10, 4)).toBeNull();              // 40% — 범위 안
+    expect(z(5, 4)).toBe('gem');              // 80% > 54.9%
+    expect(z(6, 3)).toBeNull();               // 100위 안 3편
+    expect(z(4, 4)).toBeNull();               // 5편 미만
   });
-  it('숨은 강자 = 5~29편 · 100위 안 4편 이상 · 30% 이상', () => {
-    expect(z(13, 4).zone).toBe('gem');
-    expect(z(10, 3).zone).toBeNull();     // 30% 여도 3편 — 판단 보류
-    expect(z(20, 5).zone).toBeNull();     // 25%
-    expect(z(4, 4).zone).toBeNull();      // 5편 미만
-  });
-  it('보이는 작품 수가 오면 평균선 = 보이는 100위 안 ÷ 보이는 작품 수(성인작을 뺀 뒤, 2026-12-06)', () => {
+  it('보이는 작품 수가 오면 평균선 = 보이는 100위 안 ÷ 보이는 작품 수(성인작을 뺀 뒤)', () => {
     const b = { ranked_total: 500, shown_total: 377, shown_top100: 85 };   // 22.5% · cut 23편
-    expect(zoneOf({ count: 100, top100: 21, ...b }).zone).toBe('saturated');   // 21% — 100/500(20%) 기준이면 대세였다
-    expect(zoneOf({ count: 23, top100: 6, ...b }).zone).toBe('mainstream');    // 23편부터 흔한 태그
+    expect(zoneOf({ count: 100, top100: 21, ...b }).zone).toBeNull();
+    expect(zoneOf({ count: 100, top100: 31, ...b }).zone).toBe('mainstream');
+    expect(zoneOf({ count: 23, top100: 12, ...b }).zone).toBe('mainstream');   // 23편부터 흔한 태그
   });
-  it('N 이 100 이하면 구역 없음', () => {
+  it('N 이 100 이하이거나 100위 안 · N 정보가 없으면 구역 없음', () => {
     expect(zoneOf({ count: 50, top100: 40, ranked_total: 90 }).zone).toBeNull();
-    expect(zoneOf({ count: 50, top100: 40, ranked_total: 100 }).zone).toBeNull();
-  });
-  it('100위 안 · N 정보가 없으면 구역 없음', () => {
     expect(zoneOf({ count: 50, top100: null, ranked_total: 500 }).zone).toBeNull();
     expect(zoneOf({ count: 50, top100: 20, ranked_total: null }).zone).toBeNull();
   });
 });
 
-describe('withZones / zoneCounts', () => {
+describe('funnelHalf', () => {
+  it('작품이 많을수록 좁고, 모집단 전체면 0', () => {
+    const l = zoneLines({ ranked_total: 500, shown_total: 377, shown_top100: 85 })!;
+    expect(funnelHalf(l, 30)).toBeGreaterThan(funnelHalf(l, 200));
+    expect(funnelHalf(l, 377)).toBe(0);
+  });
+});
+
+describe('poolFromSeries / withZones', () => {
+  const series: TagSeriesResponse = {
+    dates: ['d1', 'd2', 'd3'],
+    tags: { a: { rank: [1, 1, 1], count: [100, 100, 100], score: [0.5, 0.5, 0.5], top: [30, 30, 30] },
+      b: { rank: [2, null, 2], count: [60, null, 60], score: [0.3, null, 0.3], top: [6, null, 6] } },
+    ranked_total: [500, 500, 500], shown_total: [400, 400, 400], shown_top100: [90, 90, 90],
+  };
+  it('최근 며칠을 하루 평균으로 합산하고, 집계에 없는 날은 0 으로 센다', () => {
+    const p = poolFromSeries(series, 7)!;
+    expect(p.days).toBe(3);
+    expect(p.tags.get('b')).toEqual({ count: 40, top: 4 });
+    expect(p.basis.shown_total).toBe(400);
+  });
+  it('pool 이 있으면 그 값으로 판정하고 n · share 도 그 값', () => {
+    const p = poolFromSeries(series)!;
+    const [a] = withZones([{ ...t(1, 120, null), tag: 'a', top100: 10, ranked_total: 500 }], p);
+    expect(a.n).toBe(100);
+    expect(a.share).toBeCloseTo(0.3);
+    expect(a.zone).toBe('mainstream');
+  });
   it('구역 없는 태그는 세지 않는다', () => {
     const rows = withZones([
-      { ...t(1, 40, null), top100: 10, ranked_total: 500 },
-      { ...t(2, 40, null), top100: 4, ranked_total: 500 },
-      { ...t(3, 10, null), top100: 4, ranked_total: 500 },
+      { ...t(1, 100, null), top100: 30, ranked_total: 500 },
+      { ...t(2, 100, null), top100: 10, ranked_total: 500 },
+      { ...t(3, 10, null), top100: 5, ranked_total: 500 },
       { ...t(4, 10, null), top100: 1, ranked_total: 500 },
     ]);
     expect(rows.map(r => r.zone)).toEqual(['mainstream', 'saturated', 'gem', null]);
@@ -51,24 +74,25 @@ describe('withZones / zoneCounts', () => {
 });
 
 describe('sortTags', () => {
-  const rows = [t(1, 10, null), t(2, 20, 1.5), t(3, 30, 0.4), t(4, 30, 2.0)];
+  const Z = (rows: DailyTag[]) => withZones(rows.map(r => ({ ranked_total: 500, ...r })));
+  it('기본(평균 대비 z 큰 순) = 확실히 많이 드는 태그 → 평균 근처 → 확실히 덜 드는 태그, 5편 미만은 끝', () => {
+    const rows = Z([{ ...t(1, 100, null), top100: 10 }, { ...t(2, 100, null), top100: 20 }, { ...t(3, 10, null), top100: 5 }, { ...t(4, 100, null), top100: 30 }, { ...t(5, 3, null), top100: 3 }]);
+    expect(sortTags(rows, DEFAULT_TAG_SORT).map(r => r.Rank)).toEqual([4, 3, 2, 1, 5]);   // 30% · 100편(z 2.8) > 50% · 10편(z 2.4)
+  });
   it('동점은 순위 순', () => {
+    const rows = Z([t(1, 10, null), t(2, 20, 1.5), t(3, 30, 0.4), t(4, 30, 2.0)]);
     expect(sortTags(rows, { key: 'count', direction: 'descending' }).map(r => r.Rank)).toEqual([3, 4, 2, 1]);
   });
-  it('100위 안 비율로 정렬', () => {
-    const r2 = [{ ...t(1, 10, null), top100: 1 }, { ...t(2, 10, null), top100: 5 }, { ...t(3, 10, null), top100: null }];
-    expect(sortTags(r2, { key: 'top_share', direction: 'descending' }).map(r => r.Rank)).toEqual([2, 1, 3]);
-  });
-  it('작품 5편 미만은 비율이 없는 것으로 쳐 끝에 둔다 — 2편 중 2편(100%)이 맨 위를 차지했다', () => {
-    const r3 = [{ ...t(1, 300, null), top100: 70 }, { ...t(2, 2, null), top100: 2 }, { ...t(3, 8, null), top100: 4 }];
-    expect(sortTags(r3, { key: 'top_share', direction: 'descending' }).map(r => r.Rank)).toEqual([3, 1, 2]);
+  it('100위 안 비율로 정렬, 작품 5편 미만은 끝', () => {
+    const rows = Z([{ ...t(1, 10, null), top100: 1 }, { ...t(2, 10, null), top100: 5 }, { ...t(3, 2, null), top100: 2 }]);
+    expect(sortTags(rows, { key: 'top_share', direction: 'descending' }).map(r => r.Rank)).toEqual([2, 1, 3]);
   });
 });
 
 describe('nextTagSort', () => {
-  it('새 열은 순위만 오름차순, 나머지는 내림차순으로 시작', () => {
-    expect(nextTagSort({ key: 'count', direction: 'descending' }, 'Rank')).toEqual({ key: 'Rank', direction: 'ascending' });
-    expect(nextTagSort({ key: 'Rank', direction: 'ascending' }, 'count')).toEqual({ key: 'count', direction: 'descending' });
+  it('새 열은 큰 값부터, 같은 열은 뒤집기', () => {
+    expect(nextTagSort({ key: 'count', direction: 'descending' }, 'zone')).toEqual({ key: 'zone', direction: 'descending' });
+    expect(nextTagSort({ key: 'zone', direction: 'ascending' }, 'count')).toEqual({ key: 'count', direction: 'descending' });
     expect(nextTagSort({ key: 'count', direction: 'descending' }, 'count')).toEqual({ key: 'count', direction: 'ascending' });
   });
 });

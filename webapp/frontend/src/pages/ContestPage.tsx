@@ -21,7 +21,7 @@ import ColumnConditionEditor from '../components/ranking/ColumnConditionEditor';
 import { applyColumnConditions, contestColumns, describeCondition, type ColumnCondition } from '../utils/columnConditions';
 import { EMPTY_FILTER, activeFilterCount, applyRankingFilter, tagCounts, toggleTag, type RankingFilter } from '../utils/rankingQuery';
 import {
-  AWARD_ORDER, awardTier, CONTEST_DAILY_SORT, CONTEST_DEFAULT_SORT, isDeletedContestNovel, nextContestSort, sortContestNovels,
+  AWARD_ORDER, awardTier, CONTEST_DAILY_SORT, CONTEST_DEFAULT_SORT, isDeletedContestNovel, isFlatContestDay, nextContestSort, sortContestNovels,
   type ContestNovel, type ContestSort, type ContestSortKey,
 } from '../utils/contestNovels';
 import { formatInt, formatRatio } from '../utils/format';
@@ -191,7 +191,7 @@ export default function ContestPage() {
   }, [showcase, rows, daily, awardShowcase]);
   const dailyShowcase = useMemo(() => {
     if (awardShowcase) return { top: [], movers: [] };
-    const ranked = rows.filter(n => n.daily_rank != null).sort((a, b) => a.daily_rank! - b.daily_rank!);
+    const ranked = rows.filter(n => n.daily_rank != null && !isFlatContestDay(n)).sort((a, b) => a.daily_rank! - b.daily_rank!);
     const movers = ranked.filter(n => typeof n.daily_rank_change === 'number' && n.daily_rank_change > 0)
       .sort((a, b) => (b.daily_rank_change as number) - (a.daily_rank_change as number) || a.daily_rank! - b.daily_rank!);
     return {
@@ -205,11 +205,12 @@ export default function ContestPage() {
   const strongIf = (keys: ContestSortKey[], v: ReactNode) => (keys.includes(sort.key) ? <b className="rank-strong">{v}</b> : v);
   const dash = '–';
 
-  const headRank = (n: ContestNovel) => (daily ? n.daily_rank ?? null : n.Rank);
-  const headChange = (n: ContestNovel) => (daily ? n.daily_rank_change ?? null : n.rank_change);
+  // 조회가 늘지 않은 작품(2026~)은 0 끼리 동점이라 순위 · 변동을 '–' 로 둔다(isFlatContestDay).
+  const headRank = (n: ContestNovel) => (daily ? (isFlatContestDay(n) ? null : n.daily_rank ?? null) : n.Rank);
+  const headChange = (n: ContestNovel) => (daily ? (isFlatContestDay(n) ? null : n.daily_rank_change ?? null) : n.rank_change);
   const RankNum = ({ n }: { n: ContestNovel }) => {
     const r = headRank(n);
-    return r == null ? <span className="rank-num rank-num--none" title="비교할 직전 기록이 없습니다">–</span>
+    return r == null ? <span className="rank-num rank-num--none" title={isFlatContestDay(n) ? '조회가 늘지 않아 순위가 없습니다(0끼리 동점)' : '비교할 직전 기록이 없습니다'}>–</span>
       : <span className={`rank-num${r <= 3 ? ' is-top' : ''}`}>{r}</span>;
   };
   // 열 폭 = max(머리글 글자, 가장 긴 값) — 14px 표 글꼴 실측(2026-10-03). 2025 예선 기간 실측 최댓값: 누적 843,670 · 일간 49,355 ·
@@ -283,11 +284,12 @@ export default function ContestPage() {
     <div className="page-shell contest-page novel-rankings-page">
       <ContestHeader year={year} date={dateParam ?? null} availableDates={dates} view="novels"
         onDateChange={d => navigate(`/contests/${year}/${d}`)} onYearChange={y => navigate(`/contests/${y}`)}
-        meta={<>{[cfg.schedule, rows.length ? participantsLabel(rows) : null,
+        // 순위 기준은 해마다 다르다(2026 일간 조회 증가 · 2025 누적 조회) — 두 해를 오가면 헷갈려 머리 한 줄 앞에 둔다(2026-12-06).
+        meta={<>{[cfg.schedule, daily ? '순위는 전날보다 늘어난 조회순' : '순위는 누적 조회순', rows.length ? participantsLabel(rows) : null,
           multi ? `일간 값은 ${Number(multi.prev.slice(5, 7))}월 ${Number(multi.prev.slice(8))}일 수집부터 ${multi.days}일치(그 사이 수집 없음)` : null]
           .filter(Boolean).join(' · ')}</>} />
 
-      {awardShowcase || error || mobile ? null : rows.length > 0 ? <Stale loading={loading}><Showcase top={dailyShowcase.top} movers={dailyShowcase.movers} /></Stale>
+      {awardShowcase || error || mobile ? null : rows.length > 0 ? <Stale loading={loading}><Showcase top={dailyShowcase.top} movers={dailyShowcase.movers} moversNote="전날보다 일간 순위가 많이 오른 순" /></Stale>
         : loading && daily ? <ShowcaseSkeleton /> : null}
 
       {!mobile && showcaseItems.length > 0 ? (

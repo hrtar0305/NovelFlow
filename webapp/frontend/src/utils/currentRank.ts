@@ -3,6 +3,8 @@ import { isOutOfRank } from './trendSummary';
 export type CurrentRank =
   | { kind: 'ranked'; rank: number; change: number | 'New' | null }
   | { kind: 'out'; lastDate: string; lastRank: number }
+  /** 순위를 매기지 않은 날 — 공모전에서 조회가 늘지 않아 0 끼리 동점인 작품(note 가 그 이유). */
+  | { kind: 'none'; note: string }
   | { kind: 'unknown' };
 
 /** 달력 기준 전날(YYYY-MM-DD). 데일리의 rank_change도 캘린더 −1일로 계산한다(DECISIONS 2026-07-01). */

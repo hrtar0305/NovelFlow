@@ -5,12 +5,12 @@ import { SkeletonBox, Stale } from '../components/ui/Loading';
 import PageTitle from '../components/ui/PageTitle';
 import type { AnalysisReport } from './analysis/types';
 import {
-  FlowSection, PaceSection, RatioSection, DiagnoseSection, TagSection,
+  SummaryLines, FlowSection, PaceSection, RatioSection, DiagnoseSection,
 } from './analysis/sections';
 import { formatDateDot } from '../utils/format';
 
 /**
- * 분석 — "요즘 랭킹판에 무슨 일이 있었나"를 작품 단위로 답하는 리포트(2026-09-30 개편).
+ * 분석 — "이 기간 랭킹판에 무슨 일이 있었나"와 "상위권 작품은 어떻게 연재하나"에 답하는 리포트(2026-09-30 개편, 2026-12-06 재구성).
  *
  * **기간 전체를 쓴다. 표본을 뽑지 않는다.** 날짜당 랭킹이 340KB라 90일을 브라우저에서 모으는 건
  * 페이로드 30MB로 불가능해, 적재가 날짜마다 16KB 압축 스냅샷(`RSNAP#<date>`)을 남기고
@@ -22,8 +22,8 @@ import { formatDateDot } from '../utils/format';
 const DAYS = [7, 30, 90] as const;
 /** 제목 아래 목차 한 줄 — 첫 화면이 진입 · 이탈 목록으로 차서 아래 섹션이 있는 줄 몰랐다(2026-12-06). id 는 sections.tsx 의 Section. */
 const TOC = [
-  ['an-flow', '들어온 작품과 빠진 작품'], ['an-pace', '회차가 많이 올라온 작품'], ['an-ratio', '조회 대비 추천'],
-  ['an-diagnose', '같은 순위대와 비교'], ['an-tags', '함께 쓰이는 태그'],
+  ['an-pace', '연재 속도와 순위'], ['an-diagnose', '순위대별 전형'], ['an-flow', '들어온 작품과 빠진 작품'],
+  ['an-ratio', '덜 알려졌지만 추천이 많은 작품'],
 ] as const;
 type Days = (typeof DAYS)[number];
 
@@ -77,18 +77,12 @@ export default function AnalysisDashboardPage() {
           ))}</div>
         ) : (
           <Stale loading={loading}>
-            {/* 요약은 하루 세 번(7/30/90일) 미리 만들어 `AISUMMARY#<days>`에 둔다. 없으면 자리를 숨긴다. */}
-            {report.ai_summary ? (
-              <section className="an-summary" aria-label="기간 요약">
-                <p>{report.ai_summary.text}</p>
-                <p className="an-summary__by">요약 · {formatDateDot(report.end)} 까지 수집한 기록으로 자동 생성{report.ai_summary.model ? ` · ${report.ai_summary.model}` : ''}</p>
-              </section>
-            ) : null}
-            <FlowSection report={report} />
+            {/* 결론 줄은 규칙으로 만든다(2026-12-06) — AI 요약(`ai_summary`)은 생성 경로가 없어 늘 비어 있었다. */}
+            <SummaryLines report={report} />
             <PaceSection report={report} />
-            <RatioSection report={report} />
             <DiagnoseSection report={report} />
-            <TagSection report={report} />
+            <FlowSection report={report} />
+            <RatioSection report={report} />
           </Stale>
         )}
     </div>

@@ -47,9 +47,11 @@ function Synopsis({ text }: { text: string }) {
  * byExtra: 작가 줄 끝에 붙일 문구(공모전 기성/신인). kicker: 제목 위 머리말(공모전 수상).
  * nums: 한 줄 수치를 바꿀 때(공모전은 잔류율이 없다).
  */
-export default function NovelHeader({ details, current, backTo, byExtra, kicker, nums, tagHref }: {
+export default function NovelHeader({ details, current, backTo, byExtra, kicker, nums, tagHref, baseline }: {
   details: NovelHeaderDetails; current: CurrentRank; backTo: { to: string; label: string };
   byExtra?: ReactNode; kicker?: ReactNode; nums?: InlineNum[]; tagHref?: (tag: string) => string;
+  /** 수치 줄 아래 비교 기준 한 줄(일간 상세의 같은 순위대 중앙값). */
+  baseline?: ReactNode;
 }) {
   const novelUrl = `https://novelpia.com/novel/${details.ID.includes('#') ? details.ID.split('#')[1] : details.ID}`;
   const ratio = details.View && details.View > 0 && details.Like != null ? details.Like / details.View : null;
@@ -106,10 +108,11 @@ export default function NovelHeader({ details, current, backTo, byExtra, kicker,
               </>
             ) : current.kind === 'out' ? (
               <span className="detail-head__out">순위권 밖 · 마지막 기록 {formatDateKo(current.lastDate)} {current.lastRank}위</span>
-            ) : null}
+            ) : current.kind === 'none' ? <span className="detail-head__out">{current.note}</span> : null}
           </div>
           <InlineNums items={popularity} />
           {ratios ? <InlineNums items={ratios} /> : null}
+          {baseline}
           {/* 노벨피아 링크: PC 는 제목 줄 오른쪽 끝 버튼(위치는 CSS), 모바일은 머리 맨 아래. 작가 줄에 두면 작가 링크로,
               제목 끝 아이콘은 제목 글자에 비해 작아 어색했다(2026-10-04 사용자 선택). */}
           <a href={novelUrl} target="_blank" rel="noopener noreferrer" className="detail-head__ext">

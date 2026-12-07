@@ -3,7 +3,7 @@ import { applyColumnConditions, contestColumns, describeCondition, opsFor, type 
 import type { ContestNovel } from './contestNovels';
 
 const n = (id: string, over: Partial<ContestNovel>): ContestNovel =>
-  ({ ID: id, Rank: 1, Tags: [], Date: '2026-10-17', view_change: 0, like_to_view_ratio: 0, View: 100, daily_rank: 1, ...over });
+  ({ ID: id, Rank: 1, Tags: [], Date: '2026-10-17', view_change: 1, like_to_view_ratio: 0, View: 100, daily_rank: 1, ...over });
 const ids = (xs: ContestNovel[]) => xs.map(x => x.ID);
 
 describe('applyColumnConditions (공모전 수치 조건)', () => {
@@ -50,6 +50,12 @@ describe('applyColumnConditions (공모전 수치 조건)', () => {
     const r = [n('a', { daily_rank: 999 }), n('b', { daily_rank: 1000 }), n('c', { daily_rank: 1001 })];
     expect(ids(applyColumnConditions(r, [{ key: 'daily_rank', op: 'lte', value: 1000 }], true))).toEqual(['a', 'b']);
     expect(ids(applyColumnConditions(r, [{ key: 'daily_rank', op: 'gt', value: 1000 }], true))).toEqual(['c']);
+  });
+
+  it('조회가 늘지 않은 작품(0 끼리 동점)은 순위 · 변동 조건에 들지 않는다 — 표에서 순위가 – 다', () => {
+    const r = [n('flat', { daily_rank: 10, daily_rank_change: 5, view_change: 0 }), n('moved', { daily_rank: 20, daily_rank_change: 5 })];
+    expect(ids(applyColumnConditions(r, [{ key: 'daily_rank', op: 'lte', value: 100 }], true))).toEqual(['moved']);
+    expect(ids(applyColumnConditions(r, [{ key: 'daily_rank_change', op: 'gte', value: 1 }], true))).toEqual(['moved']);
   });
 
   it('변동의 NEW 는 가장 큰 상승으로 친다(정렬과 같다)', () => {

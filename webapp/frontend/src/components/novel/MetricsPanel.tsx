@@ -26,6 +26,8 @@ interface Props {
   uploads?: UploadsState;
   /** 공모전 일정 기준선(기록 날짜). 기간 안에 든 것만 그린다. */
   events?: ContestEvent[];
+  /** 조회 증가 줄에 겹칠 비교 기준(같은 순위대의 하루 조회 증가 중앙값 — 작품 상세, 2026-12-06). label 은 선 끝 이름표, note 는 아래 설명. */
+  viewRef?: { value: number; label: string; note: string };
 }
 
 const TABLE_FOLD = 14;
@@ -45,7 +47,7 @@ function useWidth<T extends HTMLElement>() {
   return [ref, w] as const;
 }
 
-export default function MetricsPanel({ points, kind, uploads, events }: Props) {
+export default function MetricsPanel({ points, kind, uploads, events, viewRef }: Props) {
   const [wrapRef, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const [allRows, setAllRows] = useState(false);
@@ -95,10 +97,13 @@ export default function MetricsPanel({ points, kind, uploads, events }: Props) {
   const recs = points.filter(p => p.rec && p.rank != null);
   const hasOut = kind === 'daily' && points.some(p => !p.rec);
   const rankSvg = (() => {
-    if (recs.length === 0) return null;
+    // 공모전은 조회가 늘지 않은 날 순위가 없다(0 끼리 동점) — 기간 내내 그랬으면 빈 칸 대신 이유를 적는다.
+    if (recs.length === 0) return kind === 'contest' && n > 0 ? <p className="mx-flat">이 기간에는 조회가 늘지 않아 일간 순위가 없습니다.</p> : null;
     const ranks = recs.map(p => p.rank!);
     const lo = Math.min(...ranks);
     const hi = Math.max(...ranks);
+    // 기간 내내 같은 순위면(1위 작품의 7일 등) 점 두 개짜리 일직선 대신 문장으로 적는다(2026-12-06).
+    if (lo === hi && recs.length === n && n > 1) return <p className="mx-flat">{n}일 내내 <b>{formatInt(lo)}위</b></p>;
     // 순위 폭이 좁으면(내내 1위 등) 높이를 줄인다 — 넓은 빈 칸에 선 하나만 떠 있지 않게.
     const RH = Math.min(mobile ? 168 : 208, 72 + (hi - lo) * 16 + (hasOut ? 24 : 0));
     const pad = hi === lo ? 0.5 : Math.max(1, (hi - lo) * 0.1);
@@ -188,7 +193,8 @@ export default function MetricsPanel({ points, kind, uploads, events }: Props) {
       return r.kind === 'line' ? v : v / Math.max(1, p.span);
     });
     const vals = per.filter((v): v is number => v != null);
-    const mx = Math.max(1, ...vals);
+    const ref = r.key === 'view' && viewRef && viewRef.value > 0 ? viewRef : null;
+    const mx = Math.max(1, ...vals, ref ? ref.value : 0);
     // 점수 선은 기간 최소~최대로 그려 모양을 살리고, 왼쪽 눈금 자리에 최고 · 최저 값을 적는다 — 0 부터 그리면 거의 일직선이라
     // 아무것도 읽히지 않았고, 값 없이 최소~최대만 두면 6.6% 내림이 바닥까지 떨어진 폭락처럼 보였다(2026-12-06).
     const mn = r.kind === 'line' ? Math.min(...vals) : 0;
@@ -205,6 +211,12 @@ export default function MetricsPanel({ points, kind, uploads, events }: Props) {
             <text x={PL - 8} y={ly(mx) + 4} textAnchor="end" className="mx-tick">{fmt(mx)}</text>
             {mn < mx ? <text x={PL - 8} y={ly(mn) + 2} textAnchor="end" className="mx-tick">{fmt(mn)}</text> : null}
           </>
+        ) : null}
+        {ref ? (
+          <g className="mx-ref">
+            <line x1={PL} x2={PL + PW} y1={h - 0.5 - (ref.value / mx) * (h - 6)} y2={h - 0.5 - (ref.value / mx) * (h - 6)} />
+            <text x={PL - 8} y={h - 0.5 - (ref.value / mx) * (h - 6) + 4} textAnchor="end">{ref.label}</text>
+          </g>
         ) : null}
         {r.kind === 'line' ? <path d={line} className="mx-scoreline" /> : per.map((v, i) => {
           if (v == null || v <= 0) return null;
@@ -319,6 +331,7 @@ export default function MetricsPanel({ points, kind, uploads, events }: Props) {
         ) : null}
       </div>
       {evs.length ? <p className="mx-cap">세로선 = {evs.map(e => `${md(e.date)} ${e.label}`).join(' · ')}. 선은 그날 기록 칸의 왼쪽 끝이고, 정오에 발표한 날은 그날 기록에 발표 전후가 반나절씩 섞여 있습니다.</p> : null}
+      {viewRef && viewRef.value > 0 ? <p className="mx-cap">{viewRef.note}</p> : null}
       {points.some(p => p.span > 1) ? <p className="mx-cap">점선 막대는 직전 기록이 하루 전이 아니어서, 여러 날 동안 늘어난 양을 하루 평균으로 나눠 그렸습니다.</p> : null}
 
       {/* 날짜별 표는 폰에서 뺀다 — 열이 9~10개라 가로로 밀어야 했고, 위 그래프가 같은 흐름을 보여 준다(모바일은 PC 의 일부만, 사용자 2026-10-19). */}

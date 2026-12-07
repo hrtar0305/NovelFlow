@@ -1,23 +1,25 @@
 import { missingDateState } from '../utils/format';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { format, isValid, parseISO, subDays } from 'date-fns';
-import { getAvailableDates, getTagRankingsByDate, getTagSeries } from '../services/api';
+import { getAvailableDates, getNovelRankingsByDate, getTagPairsByDate, getTagRankingsByDate, getTagSeries } from '../services/api';
 import PageTitle from '../components/ui/PageTitle';
 import DateNav from '../components/ui/DateNav';
 import ViewSwitch from '../components/ui/ViewSwitch';
-import TagRowExpand from '../components/tag/TagRowExpand';
+import TagCard, { type Loadable } from '../components/tag/TagCard';
+import TagPairs, { type TagPairsResponse } from '../components/tag/TagPairs';
 import type { TagSeriesResponse } from '../utils/tagTrends';
 import DailyTagBoard from '../components/tag/DailyTagBoard';
-import { populationLabel, type DailyTag } from '../utils/tagZones';
+import { populationLabel, poolFromSeries, type DailyTag } from '../utils/tagZones';
+import { normalizeNovels, type RankingNovel } from '../utils/rankingQuery';
 
 /**
- * 태그 랭킹(2026-09-30 개편). 요약 카드·선택 패널·구역 칩 패널·변동 카드를 걷고
- * 표 하나 + 구역 필터 + 행 펼침(14일 순위선) + 지형 지도로 줄였다(판은 `DailyTagBoard` — 2026 공모전 태그와 공유).
- * 전날 대비 변동 열은 뺐다(2026-10-18) — 큰 태그는 거의 안 움직이고 작은 태그는 점수 차가 미미해 순위만 출렁였다. 흐름은 태그 트렌드(기간) 몫.
+ * 태그 랭킹. 표 하나 + 구역 필터 + 행 펼침(태그 한 장) + 지형 지도(판은 `DailyTagBoard` — 2026 공모전 태그와 공유) + 함께 쓰이는 태그.
+ * 들어올 때 30일 시계열을 함께 받는다 — 구역은 최근 7일 합산으로 판정하고(2026-12-06), 태그 한 장의 인기 점수 선도 여기서 그린다.
+ * 태그 한 장의 작품 목록은 처음 펼칠 때 그날 일간 랭킹 목록을 한 번 받는다(하루 캐시, 일간 랭킹 페이지와 같은 요청).
  */
 
-const HISTORY_DAYS = 14;
+const HISTORY_DAYS = 30;
 
 export default function TagRankingsPage() {
   const { date: dateParam } = useParams();
@@ -28,7 +30,9 @@ export default function TagRankingsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [openTag, setOpenTag] = useState<string | null>(null);
-  const [series, setSeries] = useState<{ date: string; data: TagSeriesResponse | 'loading' | 'error' } | null>(null);
+  const [series, setSeries] = useState<{ date: string; data: Loadable<TagSeriesResponse> } | null>(null);
+  const [novels, setNovels] = useState<{ date: string; data: Loadable<RankingNovel[]> } | null>(null);
+  const [pairs, setPairs] = useState<{ date: string; data: TagPairsResponse } | null>(null);
 
   useEffect(() => {
     getAvailableDates()
@@ -36,38 +40,45 @@ export default function TagRankingsPage() {
       .catch(() => { setError('수집일 목록을 불러오지 못했습니다.'); setLoading(false); });
   }, []);
 
+  const valid = !!dateParam && isValid(parseISO(dateParam)) && dates.has(dateParam);
   useEffect(() => {
     if (dates.size === 0) return;
-    if (!dateParam || !isValid(parseISO(dateParam)) || !dates.has(dateParam)) {
+    if (!valid) {
       navigate(`/tags/rankings/${[...dates].sort().at(-1)}`, { replace: true, state: missingDateState(dateParam) });
       return;
     }
     let cancelled = false;
+    const key = dateParam!;
     setLoading(true);
     setError(null);
     setOpenTag(null);
-    getTagRankingsByDate(dateParam)
+    setSeries({ date: key, data: 'loading' });
+    getTagRankingsByDate(key)
       .then(r => { if (!cancelled) setTags(Array.isArray(r.data) ? r.data : []); })
       .catch(() => { if (!cancelled) { setTags([]); setError('태그 랭킹을 불러오지 못했습니다.'); } })
       .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [dateParam, dates, navigate]);
-
-  // 행을 처음 펼칠 때 14일치를 한 번 받는다. 응답에 그 기간의 모든 태그가 들어 있어 다른 행은 추가 호출이 없다.
-  // 요청한 날짜는 ref로 기억한다 — series를 의존성에 넣으면 'loading'으로 바꾸는 순간 정리 함수가 돌아 응답을 버린다.
-  const requested = useRef<string | null>(null);
-  useEffect(() => {
-    if (!openTag || !dateParam || requested.current === dateParam) return;
-    requested.current = dateParam;
-    const key = dateParam;
-    setSeries({ date: key, data: 'loading' });
+    // 시계열이 실패해도 표는 그날 하루 판정으로 낸다.
     getTagSeries(format(subDays(parseISO(key), HISTORY_DAYS - 1), 'yyyy-MM-dd'), key)
-      .then(r => setSeries(cur => (cur?.date === key ? { date: key, data: r.data as TagSeriesResponse } : cur)))
-      .catch(() => {
-        if (requested.current === key) requested.current = null;   // 다음에 펼칠 때 다시 시도
-        setSeries(cur => (cur?.date === key ? { date: key, data: 'error' } : cur));
-      });
-  }, [openTag, dateParam]);
+      .then(r => { if (!cancelled) setSeries({ date: key, data: r.data as TagSeriesResponse }); })
+      .catch(() => { if (!cancelled) setSeries({ date: key, data: 'error' }); });
+    getTagPairsByDate(key)
+      .then(r => { if (!cancelled) setPairs({ date: key, data: r.data as TagPairsResponse }); })
+      .catch(() => { if (!cancelled) setPairs(null); });
+    return () => { cancelled = true; };
+  }, [dateParam, dates, navigate, valid]);
+
+  // 처음 펼칠 때 그날 작품 목록을 받는다.
+  useEffect(() => {
+    if (!openTag || !dateParam || novels?.date === dateParam) return;
+    const key = dateParam;
+    setNovels({ date: key, data: 'loading' });
+    getNovelRankingsByDate(key)
+      .then(r => setNovels(cur => (cur?.date === key ? { date: key, data: normalizeNovels(Array.isArray(r.data) ? r.data : []) } : cur)))
+      .catch(() => setNovels(cur => (cur?.date === key ? { date: key, data: 'error' } : cur)));
+  }, [openTag, dateParam, novels?.date]);
+
+  const s = series && series.date === dateParam ? series.data : 'loading';
+  const pool = useMemo(() => (typeof s === 'object' ? poolFromSeries(s) : null), [s]);
 
   return (
     <div className="page-shell tag-rankings-page">
@@ -79,16 +90,22 @@ export default function TagRankingsPage() {
         ]} />}
         meta={`매일 밤 9시 갱신 · ${populationLabel(tags[0])}에 달린 태그`} sourceLink />
 
-      <DailyTagBoard tags={tags} loading={loading} error={error} resetKey={dateParam}
+      <DailyTagBoard tags={tags} pool={pool} loading={loading || s === 'loading'} error={error} resetKey={dateParam}
         scoreLabel="랭킹 점수" scoreNote="랭킹 점수는 노벨피아가 매긴 일간 랭킹 점수(랭킹 표의 '점수')."
-        novelHref={id => `/novels/${id}`}
         ariaLabel="태그 순위" emptyText="이 날짜의 태그 랭킹이 없습니다."
         onOpenTag={setOpenTag}
-        renderExpanded={t => (
-          <TagRowExpand tag={t.tag} date={dateParam!}
-            series={series && series.date === dateParam ? series.data : 'loading'}
-            novelsHref={`/novels/rankings/${dateParam}?tag=${encodeURIComponent(t.tag)}`} />
-        )} />
+        renderExpanded={t => {
+          const row = typeof s === 'object' ? s.tags[t.tag] : undefined;
+          return (
+            <TagCard tag={t.tag}
+              line={typeof s === 'object' ? (row ? { values: row.score, from: s.dates[0], to: s.dates.at(-1)! } : null) : s}
+              novels={novels && novels.date === dateParam ? novels.data : 'loading'}
+              novelHref={id => `/novels/${id}`}
+              novelsHref={`/novels/rankings/${dateParam}?tag=${encodeURIComponent(t.tag)}`} />
+          );
+        }} />
+
+      {pairs && pairs.date === dateParam && !error ? <TagPairs data={pairs.data} date={dateParam} /> : null}
     </div>
   );
 }

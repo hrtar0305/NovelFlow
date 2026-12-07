@@ -22,6 +22,7 @@ import {
   type RankingFilter, type RankingNovel, type SortConfig, type SortKey,
 } from '../utils/rankingQuery';
 import { formatInt, formatRatio } from '../utils/format';
+import { previousCalendarDay } from '../utils/currentRank';
 
 // 잔류율 산식은 책 주석처럼 표 아래에 두고, 열 이름 옆 작은 번호로 잇는다 — 머리글 아래에 두면
 // 그 두 열만 머리글이 높아져 어색했다. 추천비는 이름으로 뜻이 전해져 설명을 두지 않는다.
@@ -116,6 +117,12 @@ export default function NovelRankingsPage() {
     };
   }, [rows]);
 
+  // 그날 새로 든 작품 수(전날 목록에 없던 작품 — 변동 열의 NEW). 전날을 수집하지 않았으면 모두 NEW 라 세지 않는다(2026-12-06).
+  const newCount = useMemo(() => {
+    if (!dateParam || rows.length === 0 || !dates.has(previousCalendarDay(dateParam))) return null;
+    return rows.filter(n => n.rank_change === 'New').length;
+  }, [rows, dateParam, dates]);
+
   const strongIf = (keys: SortKey[], v: ReactNode) => (keys.includes(sort.key) ? <b className="rank-strong">{v}</b> : v);
 
   const columns: RankColumn<RankingNovel>[] = [
@@ -162,10 +169,10 @@ export default function NovelRankingsPage() {
     <div className="page-shell novel-rankings-page">
       <PageTitle title="일간 랭킹"
         nav={<DateNav value={dateParam ?? null} availableDates={dates} onChange={d => navigate(`/novels/rankings/${d}`)} />}
-        meta={`매일 밤 9시 갱신 · 노벨피아 7일 조회순 ${rankedLabel(rows)}`} sourceLink />
+        meta={`매일 밤 9시 갱신 · 노벨피아 7일 조회순 ${rankedLabel(rows)}${newCount != null ? ` · 새로 들어온 작품 ${formatInt(newCount)}편` : ''}`} sourceLink />
 
       {/* 표지를 받지 않던 날(2025 초)은 쇼케이스가 큰 회색 판 10장이 된다 — 표지가 하나도 없으면 그리지 않는다(2026-12-06). */}
-      {error || mobile ? null : rows.length > 0 ? (showcase.hasCover ? <Stale loading={loading}><Showcase top={showcase.top} movers={showcase.movers} /></Stale> : null)
+      {error || mobile ? null : rows.length > 0 ? (showcase.hasCover ? <Stale loading={loading}><Showcase top={showcase.top} movers={showcase.movers} moversNote="전날보다 순위가 많이 오른 순" /></Stale> : null)
         : loading ? <ShowcaseSkeleton /> : null}
 
       {/* 급상승·신규 진입 탭은 두지 않는다 — 변동 열 내림차순이 곧 NEW → 상승 폭 순이다. */}
