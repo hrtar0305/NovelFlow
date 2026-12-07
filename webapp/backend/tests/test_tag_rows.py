@@ -40,16 +40,17 @@ class BlockedSubtraction(unittest.TestCase):
 
     def test_blocked_subtraction_includes_total(self):
         rows = [{'ID': '1', 'Ranking': 5, 'Score': 400, 'Tags': ['a'], 'IsAdult': True}]
-        _, counts, top, ssum, stot = self.subtract((), rows, {'a': 2.0}, {'a': 3}, {'a': 1}, {'a': 900}, 2000)
+        _, counts, top, ssum, stot, hidden = self.subtract((), rows, {'a': 2.0}, {'a': 3}, {'a': 1}, {'a': 900}, 2000)
         self.assertEqual((counts['a'], top['a'], ssum['a'], stot), (2, 0, 500, 1600))
+        self.assertEqual(hidden, (1, 1))   # 뺀 작품 수 · 그중 100위 안 — 구역 평균선 재료(2026-12-06)
 
     def test_blocklist_union_is_adult(self):
         # 판정은 ADULT_BLOCKLIST ∪ IsAdult — 목록에만 있는 작품(IsAdult 없음)도, 그날 관측만 있는 작품도 뺀다.
         rows = [{'ID': '7', 'Ranking': 5, 'Score': 400, 'Tags': ['a']},                    # 차단 목록에만 있음
                 {'ID': '8', 'Ranking': 10, 'Score': 100, 'Tags': ['a'], 'IsAdult': True},  # 그날 관측만
                 {'ID': '9', 'Ranking': 3, 'Score': 1000, 'Tags': ['a']}]                   # 일반작 — 빼지 않는다
-        scores, counts, top, ssum, stot = self.subtract({'7'}, rows, {'a': 2.0}, {'a': 5}, {'a': 3}, {'a': 2000}, 3000)
-        self.assertEqual((counts['a'], top['a'], ssum['a'], stot), (3, 1, 1500, 2500))
+        scores, counts, top, ssum, stot, hidden = self.subtract({'7'}, rows, {'a': 2.0}, {'a': 5}, {'a': 3}, {'a': 2000}, 3000)
+        self.assertEqual((counts['a'], top['a'], ssum['a'], stot, hidden), (3, 1, 1500, 2500, (2, 2)))
         self.assertAlmostEqual(scores['a'], 2.0 - 1 / math.log(6) - 1 / math.log(11))
 
     def test_adult_only_tag_disappears_everywhere(self):
@@ -62,19 +63,24 @@ class BlockedSubtraction(unittest.TestCase):
 
     def test_rank_outside_top100_keeps_top100(self):
         rows = [{'ID': '1', 'Ranking': 150, 'Score': 10, 'Tags': ['a'], 'IsAdult': True}]
-        _, counts, top, _, _ = self.subtract((), rows, {'a': 2.0}, {'a': 3}, {'a': 2})
-        self.assertEqual((counts['a'], top['a']), (2, 2))
+        _, counts, top, _, _, hidden = self.subtract((), rows, {'a': 2.0}, {'a': 3}, {'a': 2})
+        self.assertEqual((counts['a'], top['a'], hidden), (2, 2, (1, 0)))
 
 
-class TopNovel(unittest.TestCase):
-    def test_best_rank_per_tag(self):
-        items = [{'ID': '1', 'Title': 'A', 'Ranking': 3, 'Tags': ['판타지', '하렘']},
-                 {'ID': '2', 'Title': 'B', 'Ranking': 1, 'Tags': ['판타지']},
-                 {'ID': '3', 'Title': 'C', 'Ranking': None, 'Tags': ['하렘']}]   # 순위 없는 작품은 대표가 될 수 없다
-        rows = [{'tag': '판타지'}, {'tag': '하렘'}, {'tag': '없음'}]
-        M._attach_top_novels(rows, items, 'Ranking')
-        self.assertEqual([r.get('top_novel') for r in rows],
-                         [{'id': '2', 'title': 'B', 'rank': 1}, {'id': '1', 'title': 'A', 'rank': 3}, None])
+class TagPerf(unittest.TestCase):
+    """`_attach_tag_perf` — 태그 작품들의 잔류 · 추천비 중앙값, 값이 min_n 개 미만이면 None(2026-12-06)."""
+    def test_medians_and_min_n(self):
+        items = [{'Tags': ['a'], 'View': 100, 'Like': 10, 'FirstEpView': 100, 'Ep30View': 50},
+                 {'Tags': ['a'], 'View': 100, 'Like': 20, 'FirstEpView': 100, 'Ep30View': 30},
+                 {'Tags': ['a', 'b'], 'View': 0, 'Like': 5}]   # 조회 0 은 추천비 없음, 잔류 원본 없음
+        rows = [{'tag': 'a'}, {'tag': 'b'}, {'tag': '없음'}]
+        M._attach_tag_perf(rows, items, min_n=2)
+        a, b, none = rows
+        self.assertEqual((a['early_median'], a['recent_median'], a['like_median']), (0.4, None, 0.15))
+        self.assertEqual((b['early_median'], b['like_median']), (None, None))   # 값 0 개 < min_n
+        self.assertIsNone(none['like_median'])
+        self.assertEqual(a['perf_all'], {'early': 0.4, 'recent': None, 'like': 0.15})
+        self.assertIs(a['perf_all'], b['perf_all'])   # 비교 기준은 행마다 같은 값
 
 
 class ContestPoolRows(unittest.TestCase):
@@ -87,19 +93,20 @@ class ContestPoolRows(unittest.TestCase):
             {'ID': '4', 'Title': 'D', 'DailyRank': None, 'ViewDelta': None, 'Tags': ['하렘']},          # 일간 순위 없음
         ]
 
-    def test_pool_counts_share_and_top_novel(self):
+    def test_pool_counts_and_share(self):
         rows = M._contest_pool_tag_rows(self.items(), pool=500)
         by = {r['tag']: r for r in rows}
         self.assertEqual(set(by), {'하렘', '판타지'})                     # '단독'(1편)은 2편 미만이라 뺀다
-        self.assertEqual((by['하렘']['count'], by['하렘']['top100'], by['하렘']['ranked_total']), (2, 1, 2))
+        self.assertEqual((by['하렘']['count'], by['하렘']['top100']), (2, 1))
+        # N = 순위 범위(최대 순위 150), 보이는 작품 · 그중 100위 안은 따로 — 평균선은 보이는 것으로 낸다.
+        self.assertEqual((by['하렘']['ranked_total'], by['하렘']['shown_total'], by['하렘']['shown_top100']), (150, 2, 1))
         self.assertAlmostEqual(by['하렘']['score_share'], 1.0)            # (900 + 100) ÷ 1000 — 500위 밖 5 는 분모에도 없다
-        self.assertEqual(by['하렘']['top_novel'], {'id': '1', 'title': 'A', 'rank': 1})
 
     def test_rank_equal_to_pool_is_counted(self):
         items = [{'ID': '1', 'DailyRank': 1, 'ViewDelta': 10, 'Tags': ['a']},
                  {'ID': '2', 'DailyRank': 500, 'ViewDelta': 10, 'Tags': ['a']}]   # 정확히 500위도 '500위 안'
         rows = M._contest_pool_tag_rows(items, pool=500)
-        self.assertEqual([(r['tag'], r['count'], r['ranked_total']) for r in rows], [('a', 2, 2)])
+        self.assertEqual([(r['tag'], r['count'], r['ranked_total'], r['shown_total']) for r in rows], [('a', 2, 500, 2)])
 
     def test_no_ranked_items(self):
         self.assertEqual(M._contest_pool_tag_rows([{'ID': '1', 'DailyRank': None, 'Tags': ['a', 'b']}], pool=500), [])

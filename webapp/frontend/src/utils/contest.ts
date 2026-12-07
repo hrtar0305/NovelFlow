@@ -1,5 +1,6 @@
 import type { MetricPoint } from './metricSeries';
 import { uploadSummary, type UploadsState } from './uploads';
+import { median } from './rankBand';
 
 /** 공모전 연도 목록(최신 먼저). 새 공모전 파이프라인이 붙으면 여기에 더한다. */
 export const CONTEST_YEARS = ['2026', '2025'];
@@ -56,6 +57,8 @@ const CONFIG: Record<string, ContestYearConfig> = {
 };
 
 export const contestConfig = (year: string): ContestYearConfig => CONFIG[year] ?? CONFIG[LATEST_CONTEST_YEAR];
+/** 수집한 공모전 연도인가 — 아니면 404(예전엔 '/contests/2027' 이 '수집일 목록을 불러오지 못했습니다'였다, 2026-12-06). */
+export const isContestYear = (year: string | undefined): boolean => year != null && year in CONFIG;
 
 /**
  * 그날 일간 값(조회 증가 · 일간 순위)이 며칠치인가. 공모전은 달력 −1 이 아니라 **실제 직전 수집일**과 견주므로(DECISIONS 2026-07-01),
@@ -72,11 +75,6 @@ export function deltaSpan(date: string, dates: Iterable<string>): { prev: string
  * 뒤 구간에 다 들어간다. 아직 시작하지 않은 구간은 빼고, 마지막 구간은 `last` 에서 끊는다. 순위는 순위가 있는 기록만.
  */
 export function phaseRows(points: MetricPoint[], uploads: UploadsState | undefined, phases: ContestPhase[], last: string) {
-  const median = (vs: number[]) => {
-    const s = [...vs].sort((a, b) => a - b);
-    const m = Math.floor(s.length / 2);
-    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-  };
   return phases.filter(ph => ph.start <= last).map(ph => {
     const end = ph.end && ph.end < last ? ph.end : last;
     const inside = (d: string) => d >= ph.start && d <= end;
@@ -85,10 +83,13 @@ export function phaseRows(points: MetricPoint[], uploads: UploadsState | undefin
     return {
       ...ph, end,
       view: ds.length ? ds.reduce((a, p) => a + (p.d!.view ?? 0), 0) : null,
+      // 증가량이 덮는 날 수(여러 날치는 그 일수) — 구간 길이가 3일 ~ 29일로 달라 합끼리는 견줄 수 없어 하루 평균의 분모로 쓴다.
+      // 구간 길이가 아니라 기록이 덮는 날이라 중간에 등록한 작품도 등록 전 날로 나누지 않는다.
+      days: ds.reduce((a, p) => a + p.span, 0),
       like: ds.length ? ds.reduce((a, p) => a + (p.d!.like ?? 0), 0) : null,
       up: typeof uploads === 'object' ? uploadSummary(Object.fromEntries(Object.entries(uploads).filter(([d]) => inside(d)))) : null,
       best: ranks.length ? Math.min(...ranks) : null,
-      mid: ranks.length ? Math.round(median(ranks)) : null,
+      mid: ranks.length ? Math.round(median(ranks)!) : null,
     };
   });
 }

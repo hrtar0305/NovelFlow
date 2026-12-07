@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { format, parseISO, subDays } from 'date-fns';
 import { useContestNovelData } from '../hooks/useContestNovelData';
 import { getContestNovelTrend } from '../services/api';
 import NovelHeader from '../components/novel/NovelHeader';
 import AwardText from '../components/contest/AwardText';
-import { describeContestRank } from '../utils/currentRank';
+import { describeContestRank, type CurrentRank } from '../utils/currentRank';
+import { contestTrendRow, type ContestTrendRow } from '../utils/contestNovels';
 import { formatDateKo, formatMan, formatRatio } from '../utils/format';
 import { LATEST_CONTEST_YEAR, contestConfig } from '../utils/contest';
 import MetricsSection from '../components/novel/MetricsSection';
@@ -47,21 +48,25 @@ const ContestNovelDetailBody = () => {
     let cancelled = false;
     const end = parseISO(detailDate);
     getContestNovelTrend(parseInt(year, 10), novelId, format(subDays(end, 10), 'yyyy-MM-dd'), detailDate)
-      .then(r => { if (!cancelled) setHead({ id: novelId, series: (r.data || []).map((d: { Date: string; Rank: number | null; DailyRank?: number | null }) => ({ Date: d.Date, Ranking: daily ? (d.DailyRank ?? null) : d.Rank })) }); })
+      .then(r => { if (!cancelled) setHead({ id: novelId, series: (r.data || []).map((d: ContestTrendRow) => ({ Date: d.Date, Ranking: contestTrendRow(d, daily).Ranking })) }); })
       .catch(() => { /* 변동만 비워 둔다 */ });
     return () => { cancelled = true; };
   }, [year, novelId, detailDate, daily]);
-  const current = useMemo(() => describeContestRank({
+  // 그날 조회가 늘지 않았으면 일간 순위는 0 끼리 동점에 매긴 번호라 크게 띄우지 않는다(2026-12-06). 상세 API 의 view_change 는
+  // 늘 0 이라 쓸 수 없고, 위 열흘치 추이(ViewDelta)를 contestTrendRow 가 거른 결과 — 그날 순위가 비었는데 상세에는 순위가 있으면 — 로 본다.
+  const headDay = head && head.id === novelId ? head.series.find(p => p.Date === detailDate) : undefined;
+  const flat = daily && details != null && !details.is_unavailable && details.Ranking != null && headDay != null && headDay.Ranking == null;
+  const current = useMemo((): CurrentRank => (flat ? { kind: 'none', note: '조회가 늘지 않아 일간 순위 없음' } : describeContestRank({
     detailDate, detailRank: (details as { Ranking?: number } | null)?.Ranking,
     series: head && head.id === novelId ? head.series : [], collected: contestDatesSet,
-  }), [details, detailDate, head, novelId, contestDatesSet]);
+  })), [flat, details, detailDate, head, novelId, contestDatesSet]);
 
   // 공모전은 전날 = 실제 직전 수집일(DECISIONS 2026-07-01).
   const points = useMemo(() => buildMetricPoints(trendData, 'collection', dataStart ?? undefined), [trendData, dataStart]);
   // 연재 기록은 2026 공모전부터(2025 는 넣지 않는다 — 연재 줄을 숨긴다).
   const uploads = useUploads(novelId, points[0]?.date, points.at(-1)?.date, year !== '2025');
 
-  if (error) return <div className="page-shell"><p className="empty-line">{error}</p></div>;
+  if (error) return <div className="page-shell"><p className="empty-line">{error} <Link to={`/contests/${year}`}>공모전 {year} 목록으로 가기</Link></p></div>;
   if (!details) return <div className="page-shell"><div className="rank-skeleton" aria-busy="true"><div /><div /><div /></div></div>;
 
   const ratio = details.View && details.View > 0 && details.Like != null ? details.Like / details.View : null;

@@ -6,7 +6,9 @@ export interface InlineNum { label: ReactNode; value: ReactNode; }
 export default function InlineNums({ items }: { items: InlineNum[] }) {
   return (
     <p className="inline-nums">
-      {items.map((it, i) => <span key={i} className="inline-nums__item">{it.label}<b>{it.value}</b></span>)}
+      <span className="inline-nums__row">
+        {items.map((it, i) => <span key={i} className="inline-nums__item">{it.label}<b>{it.value}</b></span>)}
+      </span>
     </p>
   );
 }

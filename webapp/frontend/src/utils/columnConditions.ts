@@ -1,5 +1,5 @@
 import { changeValue, finiteOrNull } from './rankingQuery';
-import { isDeletedContestNovel, type ContestNovel } from './contestNovels';
+import { isDeletedContestNovel, isFlatContestDay, type ContestNovel } from './contestNovels';
 
 /**
  * 공모전 수치 조건(2026-10-18, 화면 이름 — 코드는 열 조건) — 참여작 전부(4,670편, 누적 조회 중앙값 37)가 보여 정렬만으로는 조회 몇십 회 작품이 위를 오염시켰다.
@@ -38,6 +38,7 @@ export const contestColumns = (daily: boolean): ColumnDef[] => (daily
 /** 조건이 보는 값(화면 단위). 표에서 '–' 인 칸은 null. */
 function valueOf(x: ContestNovel, key: ColumnKey, daily: boolean): number | null {
   if (isDeletedContestNovel(x)) return null;
+  if ((key === 'daily_rank' || key === 'daily_rank_change') && isFlatContestDay(x)) return null;   // 조회 증가 0 — 표에서 순위 '–'
   if (key === 'daily_rank_change' || key === 'rank_change') return changeValue(x[key]);
   if (key === 'view_change' && daily && x.daily_rank == null) return null;   // 직전 값을 몰라 일간 조회가 '–' 인 작품
   const v = finiteOrNull(x[key]);

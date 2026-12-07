@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ComponentProps } from 'react';
 import { parseISO, subDays } from 'date-fns';
 import DateRangePicker from './DateRangePicker';
 import MetricsPanel from './MetricsPanel';
@@ -9,9 +9,9 @@ import type { ContestEvent } from '../../utils/contest';
 /** 작품 상세의 '지표' 구역 — 기간 바로가기(7·30·90일) · 기간 선택 · 지표 패널. 일간·공모전 상세가 같이 쓴다.
  *  기간 상태는 상세 훅(useNovelData · useContestNovelData)의 것을 그대로 받는다. */
 export default function MetricsSection({
-  kind, points, uploads, events, loading, startDate, endDate, setStartDate, setEndDate, minDate, maxDate, novelAvailableDatesSet, fetchRange,
+  kind, points, uploads, events, viewRef, loading, startDate, endDate, setStartDate, setEndDate, minDate, maxDate, novelAvailableDatesSet, fetchRange,
 }: {
-  kind: 'daily' | 'contest'; points: MetricPoint[]; uploads?: UploadsState; events?: ContestEvent[]; loading: boolean;
+  kind: 'daily' | 'contest'; points: MetricPoint[]; uploads?: UploadsState; events?: ContestEvent[]; viewRef?: ComponentProps<typeof MetricsPanel>['viewRef']; loading: boolean;
   startDate: Date | null; endDate: Date | null; setStartDate: (d: Date | null) => void; setEndDate: (d: Date | null) => void;
   minDate: Date | null; maxDate: Date | null; novelAvailableDatesSet: Set<string>; fetchRange: (start: Date, end: Date) => void;
 }) {
@@ -53,7 +53,7 @@ export default function MetricsSection({
         </div>
       </div>
       <div className="detail-chart-area" aria-busy={loading} style={{ opacity: loading ? 0.5 : 1, transition: 'opacity 0.2s' }}>
-        {points.length > 0 ? <MetricsPanel points={points} kind={kind} uploads={uploads} events={events} />
+        {points.length > 0 ? <MetricsPanel points={points} kind={kind} uploads={uploads} events={events} viewRef={viewRef} />
           : (!loading && <p className="empty-line">선택한 기간에 기록이 없습니다.</p>)}
       </div>
     </section>

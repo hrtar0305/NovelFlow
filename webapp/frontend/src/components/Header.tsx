@@ -67,7 +67,7 @@ const Header = () => {
             aria-label={panel === 'menu' ? '메뉴 닫기' : '메뉴 열기'}
             aria-expanded={panel === 'menu'}
           >
-            <List size={20} />
+            {panel === 'menu' ? <X size={22} /> : <List size={20} />}
           </button>
         </div>
       </div>

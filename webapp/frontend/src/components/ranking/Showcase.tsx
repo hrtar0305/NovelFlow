@@ -21,6 +21,8 @@ export interface ShowcaseItem {
 interface ShowcaseProps {
   top: ShowcaseItem[];
   movers: ShowcaseItem[];
+  /** 급상승 제목 옆 기준 한 줄 — 카드에는 ▲ 계단 수만 있어 무엇으로 골랐는지 보이지 않았다(2026-12-06). */
+  moversNote?: string;
 }
 
 function Poster({ item, chip, meta, cls, first = false }: { item: ShowcaseItem; chip: ReactNode; meta: ReactNode; cls: string; first?: boolean }) {
@@ -39,7 +41,7 @@ function Poster({ item, chip, meta, cls, first = false }: { item: ShowcaseItem; 
   );
 }
 
-export default function Showcase({ top, movers }: ShowcaseProps) {
+export default function Showcase({ top, movers, moversNote }: ShowcaseProps) {
   if (top.length === 0 && movers.length === 0) return null;
   return (
     <div className="showcase-section">
@@ -62,6 +64,7 @@ export default function Showcase({ top, movers }: ShowcaseProps) {
           <section className="ranking-showcase-group ranking-showcase-group--rising">
             <div className="ranking-showcase-group__header">
               <h2 className="ranking-showcase-group__title">급상승 5작품</h2>
+              {moversNote ? <span className="ranking-showcase-group__note">{moversNote}</span> : null}
             </div>
             <div className="ranking-showcase-rising-grid">
               {movers.slice(0, COUNT).map((n, i) => {

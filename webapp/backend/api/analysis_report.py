@@ -82,7 +82,8 @@ def per_work(snaps: list[dict]) -> dict[str, dict]:
             continue
         w['added_eps'] = w['last_eps'] - w['first_eps']
         span = _day_gap(w['first_date'], w['last_date'])
-        w['per_week'] = (w['added_eps'] / span) * 7 if span else 0.0
+        # 값을 하루만 읽은 작품(마지막 날 들어온 작품 등)은 속도를 모른다 — 0 으로 두면 '주당 0화'로 섞였다(2026-12-06).
+        w['per_week'] = (w['added_eps'] / span) * 7 if span else None
         dv = w['last_view'] - w['first_view']
         dl = w['last_like'] - w['first_like']
         w['delta_view'] = dv
@@ -113,9 +114,41 @@ def pace_distribution(works: dict[str, dict], end_ids: set[str]) -> dict:
     }
 
 
+def turnover(before: list[str], after: list[str]) -> float | None:
+    """교체율 = 나중 목록 가운데 앞 목록에 없던 작품의 비율. 기간이 길수록 커지므로(7 · 30 · 90일 약 11 · 26 · 49%)
+    값 하나로는 '이번 기간'을 말하지 못한다 — 화면은 직전 같은 길이의 기간과 나란히 둔다(2026-12-06)."""
+    if not after:
+        return None
+    prev = set(before)
+    return sum(1 for n in after if n not in prev) / len(after)
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # 태그
 # ─────────────────────────────────────────────────────────────────────────────
+
+def score_shares(rows: list[dict]) -> dict[str, float]:
+    """태그별 인기 점수 비중 = 그 태그 작품의 랭킹 점수 합 ÷ 목록 전체 점수 합. 태그 랭킹 · 트렌드의 `score_share` 와 같은 식이다
+    (그쪽은 STATS 에서 성인작 몫을 빼고, 여기는 이미 걸러진 행으로 바로 센다)."""
+    total = sum(int(r.get('Score') or 0) for r in rows)
+    if total <= 0:
+        return {}
+    m: dict[str, int] = {}
+    for r in rows:
+        for t in dict.fromkeys(r.get('Tags') or []):
+            m[t] = m.get(t, 0) + int(r.get('Score') or 0)
+    return {t: v / total for t, v in m.items()}
+
+
+def top_rising_tag(start_rows: list[dict], end_rows: list[dict], min_works: int = 5) -> dict | None:
+    """기간 첫날 → 마지막 날 인기 점수 비중이 가장 많이 오른 태그. 양 끝에 모두 있고 마지막 날 `min_works` 편 이상인 태그만."""
+    a, b = score_shares(start_rows), score_shares(end_rows)
+    n = tag_counts(end_rows)
+    best = max(((t, b[t] - a[t]) for t in b if t in a and n.get(t, 0) >= min_works), key=lambda x: x[1], default=None)
+    if not best or best[1] <= 0:
+        return None
+    return {'tag': best[0], 'from': a[best[0]], 'to': b[best[0]]}
+
 
 def tag_counts(rows: list[dict]) -> dict[str, int]:
     m: dict[str, int] = {}
@@ -215,3 +248,15 @@ def band_of(avg_rank: float, quartiles: list[dict]) -> int | None:
         if avg_rank >= q['min'] and (q['max'] is None or avg_rank < q['max']):
             return i
     return None
+
+
+if __name__ == '__main__':
+    # 자가 점검: python analysis_report.py
+    assert turnover(['a', 'b'], ['b', 'c', 'd', 'e']) == 0.75
+    rows0 = [{'Score': 100, 'Tags': ['x', 'y']}, {'Score': 100, 'Tags': ['y']}]
+    rows1 = [{'Score': 300, 'Tags': ['x', 'y']}, {'Score': 100, 'Tags': ['y']}]
+    assert score_shares(rows0) == {'x': 0.5, 'y': 1.0}
+    assert top_rising_tag(rows0, rows1, min_works=1) == {'tag': 'x', 'from': 0.5, 'to': 0.75}
+    w = per_work([{'date': '2026-12-01', 'ids': ['a'], 'rank': [1], 'eps': [10], 'view': [5], 'like': [1]}])
+    assert w['a']['per_week'] is None
+    print('ok')

@@ -4,7 +4,7 @@ import { format, subDays, parseISO, startOfDay } from 'date-fns';
 import { contestTrendRow, withDebutBaseline, type ContestTrendRow } from '../utils/contestNovels';
 import type { MetricRow } from '../utils/metricSeries';
 import type { NovelHeaderDetails } from '../components/novel/NovelHeader';
-import { contestConfig } from '../utils/contest';
+import { LATEST_CONTEST_YEAR, contestConfig } from '../utils/contest';
 
 /** 공모전 상세 머리. 최신 수집이 자리표시(삭제·비공개·수집 실패)였으면 is_unavailable, 수치는 직전 정상 행(values_date) 것이거나 비어 있다. */
 type ContestNovelDetails = NovelHeaderDetails & {
@@ -120,7 +120,10 @@ export const useContestNovelData = (year: string | undefined, novelId: string | 
     }).catch((err) => {
         // 백엔드의 영문 detail('Contest novel not found' 등)을 그대로 보이지 않는다 — 설계 §8(내부 메시지 비노출).
         // 404 는 '아직 수집되지 않았거나 공모전 작품이 아님'이다(자정 뒤 등록된 작품은 다음 자정까지 기록이 없다).
-        setError(err.response?.status === 404 ? '이 작품의 공모전 기록이 아직 없습니다. 새로 등록된 작품은 다음 자정 수집 뒤에 보입니다.' : '작품 정보를 불러오지 못했습니다.');
+        // 수집이 끝난 해(2025)에는 '다음 자정 수집 뒤'가 오지 않는다(2026-12-06).
+        setError(err.response?.status !== 404 ? '작품 정보를 불러오지 못했습니다.'
+          : year === LATEST_CONTEST_YEAR ? '이 작품의 공모전 기록이 아직 없습니다. 새로 등록된 작품은 다음 자정 수집 뒤에 보입니다.'
+          : `이 작품의 공모전 ${year} 기록이 없습니다.`);
         setLoading(false);
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps

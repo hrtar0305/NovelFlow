@@ -1,3 +1,4 @@
+import { formatMan } from './format';
 /**
  * 작품 상세 '지표' 영역의 계산(2026-09-30 개편). 차트·표는 이 결과만 그린다.
  *
@@ -131,6 +132,13 @@ export function summarizeMetrics(points: MetricPoint[]): MetricSummary | null {
 }
 
 /** 부호를 붙인 증감(+1,234 / −207 / ±0). */
+/** 부호 붙은 큰 수 — 같은 줄의 '조회 +43.1만'과 단위를 맞춘다('추천 +26,315'로 섞였다, 2026-12-06). 1만 미만은 signed 와 같다. */
+export const signedMan = (v: number | null | undefined): string => {
+  if (v == null || !Number.isFinite(v)) return '–';
+  const abs = formatMan(Math.abs(v));
+  return v > 0 ? `+${abs}` : v < 0 ? `−${abs}` : '±0';
+};
+
 export const signed = (v: number | null | undefined): string => {
   if (v == null || !Number.isFinite(v)) return '–';
   const abs = Math.abs(v).toLocaleString('ko-KR');

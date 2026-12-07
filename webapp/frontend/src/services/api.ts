@@ -58,6 +58,8 @@ export const getAnalysisReport = (days: number) => get(`/api/analysis/report/${d
 /** 기간 안의 모든 수집일에 대한 태그별 시계열. 날짜를 하나씩 부르면 날짜당 약
  *  0.4초라 30일이면 12초가 넘는다. 백엔드가 batch_get_item으로 한 번에 읽는다. */
 export const getTagSeries = (startDate: string, endDate: string) => get(`/api/trends/tags/series/${startDate}/${endDate}`);
+/** 그날 함께 쓰이는 태그(두 · 세 태그 조합 + 100위 안 편수) — 태그 랭킹 아래 표. */
+export const getTagPairsByDate = (date: string) => get(`/api/ranks/tags/${date}/pairs`, ONE_DAY_MS);
 
 /**
  * 연재 기록 — 날짜별 올린 화 수. `asof` 를 주면 그날 수집의 다음 확인 전(데일리 D 23:59, 공모전 D+1 03:00 KST — 백엔드 `_UPLOAD_CUTOFF`)까지 본 회차만

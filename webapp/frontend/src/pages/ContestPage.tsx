@@ -1,3 +1,4 @@
+import { missingDateState } from '../utils/format';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { isValid, parseISO } from 'date-fns';
@@ -20,7 +21,7 @@ import ColumnConditionEditor from '../components/ranking/ColumnConditionEditor';
 import { applyColumnConditions, contestColumns, describeCondition, type ColumnCondition } from '../utils/columnConditions';
 import { EMPTY_FILTER, activeFilterCount, applyRankingFilter, tagCounts, toggleTag, type RankingFilter } from '../utils/rankingQuery';
 import {
-  AWARD_ORDER, awardTier, CONTEST_DAILY_SORT, CONTEST_DEFAULT_SORT, isDeletedContestNovel, nextContestSort, sortContestNovels,
+  AWARD_ORDER, awardTier, CONTEST_DAILY_SORT, CONTEST_DEFAULT_SORT, isDeletedContestNovel, isFlatContestDay, nextContestSort, sortContestNovels,
   type ContestNovel, type ContestSort, type ContestSortKey,
 } from '../utils/contestNovels';
 import { formatInt, formatRatio } from '../utils/format';
@@ -38,7 +39,7 @@ import { LATEST_CONTEST_YEAR, contestConfig, deltaSpan } from '../utils/contest'
 
 const NOTES = [
   { id: 'crank', content: <>순위 = 공모전 참여 작품을 누적 조회수 순으로 이 사이트에서 매긴 순위입니다. 노벨피아 공식 순위가 아닙니다.</> },
-  { id: 'cview', content: <>조회수 = 직전 수집일보다 누적 조회수가 늘어난 양입니다. 그날 하루의 조회수가 아닙니다.</> },
+  { id: 'cview', content: <>조회 증가 = 직전 수집일보다 누적 조회수가 늘어난 양입니다. 그날 하루의 조회수가 아닙니다.</> },
 ];
 const DAILY_NOTES = [
   { id: 'crank', content: <>순위 = 일간 조회 순위입니다(같으면 누적 조회수 순). 직전 수집 뒤 새로 등록된 작품은 누적 조회수 전체가 그날 조회수이고, 직전 값을 알 수 없는 작품(잠시 비공개였던 작품 등)은 그날 순위에서 뺍니다. 노벨피아 공식 순위가 아닙니다.</> },
@@ -67,6 +68,12 @@ const mapRows = (items: ContestNovel[]) => items.map(n => ({
 }));
 
 
+/** '참여 작품 3,547편(삭제·비공개 1,500편 별도)' — 볼 수 없는 작품까지 한 수로 세면 결산의 '사라진 작품'과 어긋나 보였다(2026-12-06). */
+const participantsLabel = (rows: ContestNovel[]) => {
+  const gone = rows.filter(isDeletedContestNovel).length;
+  return gone ? `참여 작품 ${formatInt(rows.length - gone)}편(삭제·비공개 ${formatInt(gone)}편 별도)` : `참여 작품 ${formatInt(rows.length)}편`;
+};
+
 export default function ContestPage() {
   const { year = LATEST_CONTEST_YEAR, date: dateParam } = useParams<{ year: string; date?: string }>();
   const cfg = contestConfig(year);
@@ -81,7 +88,8 @@ export default function ContestPage() {
     const s = daily && dateParam ? deltaSpan(dateParam, dates) : null;
     return s && s.days > 1 ? s : null;
   }, [daily, dateParam, dates]);
-  const deltaLabel = multi ? `${multi.days}일치 조회` : '일간 조회';
+  // 2025 는 대표 순위가 누적 조회라 이 열은 직전 수집일 대비 증가분이다('일간 조회'는 그날 하루의 조회수로 읽혔다, 2026-12-06).
+  const deltaLabel = !daily ? '조회 증가' : multi ? `${multi.days}일치 조회` : '일간 조회';
   const [rows, setRows] = useState<ContestNovel[]>([]);
   const [showcase, setShowcase] = useState<ContestNovel[]>([]);
   const [loading, setLoading] = useState(true);
@@ -131,7 +139,7 @@ export default function ContestPage() {
   useEffect(() => {
     if (dates.size === 0) return;
     if (!dateParam || !isValid(parseISO(dateParam)) || !dates.has(dateParam)) {
-      navigate(`/contests/${year}/${[...dates].sort().at(-1)}${params.size ? `?${params}` : ''}`, { replace: true });
+      navigate(`/contests/${year}/${[...dates].sort().at(-1)}${params.size ? `?${params}` : ''}`, { replace: true, state: missingDateState(dateParam) });
       return;
     }
     let cancelled = false;
@@ -183,7 +191,7 @@ export default function ContestPage() {
   }, [showcase, rows, daily, awardShowcase]);
   const dailyShowcase = useMemo(() => {
     if (awardShowcase) return { top: [], movers: [] };
-    const ranked = rows.filter(n => n.daily_rank != null).sort((a, b) => a.daily_rank! - b.daily_rank!);
+    const ranked = rows.filter(n => n.daily_rank != null && !isFlatContestDay(n)).sort((a, b) => a.daily_rank! - b.daily_rank!);
     const movers = ranked.filter(n => typeof n.daily_rank_change === 'number' && n.daily_rank_change > 0)
       .sort((a, b) => (b.daily_rank_change as number) - (a.daily_rank_change as number) || a.daily_rank! - b.daily_rank!);
     return {
@@ -197,11 +205,12 @@ export default function ContestPage() {
   const strongIf = (keys: ContestSortKey[], v: ReactNode) => (keys.includes(sort.key) ? <b className="rank-strong">{v}</b> : v);
   const dash = '–';
 
-  const headRank = (n: ContestNovel) => (daily ? n.daily_rank ?? null : n.Rank);
-  const headChange = (n: ContestNovel) => (daily ? n.daily_rank_change ?? null : n.rank_change);
+  // 조회가 늘지 않은 작품(2026~)은 0 끼리 동점이라 순위 · 변동을 '–' 로 둔다(isFlatContestDay).
+  const headRank = (n: ContestNovel) => (daily ? (isFlatContestDay(n) ? null : n.daily_rank ?? null) : n.Rank);
+  const headChange = (n: ContestNovel) => (daily ? (isFlatContestDay(n) ? null : n.daily_rank_change ?? null) : n.rank_change);
   const RankNum = ({ n }: { n: ContestNovel }) => {
     const r = headRank(n);
-    return r == null ? <span className="rank-num rank-num--none" title="비교할 직전 기록이 없습니다">–</span>
+    return r == null ? <span className="rank-num rank-num--none" title={isFlatContestDay(n) ? '조회가 늘지 않아 순위가 없습니다(0끼리 동점)' : '비교할 직전 기록이 없습니다'}>–</span>
       : <span className={`rank-num${r <= 3 ? ' is-top' : ''}`}>{r}</span>;
   };
   // 열 폭 = max(머리글 글자, 가장 긴 값) — 14px 표 글꼴 실측(2026-10-03). 2025 예선 기간 실측 최댓값: 누적 843,670 · 일간 49,355 ·
@@ -261,9 +270,12 @@ export default function ContestPage() {
         {isDeletedContestNovel(n)
           ? <span className="rank-title rank-title--wrap rank-title--muted">삭제된 작품 ({n.ID})</span>
           : <Link to={`/contests/${year}/novels/${n.ID}`} className="rank-title rank-title--wrap">{n.Title || '(제목 없음)'}</Link>}
+        {/* 삭제작은 제목 한 줄만 — 작가 'N/A' · '-1화' · 추천비 0.00% 가 1,500행 나왔다(데스크톱 행과 같게, 2026-12-06). */}
+        {isDeletedContestNovel(n) ? null : <>
         <p className="mrow-facts"><span>{[n.AuthorName || '(작자 미상)', daily && n.is_veteran != null ? (n.is_veteran ? '기성' : '신인') : null, `${formatInt(n.Eps)}화`].filter(Boolean).join('\u00a0·\u00a0')}</span></p>
-        <p className="mrow-facts"><span>{deltaLabel.replace(' ', '\u00a0')}&nbsp;<b>{isDeletedContestNovel(n) || (daily && n.daily_rank == null) ? dash : formatInt(n.view_change)}</b></span><span>누적&nbsp;<b>{isDeletedContestNovel(n) ? dash : formatInt(n.View)}</b></span><span>추천비&nbsp;<b>{formatRatio(n.like_to_view_ratio, 2)}</b></span>{daily ? <><span>초반&nbsp;<b>{formatRatio(n.EarlyRetentionRate ?? null, 0)}</b></span><span>최신&nbsp;<b>{formatRatio(n.RecentRetentionRate ?? null, 0)}</b></span></> : null}</p>
+        <p className="mrow-facts"><span>{deltaLabel.replace(' ', '\u00a0')}&nbsp;<b>{daily && n.daily_rank == null ? dash : formatInt(n.view_change)}</b></span><span>누적&nbsp;<b>{formatInt(n.View)}</b></span><span>추천비&nbsp;<b>{formatRatio(n.like_to_view_ratio, 2)}</b></span>{daily ? <><span>초반&nbsp;<b>{formatRatio(n.EarlyRetentionRate ?? null, 0)}</b></span><span>최신&nbsp;<b>{formatRatio(n.RecentRetentionRate ?? null, 0)}</b></span></> : null}</p>
         <TagLinks tags={n.Tags} highlighted={hit} onSelect={onTag} />
+        </>}
       </div>
     </div>
   );
@@ -272,11 +284,12 @@ export default function ContestPage() {
     <div className="page-shell contest-page novel-rankings-page">
       <ContestHeader year={year} date={dateParam ?? null} availableDates={dates} view="novels"
         onDateChange={d => navigate(`/contests/${year}/${d}`)} onYearChange={y => navigate(`/contests/${y}`)}
-        meta={<>{[cfg.schedule, rows.length ? `참여 작품 ${formatInt(rows.length)}편` : null,
+        // 순위 기준은 해마다 다르다(2026 일간 조회 증가 · 2025 누적 조회) — 두 해를 오가면 헷갈려 머리 한 줄 앞에 둔다(2026-12-06).
+        meta={<>{[cfg.schedule, daily ? '순위는 전날보다 늘어난 조회순' : '순위는 누적 조회순', rows.length ? participantsLabel(rows) : null,
           multi ? `일간 값은 ${Number(multi.prev.slice(5, 7))}월 ${Number(multi.prev.slice(8))}일 수집부터 ${multi.days}일치(그 사이 수집 없음)` : null]
           .filter(Boolean).join(' · ')}</>} />
 
-      {awardShowcase || error || mobile ? null : rows.length > 0 ? <Stale loading={loading}><Showcase top={dailyShowcase.top} movers={dailyShowcase.movers} /></Stale>
+      {awardShowcase || error || mobile ? null : rows.length > 0 ? <Stale loading={loading}><Showcase top={dailyShowcase.top} movers={dailyShowcase.movers} moversNote="전날보다 일간 순위가 많이 오른 순" /></Stale>
         : loading && daily ? <ShowcaseSkeleton /> : null}
 
       {!mobile && showcaseItems.length > 0 ? (
@@ -310,7 +323,7 @@ export default function ContestPage() {
       <RankToolbar filter={filter} onChange={setFilter} count={count} shown={sorted.length} total={rows.length} onOpenFilter={() => setDrawer(true)}
         basis={daily ? '일간 순위 · 전일 대비 조회 증가순' : '누적 조회순'} />
       <AppliedFilters filter={filter} onChange={setFilter} extra={[
-        ...(winnersOnly ? [{ key: 'winners', label: <b>수상작만</b>, onClear: () => setWinnersOnly(false) }] : []),
+        ...(winnersOnly ? [{ key: 'winners', label: <b>본선·수상작</b>, onClear: () => setWinnersOnly(false) }] : []),
         ...(career !== 'all' ? [{ key: 'career', label: <b>{career === 'veteran' ? '기성 작가' : '신인 작가'}</b>, onClear: () => setCareer('all') }] : []),
         ...conds.flatMap((c, i) => (c.value == null ? [] : [{ key: `cond-${i}`, label: <b>{describeCondition(c)}</b>, onClear: () => setConds(cs => cs.filter(x => x !== c)) }])),   // 인덱스로 지우면 '초기화'가 연달아 부를 때 앞 삭제로 당겨져 일부가 남는다
       ]} />
@@ -321,7 +334,7 @@ export default function ContestPage() {
           : (
             <Stale loading={loading}><RankTable ariaLabel="공모전 작품 순위" notes={daily ? DAILY_NOTES : NOTES} /* 2026 은 열이 12개라 992~1100px 에서 제목 칸이 114px 까지 준다 — 그 폭부터 모바일 행 */ compactBelow={daily ? 1100 : 992} rowHeight={84} rows={sorted} rowKey={n => n.ID} columns={columns}
               // 폰에서는 100위까지만 펼쳐 둔다 — 4,700편을 다 그리면 화면 높이가 53만 px 였다(나머지는 '전체 보기').
-              collapseAfter={mobile ? 100 : undefined}
+              collapseAfter={mobile ? 100 : undefined} countUnit="편"
               sort={sort} onSort={k => setSort(s => nextContestSort(s, k as ContestSortKey))}
               // 2025 는 행 펼침이 없다 — 연재 기록을 넣지 않아 펼침에 보일 것이 순위선·소개뿐이다(2026-10-05 사용자).
               {...(year !== '2025' ? {
@@ -348,7 +361,8 @@ export default function ContestPage() {
                 <h3 className="filter-drawer__h">수상</h3>
                 <div className="filter-drawer__statuses">
                   <button type="button" aria-pressed={winnersOnly} className={winnersOnly ? 'is-on' : ''} onClick={() => setWinnersOnly(w => !w)}>
-                    <span>수상작만</span><i>{rows.filter(n => !!n.award).length}</i>
+                    {/* 수상하지 않은 본선작도 든다(DECISIONS) — '수상작만'이라 부르면 무수상 본선 13편이 틀려 보였다(2026-12-06). */}
+                    <span>본선·수상작</span><i>{rows.filter(n => !!n.award).length}</i>
                   </button>
                 </div>
               </>

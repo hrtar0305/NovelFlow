@@ -109,6 +109,10 @@
 .rc-tl__phases > span { position: absolute; top: 0; height: 100%; border-left: 1px solid var(--np-border-strong); overflow: hidden; }
 .rc-tl__phases > span:first-child { border-left: 0; }
 .rc-tl__phases i { display: block; padding: 0.3rem 0 0 0.3rem; font-size: 0.6875rem; font-style: normal; color: var(--np-text-secondary); white-space: nowrap; }
+/* 마지막 구간(발표 후)은 며칠뿐이라 칸이 좁다 — 이름표를 오른쪽 끝에 붙여 왼쪽(앞 구간의 빈 끝)으로 넘치게 한다. 칸 안에 가두면 768px 에서
+   '발표 후'가 잘렸다(2026-12-06). */
+.rc-tl__phases > span:last-child { overflow: visible; }
+.rc-tl__phases > span:last-child i { position: absolute; right: 0; padding-left: 0; }
 /* 좁은 화면: 짧은 구간은 줄인 이름으로(일정 목록이 아래에 있다) */
 @media (max-width: 575.98px) {
   .rc-tl__phases i[data-short] { font-size: 0; }

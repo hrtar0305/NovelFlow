@@ -38,6 +38,8 @@ interface RankTableProps<T> {
   onRowHover?: (row: T | null) => void;
   /** 있으면 이만큼만 보이고 아래 '전체 N개 보기'로 펼친다 — 긴 표(태그 수백 개) 아래의 지도·각주가 수만 px 밑에 묻히지 않게. */
   collapseAfter?: number;
+  /** '전체 N개 보기'의 단위 — 작품 표는 '편'(사이트의 다른 곳과 같게, 2026-12-06) */
+  countUnit?: string;
   /** 좁은 화면에서도 행을 눌러 펼친다(태그 표 — 모바일 행에 링크가 없어 펼침이 유일한 길이다). 작품 표는 제목 링크가 있어 끈다. */
   expandOnMobile?: boolean;
   /** 열 주석(표 아래 Footnotes와 같은 것). 좁은 화면에는 머리글이 없어 주석 번호에 닿을 수 없으므로 '열 설명'으로 펼쳐 보인다. */
@@ -47,7 +49,7 @@ interface RankTableProps<T> {
 const ariaSort = (on: boolean, dir?: 'ascending' | 'descending') => (on ? dir : 'none') as 'ascending' | 'descending' | 'none';
 
 export default function RankTable<T>(props: RankTableProps<T>) {
-  const { rows: allRows, rowKey, columns, sort, onSort, expandedKey, onToggleRow, renderExpanded, expandFrom, renderMobileRow, emptyText, rowHeight = 60, ariaLabel, compactBelow = 768, onRowHover, collapseAfter, expandOnMobile, notes } = props;
+  const { rows: allRows, rowKey, columns, sort, onSort, expandedKey, onToggleRow, renderExpanded, expandFrom, renderMobileRow, emptyText, rowHeight = 60, ariaLabel, compactBelow = 768, onRowHover, collapseAfter, countUnit = '개', expandOnMobile, notes } = props;
   const [showAll, setShowAll] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const collapsed = collapseAfter != null && !showAll && allRows.length > collapseAfter;
@@ -198,7 +200,7 @@ export default function RankTable<T>(props: RankTableProps<T>) {
     </div>
     {collapseAfter != null && allRows.length > collapseAfter ? (
       <button type="button" className="link-button rank-table__more" onClick={toggleAll}>
-        {showAll ? `상위 ${collapseAfter}개만 보기` : `전체 ${allRows.length.toLocaleString('ko-KR')}개 보기`}
+        {showAll ? `상위 ${collapseAfter}${countUnit}만 보기` : `전체 ${allRows.length.toLocaleString('ko-KR')}${countUnit} 보기`}
       </button>
     ) : null}
     </>

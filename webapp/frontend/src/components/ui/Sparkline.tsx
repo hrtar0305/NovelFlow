@@ -1,9 +1,10 @@
 import { rankPath } from '../../utils/sparkline';
 
-interface SparklineProps { ranks: (number | null)[]; width: number; height: number; label: string; }
+/** ranks = 작을수록 위(순위), values = 클수록 위(점유율 등) — 둘 중 하나. */
+interface SparklineProps { ranks?: (number | null)[]; values?: (number | null)[]; width: number; height: number; label: string; }
 
-export default function Sparkline({ ranks, width, height, label }: SparklineProps) {
-  const { d, last } = rankPath(ranks, width, height);
+export default function Sparkline({ ranks, values, width, height, label }: SparklineProps) {
+  const { d, last } = rankPath(values ? values.map(v => (v == null ? null : -v)) : ranks ?? [], width, height);
   if (!d) return <span className="sparkline sparkline--empty">{label}</span>;
   return (
     <svg className="sparkline" width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>

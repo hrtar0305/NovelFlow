@@ -47,10 +47,16 @@ describe('nextContestSort', () => {
 
 describe('2026 일간 순위 정렬', () => {
   const n = (ID: string, Rank: number, daily_rank: number | null, extra: Partial<ContestNovel> = {}): ContestNovel =>
-    ({ ID, Rank, daily_rank, Tags: [], Date: '2026-10-02', view_change: 0, like_to_view_ratio: 0, View: 10, ...extra });
+    ({ ID, Rank, daily_rank, Tags: [], Date: '2026-10-02', view_change: 1, like_to_view_ratio: 0, View: 10, ...extra });
   it('일간 순위 오름차순, 없는 행은 끝에서 누적 순위순', () => {
     const rows = [n('d', 4, null), n('b', 2, 2), n('c', 3, 1), n('a', 1, null)];
     expect(sortContestNovels(rows, CONTEST_DAILY_SORT, true).map(r => r.ID)).toEqual(['c', 'b', 'a', 'd']);
+  });
+  it('조회가 늘지 않은 작품(0 끼리 동점)은 일간 순위가 없는 것으로 쳐 끝으로 — 그 안에서는 매긴 번호순', () => {
+    const rows = [n('z', 1, 900, { view_change: 0 }), n('y', 2, 901, { view_change: 0 }), n('b', 3, 2), n('a', 4, null)];
+    expect(sortContestNovels(rows, CONTEST_DAILY_SORT).map(r => r.ID)).toEqual(['b', 'z', 'y', 'a']);
+    expect(contestTrendRow({ Date: 'd', DailyRank: 900, ViewDelta: 0, View: 5 }, true).Ranking).toBeNull();
+    expect(contestTrendRow({ Date: 'd', DailyRank: 3, ViewDelta: 7, View: 5 }, true).Ranking).toBe(3);
   });
   it('첫날처럼 전부 없으면 누적 순위순', () => {
     expect(sortContestNovels([n('x', 2, null), n('y', 1, null)], CONTEST_DAILY_SORT, true).map(r => r.ID)).toEqual(['y', 'x']);

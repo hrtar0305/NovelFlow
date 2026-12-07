@@ -453,8 +453,11 @@ def _tag_stats_without_blocked(date: str, scores_log: dict, counts_total: dict,
                                counts_top100: dict,
                                rows: list[dict] | None = None,
                                score_sum: dict | None = None,
-                               score_total: int | None = None) -> tuple[dict, dict, dict, dict | None, int | None]:
+                               score_total: int | None = None) -> tuple[dict, dict, dict, dict | None, int | None, tuple[int, int]]:
     """저장된 태그 집계에서 차단 소설의 기여분을 뺀다.
+
+    마지막 값 `hidden = (뺀 작품 수, 그중 100위 안)` 은 화면 구역 판정의 평균선 재료다(`_one_day_tag_rows`) — 성인작을 빼면
+    100위 안에도 빈자리가 생겨 '100위 안 = 100편'이 아니게 된다(2026-12-06).
 
     STATS 항목은 이미 전체 소설로 집계된 값이지만, 세 지표가 **모두 소설 단위
     단순 합**이라 뺄셈이 성립한다(재계산이 필요 없다):
@@ -479,8 +482,9 @@ def _tag_stats_without_blocked(date: str, scores_log: dict, counts_total: dict,
     읽는다. `rows` 를 주면(기간 엔드포인트가 미리 병렬로 읽은 것) 다시 조회하지 않는다.
     """
     if not HIDE_ADULT_CONTENT:
-        return scores_log, counts_total, counts_top100, score_sum, score_total
+        return scores_log, counts_total, counts_top100, score_sum, score_total, (0, 0)
     blocked = _adult_blocklist()
+    hidden_n = hidden_top = 0
 
     scores_log = dict(scores_log)
     counts_total = dict(counts_total)
@@ -493,6 +497,8 @@ def _tag_stats_without_blocked(date: str, scores_log: dict, counts_total: dict,
         rank = item.get('Ranking')
         if not isinstance(rank, int) or rank <= 0:
             continue
+        hidden_n += 1
+        hidden_top += rank <= 100
         weight = 1 / math.log(rank + 1)
         score = int(item.get('Score') or 0)
         # 점유율의 분모(그날 전체 랭킹 점수)에서도 뺀다 — 태그 쪽만 빼면 숨긴 작품 몫만큼 점유율이 낮게 나온다.
@@ -515,7 +521,7 @@ def _tag_stats_without_blocked(date: str, scores_log: dict, counts_total: dict,
             counts_top100.pop(tag, None)
             if score_sum is not None:
                 score_sum.pop(tag, None)
-    return scores_log, counts_total, counts_top100, score_sum, score_total
+    return scores_log, counts_total, counts_top100, score_sum, score_total, (hidden_n, hidden_top)
 
 
 # 구 3-track 공모전 태그 집계(`TAG_STATS#`)의 지표별 소설 하나당 가중치 — 적재 식과 같다
@@ -553,20 +559,34 @@ def _contest_tag_stats_without_adult(stats: dict, rows: list[dict]) -> dict:
     return out
 
 
-def _attach_top_novels(rows: list[dict], items: list[dict], rank_key: str) -> None:
-    """태그마다 그날 순위가 가장 높은 작품을 `top_novel` 로 단다(태그 랭킹의 '대표 작품', 2026-10-18).
-    items 는 `_apply_content_policy_all()` 을 지난 목록이어야 한다 — 성인작 숨김을 켜면 대표로도 나오지 않는다."""
-    best: dict[str, dict] = {}
-    for it in items:
-        rank = it.get(rank_key)
-        if rank is None:
-            continue
-        for tag in it.get('Tags') or []:
-            if tag not in best or rank < best[tag]['rank']:
-                best[tag] = {'id': str(it['ID']), 'title': it.get('Title'), 'rank': int(rank)}
-    for r in rows:
-        r['top_novel'] = best.get(r['tag'])
+def _attach_tag_perf(rows: list[dict], items: list[dict], min_n: int = 5) -> None:
+    """태그마다 그 작품들의 초반 · 최신 잔류와 추천비(추천 ÷ 조회) **중앙값**을 단다(태그 랭킹 '성과' 열, 2026-12-06).
+    값이 min_n 개 미만이면 None. `perf_all` = 태그 구분 없이 같은 작품들의 중앙값(각주의 비교 기준 — 행마다 같은 값).
+    items 는 `_apply_content_policy_all()` 을 지난 목록이고 잔류 원본 필드(FirstEpView 등) · View · Like 를 담아야 한다."""
+    from statistics import median
 
+    def med(vs: list[float]):
+        return round(float(median(vs)), 4) if len(vs) >= min_n else None
+    per: dict[str, tuple[list, list, list]] = {}
+    alls: tuple[list, list, list] = ([], [], [])
+    for it in items:
+        rr = _compute_retention_rates(it)
+        view, like = it.get('View'), it.get('Like')
+        vals = (rr['EarlyRetentionRate'], rr['RecentRetentionRate'],
+                like / view if isinstance(view, (int, float)) and view > 0 and isinstance(like, (int, float)) and like >= 0 else None)
+        for tag in [None, *(it.get('Tags') or [])]:
+            bucket = alls if tag is None else per.setdefault(tag, ([], [], []))
+            for b, v in zip(bucket, vals):
+                if v is not None:
+                    b.append(v)
+    perf_all = {'early': med(alls[0]), 'recent': med(alls[1]), 'like': med(alls[2])}
+    for r in rows:
+        e, c, l = per.get(r['tag'], ([], [], []))
+        r.update(early_median=med(e), recent_median=med(c), like_median=med(l), perf_all=perf_all)
+
+
+_PERF_NAMES = {'#fv': 'FirstEpView', '#e30': 'Ep30View', '#lv': 'TargetLatestEpView', '#bv': 'RecentBaseView', '#vw': 'View', '#lk': 'Like'}
+_PERF_PROJ = ', '.join(_PERF_NAMES)
 
 _TOP_NOVEL_NAMES = {'#i': 'ID', '#t': 'Title', '#g': 'Tags', '#a': 'IsAdult'}
 
@@ -578,7 +598,7 @@ CONTEST_TAG_POOL = 500
 
 def _contest_pool_tag_rows(items: list[dict], pool: int = CONTEST_TAG_POOL) -> list[dict]:
     """그날 공모전 작품 중 일간 순위 pool 위 안만으로 태그 행을 만든다 — data-pipeline/tag_stats.daily_tag_stats 와 같은 식
-    (작품 수 · 100위 안 · 인기 점수 = 조회 증가 점유율 · 2편 미만 태그 제외) + 대표 작품. items 는 콘텐츠 정책을 지난 목록."""
+    (작품 수 · 100위 안 · 인기 점수 = 조회 증가 점유율 · 2편 미만 태그 제외) + 성과 중앙값. items 는 콘텐츠 정책을 지난 목록."""
     ranked = [it for it in items if it.get('DailyRank') is not None and int(it['DailyRank']) <= pool]
     if not ranked:
         return []
@@ -597,17 +617,23 @@ def _contest_pool_tag_rows(items: list[dict], pool: int = CONTEST_TAG_POOL) -> l
             if rank <= 100:
                 top[tag] = top.get(tag, 0) + 1
     counts = {t: n for t, n in counts.items() if n >= 2}   # 등장 2회 미만은 노이즈(STATS 와 같은 규칙)
-    rows = _one_day_tag_rows(counts, top, ssum, total, len(ranked))
+    # N = 순위 범위(데일리와 같게 성인작을 빼기 전 크기), 보이는 작품 · 100위 안 편수는 따로 — 평균선은 보이는 것으로 낸다.
+    n_ranked = min(pool, max(int(it['DailyRank']) for it in ranked))
+    shown_top = sum(1 for it in ranked if int(it['DailyRank']) <= 100)
+    rows = _one_day_tag_rows(counts, top, ssum, total, n_ranked, (n_ranked - len(ranked), min(100, n_ranked) - shown_top))
     for r in rows:
         r['power_score'] = float(logw.get(r['tag'], 0.0))
         r['local_lift'] = None
-    _attach_top_novels(rows, ranked, 'DailyRank')
+    _attach_tag_perf(rows, ranked)
     return rows
 
 
 def _one_day_tag_rows(counts: dict, top100: dict | None, score_sum: dict | None,
-                      score_total: int | None, ranked_total: int | None) -> list[dict]:
+                      score_total: int | None, ranked_total: int | None, hidden: tuple[int, int] = (0, 0)) -> list[dict]:
     """태그 랭킹 하루 판정의 행(DECISIONS 2026-10-06): 작품 수 · 100위 안 작품 수 · 인기 점수(랭킹 점수 점유율).
+
+    `shown_total` · `shown_top100` = 그날 화면에 보이는 작품 수와 그중 100위 안 편수(성인작을 뺀 뒤). 구역의 평균선은
+    `shown_top100 / shown_total` 이다 — `100 / ranked_total` 로 두면 성인작을 뺀 날 평균선이 실제와 어긋났다(2026-12-06).
 
     순서 = 점유율 내림차순, 동점은 태그 이름 — 동점 순서가 날마다 바뀌어 가짜 변동이 생겼다. 점수 필드가 없는 날(소급 전 ·
     적재 실패)은 점유율을 비우고 작품 수 순으로 낸다(터지지 않게). 구역 판정은 화면(tagZones.ts)이 n · t · N 으로 한다.
@@ -623,6 +649,8 @@ def _one_day_tag_rows(counts: dict, top100: dict | None, score_sum: dict | None,
             'tag': tag, 'count': n, 'top100': int(top100.get(tag, 0)) if top100 else None,
             'score_share': float((score_sum or {}).get(tag, 0)) / float(score_total) if has_score else None,
             'ranked_total': int(ranked_total) if ranked_total else None,
+            'shown_total': int(ranked_total) - hidden[0] if ranked_total else None,
+            'shown_top100': min(100, int(ranked_total)) - hidden[1] if ranked_total else None,
         })
     rows.sort(key=(lambda r: (-r['score_share'], r['tag'])) if has_score else (lambda r: (-r['count'], r['tag'])))
     for i, r in enumerate(rows, 1):
@@ -830,6 +858,7 @@ class NovelDetails(_NovelBase):
     age_rating: Optional[str] = None
     is_unavailable: bool = Field(False, description="최신 수집이 자리표시(수집 실패)였다. 제목·수치는 직전 정상 행(values_date) 것")
     values_date: Optional[str] = Field(None, description="제목·수치가 온 수집일. 최신 행이 정상이면 null(= Date)")
+    recent_ranks: Optional[List[Dict[str, Any]]] = Field(None, description="작가 목록 전용: 최근 기록 7행의 {Date, Ranking}(날짜 내림차순)")
 
 class TagRankData(BaseModel):
     tag: str
@@ -841,7 +870,12 @@ class TagRankData(BaseModel):
     top100: Optional[int] = None  # 100위 안 작품 수
     score_share: Optional[float] = None  # 인기 점수 = 그날 전체 랭킹 점수(공모전은 조회 증가) 중 이 태그 작품들의 몫. 필드 없는 날은 null
     ranked_total: Optional[int] = None  # 그날 순위 작품 수 N(구역 판정의 기준)
-    top_novel: Optional[Dict[str, Any]] = None  # 대표 작품 {id, title, rank}: 이 태그에서 그날 순위가 가장 높은 작품
+    shown_total: Optional[int] = None   # 그중 화면에 보이는 작품 수(성인작을 뺀 뒤)
+    shown_top100: Optional[int] = None  # 보이는 작품 중 100위 안 편수 — 구역 평균선 = shown_top100 / shown_total
+    early_median: Optional[float] = None   # 이 태그 작품들의 초반 잔류 중앙값(5편 미만이면 null) — `_attach_tag_perf`
+    recent_median: Optional[float] = None  # 최신 잔류 중앙값
+    like_median: Optional[float] = None    # 추천비(추천 ÷ 조회) 중앙값
+    perf_all: Optional[Dict[str, Any]] = None  # 태그 구분 없는 같은 작품들의 중앙값 {early, recent, like}
 
 class ContestTagRankData(BaseModel):
     tag: str
@@ -850,6 +884,7 @@ class ContestTagRankData(BaseModel):
     score_log: float
     count: int
     Rank: int
+    total: Optional[int] = None  # 그날 전체 작품 수 N(선형 점수의 재료) — 평균 순위 = N + 1 − 선형 점수 ÷ 등장 횟수
 
 class ContestNovelData(BaseModel):
     ID: str
@@ -1167,12 +1202,12 @@ def get_tags_by_date(date: str, response: Response):
         has_top100_data = bool(counts_top100)
 
         # 차단 소설의 기여분을 뺀다. 지표가 모두 소설 단위 단순 합이라 성립한다(점유율의 분모 ScoreTotal 포함).
-        scores_log, counts_total, counts_top100, score_sum, score_total = _tag_stats_without_blocked(
+        scores_log, counts_total, counts_top100, score_sum, score_total, hidden = _tag_stats_without_blocked(
             date, scores_log, counts_total, counts_top100, None, item.get('TagScoreSum'), item.get('ScoreTotal')
         )
 
         # 하루 판정(2026-10-06): 순서 = 인기 점수(랭킹 점수 점유율), 동점은 태그 이름.
-        sorted_data = _one_day_tag_rows(counts_total, counts_top100, score_sum, score_total, item.get('RankedTotal'))
+        sorted_data = _one_day_tag_rows(counts_total, counts_top100, score_sum, score_total, item.get('RankedTotal'), hidden)
         for tag_item in sorted_data:
             tag_item['power_score'] = float(scores_log.get(tag_item['tag'], 0))
             tag_item['local_lift'] = _compute_local_lift(tag_item['top100'], tag_item['count']) if has_top100_data else None
@@ -1188,7 +1223,7 @@ def get_tags_by_date(date: str, response: Response):
             prev_item = prev_db_response.get('Item')
             if prev_item:
                 # 전날도 같은 기준으로 빼지 않으면 rank_change가 틀린다.
-                _, p_counts, p_top, p_sum, p_total = _tag_stats_without_blocked(
+                _, p_counts, p_top, p_sum, p_total, _ = _tag_stats_without_blocked(
                     prev_date, {}, prev_item.get('TagCounts', {}), prev_item.get('TagCountsTop100', {}),
                     None, prev_item.get('TagScoreSum'), prev_item.get('ScoreTotal'),
                 )
@@ -1200,17 +1235,51 @@ def get_tags_by_date(date: str, response: Response):
         _set_tag_rank_change(sorted_data, prev_rank_map)
 
         try:
+            # 성과 열(잔류 · 추천비 중앙값)도 같은 조회에서 센다 — 읽는 양(RCU)은 항목 크기로 정해져 필드를 더 받아도 같다.
             novels = _query_all_pages(table, IndexName='DateRankIndex', KeyConditionExpression=Key('Date').eq(date),
-                                      ProjectionExpression='#i, #t, #g, #a, #r', ExpressionAttributeNames={**_TOP_NOVEL_NAMES, '#r': 'Ranking'})
-            _attach_top_novels(sorted_data, _apply_content_policy_all(_convert_decimals(novels)), 'Ranking')
-        except Exception as e:   # 대표 작품은 곁들이 — 없어도 표는 낸다
-            logger.warning(f"Failed to attach top novels: {e}")
+                                      ProjectionExpression=f'#i, #t, #g, #a, #r, {_PERF_PROJ}',
+                                      ExpressionAttributeNames={**_TOP_NOVEL_NAMES, '#r': 'Ranking', **_PERF_NAMES})
+            shown = _apply_content_policy_all(_convert_decimals(novels))
+            _attach_tag_perf(sorted_data, shown)
+        except Exception as e:   # 성과는 곁들이 — 없어도 표는 낸다
+            logger.warning(f"Failed to attach tag perf: {e}")
 
         response.headers["Cache-Control"] = "public, max-age=3600, s-maxage=86400"
         return sorted_data
 
     except ClientError as e:
         raise _server_error("DynamoDB query failed")
+
+@app.get("/api/ranks/tags/{date}/pairs")
+def get_tag_pairs_by_date(date: str, response: Response):
+    """함께 쓰이는 태그(분석 페이지에서 옮김, 2026-12-06) — 그날 보이는 순위 작품으로 센 두 · 세 태그 조합(`AR.tag_combinations`,
+    기댓값 대비 배수 순)에 **성과**(그 조합 작품 중 100위 안 편수)를 붙인다. 배수만 있으면 '피폐+후회'(14편 · 100위 안 0)가 잘 되는 조합처럼 읽혔다."""
+    _parse_date(date)
+    try:
+        items = _apply_content_policy_all(_convert_decimals(_query_all_pages(
+            table, IndexName='DateRankIndex', KeyConditionExpression=Key('Date').eq(date),
+            ProjectionExpression='#i, #g, #a, #r', ExpressionAttributeNames={'#i': 'ID', '#g': 'Tags', '#a': 'IsAdult', '#r': 'Ranking'})))
+    except ClientError:
+        raise _server_error("DynamoDB query failed")
+    rows = [it for it in items if it.get('Ranking') is not None and it.get('Tags')]
+    if not rows:
+        raise HTTPException(status_code=404, detail="No data found for the given date.")
+    tag_sets = [(set(it['Tags']), int(it['Ranking']) <= 100) for it in rows]
+
+    def with_top(combos: list[dict]) -> list[dict]:
+        for c in combos:
+            need = set(c['tags'])
+            c['top100'] = sum(1 for tags, top in tag_sets if top and need <= tags)
+        return combos
+
+    response.headers["Cache-Control"] = "public, max-age=3600, s-maxage=86400"
+    return {
+        'shown_total': len(rows), 'shown_top100': sum(1 for _, top in tag_sets if top),
+        # 분석 페이지와 같은 문턱(두 태그 10편 · 세 태그 6편), 개수만 늘렸다.
+        'pairs': with_top(AR.tag_combinations(rows, 2, 10, 20)),
+        'triples': with_top(AR.tag_combinations(rows, 3, 6, 12)),
+    }
+
 
 @app.get("/api/authors/{author_id}", response_model=List[NovelDetails])
 async def get_author_novels(author_id: str, response: Response):
@@ -1233,8 +1302,12 @@ async def get_author_novels(author_id: str, response: Response):
     for novel_id in novel_ids:
         try:
             # 최신 행이 자리표시면 직전 정상 행의 값을 쓴다(상세와 같은 규칙).
-            item = _latest_real_row(_query_latest_rows(table, novel_id, 5), ('Date', 'Ranking', 'Score'))
+            rows = _query_latest_rows(table, novel_id, 7)
+            item = _latest_real_row(rows, ('Date', 'Ranking', 'Score'))
             if item:
+                # 작품별 최근 순위선(작가 화면 '최근 7일' 열) — 같은 조회의 최근 7행에서 날짜 · 순위만. 자리표시 행도 순위는 맞다.
+                # 화면이 최근 수집일 7일에 맞춰 놓으므로 그보다 오래된 행은 거기서 빠진다(요청 수를 늘리지 않으려고 여기서 함께 보낸다).
+                item = {**item, 'recent_ranks': [{'Date': r['Date'], 'Ranking': int(r['Ranking'])} for r in rows[:7] if r.get('Ranking') is not None]}
                 latest_novels.append(item)
         except ClientError as e:
             raise _server_error("Author novel query failed")
@@ -1516,6 +1589,7 @@ def get_contest_tags_by_date(year: int, date: str, response: Response):
         item = db_response.get('Item')
         if not item:
             raise HTTPException(status_code=404, detail="No tag statistics found for the given date.")
+        rows = None
         if HIDE_ADULT_CONTENT:
             rows = _fetch_all_contest_items(date, '#i, #g, #a, #k', {'#i': 'ID', '#g': 'Tags', '#a': 'IsAdult', '#k': 'Rank'}, tbl)
             item = _contest_tag_stats_without_adult(item, rows)
@@ -1536,9 +1610,21 @@ def get_contest_tags_by_date(year: int, date: str, response: Response):
             })
         
         sorted_data = sorted(_convert_decimals(tag_data), key=lambda x: x.get('score_linear', 0), reverse=True)
-        
+
+        # 선형 점수 = Σ(N − 순위 + 1) 의 N(그날 전체 작품 수) — 화면이 평균 순위로 바꿔 보여 준다(점수 세 열이 등장 횟수와 같은 순서였다, 2026-12-06).
+        # 성인작을 빼느라 이미 그날 행을 다 읽었으면 그 수를 쓴다(뺄셈의 n 과 같은 값).
+        total = len(rows) if rows is not None else 0
+        args = {'IndexName': 'DateViewIndex', 'KeyConditionExpression': Key('Date').eq(date), 'Select': 'COUNT'}
+        while rows is None:
+            page = tbl.query(**args)
+            total += page.get('Count', 0)
+            if 'LastEvaluatedKey' not in page:
+                break
+            args['ExclusiveStartKey'] = page['LastEvaluatedKey']
+
         for i, item in enumerate(sorted_data):
             item['Rank'] = i + 1
+            item['total'] = total or None
         response.headers["Cache-Control"] = "public, max-age=3600, s-maxage=86400"
         return sorted_data
     except ClientError as e:
@@ -1556,7 +1642,9 @@ def _contest_entry_tag_rows(items: list[dict], pool: int = CONTEST_TAG_POOL) -> 
             counts[tag] = counts.get(tag, 0) + 1
             if rank is not None and int(rank) <= pool:
                 entered[tag] = entered.get(tag, 0) + 1
-    rows = [{'tag': t, 'count': n, 'entered': entered.get(t, 0), 'entrants': len(live), 'pool': pool}
+    # entered_total = 보이는 참여작 중 pool 위 안에 든 편수 — 진입률 평균선의 분자(pool 로 두면 성인작을 뺀 날 과대, 2026-12-06).
+    entered_total = sum(1 for it in live if it.get('DailyRank') is not None and int(it['DailyRank']) <= pool)
+    rows = [{'tag': t, 'count': n, 'entered': entered.get(t, 0), 'entrants': len(live), 'entered_total': entered_total, 'pool': pool}
             for t, n in counts.items() if n >= 2]
     rows.sort(key=lambda r: (-r['count'], r['tag']))
     return rows
@@ -1588,7 +1676,7 @@ def get_contest_daily_tags_by_date(year: int, date: str, response: Response):
     """
     tbl = _contest_table_for(year)
     try:
-        items = _fetch_all_contest_items(date, '#i, #t, #g, #a, #r, #v', {**_TOP_NOVEL_NAMES, '#r': 'DailyRank', '#v': 'ViewDelta'}, tbl)
+        items = _fetch_all_contest_items(date, f'#i, #t, #g, #a, #r, #v, {_PERF_PROJ}', {**_TOP_NOVEL_NAMES, '#r': 'DailyRank', '#v': 'ViewDelta', **_PERF_NAMES}, tbl)
         rows = _contest_pool_tag_rows(_apply_content_policy_all(items))
         if not rows:
             raise HTTPException(status_code=404, detail="No daily tag statistics found for the given date.")
@@ -1633,9 +1721,10 @@ def get_tag_series(start_date: str, end_date: str, response: Response):
         rows_by_date = _prefetch_rank_tag_rows(present) or {}
 
         series: dict = {}
+        shown: list[tuple] = [(None, None)] * len(present)
         for idx, d in enumerate(present):
             item = items_by_date[d]
-            _, counts, counts_top, ssum, stot = _tag_stats_without_blocked(
+            _, counts, counts_top, ssum, stot, hidden = _tag_stats_without_blocked(
                 d,
                 item.get('TagWeightedScoresLogarithmic', {}) or {},
                 item.get('TagCounts', {}) or {},
@@ -1643,7 +1732,10 @@ def get_tag_series(start_date: str, end_date: str, response: Response):
                 rows_by_date.get(d),
                 item.get('TagScoreSum'), item.get('ScoreTotal'),
             )
-            for r in _one_day_tag_rows(counts, counts_top, ssum, stot, item.get('RankedTotal')):
+            day_rows = _one_day_tag_rows(counts, counts_top, ssum, stot, item.get('RankedTotal'), hidden)
+            if day_rows:
+                shown[idx] = (day_rows[0]['shown_total'], day_rows[0]['shown_top100'])
+            for r in day_rows:
                 tag = r['tag']
                 slot = series.get(tag)
                 if slot is None:
@@ -1658,7 +1750,9 @@ def get_tag_series(start_date: str, end_date: str, response: Response):
         response.headers["Cache-Control"] = "public, max-age=300"
         # ranked_total = 날짜별 순위 작품 수 N — 화면이 구역(태그 랭킹과 같은 판정)을 매기는 기준(태그 트렌드 '구역 바뀜').
         ranked_total = [int(items_by_date[d].get('RankedTotal') or 0) or None for d in present]
-        return {'dates': present, 'tags': series, 'ranked_total': ranked_total}   # _one_day_tag_rows 가 int·float 로 낸 값뿐이다
+        # shown_total · shown_top100 = 날짜별 보이는 작품 수 · 그중 100위 안(구역 평균선 재료, 성인작을 뺀 뒤 — 2026-12-06).
+        return {'dates': present, 'tags': series, 'ranked_total': ranked_total,
+                'shown_total': [a for a, _ in shown], 'shown_top100': [b for _, b in shown]}   # _one_day_tag_rows 가 int·float 로 낸 값뿐이다
 
     except HTTPException:
         raise
@@ -1705,31 +1799,6 @@ def _returning_ids(candidates: set, before: str) -> set:
     with ThreadPoolExecutor(max_workers=16) as pool:
         return {r for r in pool.map(charted, candidates) if r}
 
-# 기간 AI 요약을 담아 두는 아이템. 요청마다 모델을 부르지 않는다 — 창이 7/30/90
-# 세 개뿐이라 하루 세 번 만들어 두면 되고, 그래야 응답 시간과 비용이 예측 가능하다.
-# 아직 생성 경로가 없어 아이템이 없으면 `None` 을 돌려주고 화면이 빈 영역을 그린다.
-AI_SUMMARY_ID = 'AISUMMARY'
-
-
-def _ai_period_summary(days: int, end_date: str) -> Optional[dict]:
-    """저장된 기간 요약. 없거나 다른 날짜 것이면 `None`.
-
-    **끝 날짜를 대조한다.** 요약은 특정 기간에 대한 문장이므로, 파이프라인이
-    아직 오늘 것을 만들지 않았다면 어제 요약을 오늘 것처럼 보여 주면 안 된다.
-    """
-    try:
-        item = table.get_item(Key={'ID': f'{AI_SUMMARY_ID}#{days}', 'Date': end_date}).get('Item')
-    except Exception:
-        return None                     # 요약이 없다고 리포트 전체를 실패시키지 않는다
-    if not item or not item.get('text'):
-        return None
-    return {
-        'text': item['text'],
-        'model': item.get('model'),
-        'generated_at': item.get('generated_at'),
-    }
-
-
 @app.get("/api/analysis/report/{days}")
 def get_analysis_report(days: int, response: Response):
     """데이터 분석 리포트. 기간 전체(모든 수집일)를 실제로 다 쓴다.
@@ -1758,8 +1827,11 @@ def get_analysis_report(days: int, response: Response):
         # N일 = 수집일 N+1개(간격 N일). N개로 읽으면 '7일'이 6일 사이의 변화라 '+28화'와 '주당 32.7화'가 어긋났다.
         window = sorted(all_dates[:days + 1])      # 오름차순: [0] 시작, [-1] 끝
 
+        # 직전 같은 길이 기간의 첫날 — 교체율을 그 기간과 나란히 두려고 스냅샷 하나만 더 읽는다(2026-12-06).
+        prev_start = all_dates[2 * days] if len(all_dates) > 2 * days else None
+
         # 1. 압축 스냅샷을 배치로. 날짜별 get_item 이면 90번이라 못 쓴다.
-        got = {it['Date']: it for it in _batch_get([{'ID': f'RSNAP#{d}', 'Date': d} for d in window])}
+        got = {it['Date']: it for it in _batch_get([{'ID': f'RSNAP#{d}', 'Date': d} for d in window + ([prev_start] if prev_start else [])])}
 
         present = [d for d in window if d in got]
         if len(present) < 2:
@@ -1770,8 +1842,8 @@ def get_analysis_report(days: int, response: Response):
 
         # 2. 성인작 제거. 스냅샷은 병렬 배열이므로 살릴 인덱스를 골라 다시 만든다.
         blocked = _adult_blocklist()
-        snaps = []
-        for d in present:
+
+        def _snap(d: str) -> dict:
             it = got[d]
             ids = [str(x) for x in (it.get('ids') or [])]
             adult = list(it.get('adult') or [])
@@ -1780,11 +1852,12 @@ def get_analysis_report(days: int, response: Response):
                 if not _is_adult_item({'ID': nid, 'IsAdult': adult[i] if i < len(adult) else False}, blocked)
             ]
             pick = lambda name: [int(it.get(name, [])[i]) for i in keep]  # noqa: E731
-            snaps.append({
+            return {
                 'date': d, 'ids': [ids[i] for i in keep],
                 'rank': pick('rank'), 'eps': pick('eps'),
                 'view': pick('view'), 'like': pick('like'),
-            })
+            }
+        snaps = [_snap(d) for d in present]
 
         # 3. 양 끝 날짜의 전체 행. 제목·작가·태그·잔류율은 압축 스냅샷에 없다.
         #
@@ -1835,14 +1908,21 @@ def get_analysis_report(days: int, response: Response):
             'dates': present,
             'dates_missing': len(window) - len(present),
             'start': present[0], 'end': end_date,
-            'ai_summary': _ai_period_summary(days, end_date),
             'entrants_basis': entrants_basis,
             'pace': AR.pace_distribution(works, end_ids),
+            # 교체율: 이번 기간(첫날 → 마지막 날)과 직전 같은 길이 기간(그 첫날 → 이번 첫날). 직전 스냅샷이 없으면 prev 는 None.
+            'turnover': {
+                'rate': AR.turnover(snaps[0]['ids'], snaps[-1]['ids']),
+                'prev': AR.turnover(_snap(prev_start)['ids'], snaps[0]['ids']) if prev_start in got else None,
+                'prev_start': prev_start if prev_start in got else None,
+            },
         }
         report.update(_report_lists(snaps, works, end_by_id, end_rows,
                                     start_by_id, start_rows, seen_before))
         # 연재 분포와 그 상위 목록은 화면에서 한 섹션이므로 응답에서도 한 덩어리로.
         report['pace']['top'] = report.pop('pace_top')
+        # 인기 점수 비중이 가장 많이 오른 태그(첫날 → 마지막 날). 이미 읽은 양 끝 행으로 센다 — 추가 조회 없음.
+        report['rising_tag'] = AR.top_rising_tag(start_rows, end_rows)
 
         response.headers["Cache-Control"] = "public, max-age=1800"
         return _convert_decimals(report)
@@ -1971,17 +2051,10 @@ def _report_lists(snaps: list, works: dict, end_by_id: dict, end_rows: list,
         'period_ratio': {
             'floor_delta_view': AR.DELTA_VIEW_FLOOR,
             'counted': len(ratios),
-            'top': [ratio_row(w) for w in ratios if w['ranks'][-1] <= 100][:12],
             'hidden': [ratio_row(w) for w in ratios if w['ranks'][-1] > 100][:12],
         },
         'pace_top': pace_top,
         'diagnose': {'quartiles': quartiles, 'works': diagnose_works},
-        'tags': {
-            # 두 태그 10편 이상 상위 15, 세 태그 6편 이상 상위 12(2026-09-30).
-            # '많이 쓰인 태그의 짝'과 '신규작에서만 보이는 조합'은 화면에서 뺐다.
-            'pairs': AR.tag_combinations(end_rows, 2, 10, 15),
-            'triples': AR.tag_combinations(end_rows, 3, 6, 12),
-        },
     }
 
 

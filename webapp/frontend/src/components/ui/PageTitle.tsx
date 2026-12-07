@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import MissingDateNote from './MissingDateNote';
 
 interface PageTitleProps {
   title: ReactNode; nav?: ReactNode; aside?: ReactNode; meta?: ReactNode;
@@ -23,6 +24,8 @@ export default function PageTitle({ title, nav, aside, meta, sourceLink }: PageT
           {sourceLink ? <> · <Link to="/data-collection-info" className="page-title__link">수집 기준</Link></> : null}
         </p>
       ) : null}
+      {/* 날짜 페이지가 수집하지 않은 날짜를 최신일로 옮겼을 때만 보인다(그 navigate 의 state). */}
+      <MissingDateNote />
     </header>
   );
 }

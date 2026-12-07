@@ -1,8 +1,8 @@
 import {
   getAnalysisReport, getAvailableDates, getContestAvailableDates, getContestDailyTagRankingsByDate, getContestDataByDate,
-  getContestTagRankingsByDate, getNovelRankingsByDate, getTagRankingsByDate,
+  getContestEntryTagsByDate, getContestTagRankingsByDate, getNovelRankingsByDate, getTagRankingsByDate,
 } from './api';
-import { LATEST_CONTEST_YEAR, contestConfig } from '../utils/contest';
+import { LATEST_CONTEST_YEAR, contestConfig, isContestYear } from '../utils/contest';
 
 /**
  * 앱 코드가 돌자마자 그 주소의 데이터를 미리 부른다(2026-10-19). 예전 순서는 앱 코드 → 페이지 코드 → (화면이 뜬 뒤) 날짜 목록 → 데이터로
@@ -25,7 +25,7 @@ export function bootPlan(pathname: string, search: string): BootPlan | null {
   if (p === '/tags/rankings') return { kind: 'daily', page: 'tags', date: null };
   if ((m = p.match(new RegExp(`^/tags/rankings/${DATE}$`)))) return { kind: 'daily', page: 'tags', date: m[1] };
   if (p === '/contests') return { kind: 'contest', year: Number(LATEST_CONTEST_YEAR), page: 'novels', date: null };
-  if ((m = p.match(new RegExp(`^/contests/(\\d{4})(?:/tags/rankings)?(?:/${DATE})?$`)))) {
+  if ((m = p.match(new RegExp(`^/contests/(\\d{4})(?:/tags/rankings)?(?:/${DATE})?$`))) && isContestYear(m[1])) {
     return { kind: 'contest', year: Number(m[1]), page: p.includes('/tags/rankings') ? 'tags' : 'novels', date: m[2] ?? null };
   }
   if (p === '/trends') {
@@ -51,8 +51,11 @@ export function runBootPrefetch(pathname: string, search: string): void {
     return;
   }
   const daily = contestConfig(String(plan.year)).headline === 'daily';
+  // 2026~ 태그는 기본이 전체 참여작, `?pool=500` 일 때만 일간 500위 안(ContestTagRankingsPage 와 같은 분기).
+  const pool500 = new URLSearchParams(search).get('pool') === '500';
   const byDate = (d: string) => (plan.page === 'novels' ? getContestDataByDate(plan.year, d)
-    : daily ? getContestDailyTagRankingsByDate(plan.year, d) : getContestTagRankingsByDate(plan.year, d));
+    : !daily ? getContestTagRankingsByDate(plan.year, d)
+    : pool500 ? getContestDailyTagRankingsByDate(plan.year, d) : getContestEntryTagsByDate(plan.year, d));
   const dates = getContestAvailableDates(plan.year);
   if (plan.date) quiet(byDate(plan.date));
   quiet(dates.then(r => { const d = plan.date ?? latest(r.data.available_dates ?? []); if (d) quiet(byDate(d)); }));

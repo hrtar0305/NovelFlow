@@ -38,6 +38,8 @@ describe('phaseRows — 공모전 구간별 표', () => {
     const r = phaseRows(points, up, phases, '2026-10-07');
     expect(r.map(x => x.label)).toEqual(['A', 'B', 'C']);
     expect(r[0]).toMatchObject({ view: 150, like: 12, best: 5, mid: 7, end: '2026-10-02' });
+    // 하루 평균의 분모 = 증가량이 덮는 날(10-04 는 이틀치) — A 2일 · B 3일 · C 1일(10-07 기록 없음)
+    expect(r.map(x => x.days)).toEqual([2, 3, 1]);
     expect(r[0].up).toMatchObject({ days: 2, uploaded: 1 });
     expect(r[1]).toMatchObject({ view: 110, like: 9, best: 3, mid: 3 });
     expect(r[1].up).toMatchObject({ days: 3, uploaded: 1, unknown: 1 });

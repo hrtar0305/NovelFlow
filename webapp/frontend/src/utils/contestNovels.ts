@@ -41,8 +41,15 @@ export const CONTEST_DAILY_SORT: ContestSort = { key: 'daily_rank', direction: '
 /** 삭제되거나 비공개가 된 작품은 View = -1 자리표시로 온다 — 모든 지표를 '값 없음'으로 본다. */
 export const isDeletedContestNovel = (x: ContestNovel) => x.View === -1;
 
+/**
+ * 2026~: 그날 조회가 하나도 늘지 않은 작품. 일간 순위는 조회 증가 순이라 이 작품들(12-05 기준 5,047편 중 2,457편)은 모두 0 으로
+ * 동점인데, 적재가 번호를 끝까지 매겨 '3244위 ▲18' 같은 뜻 없는 순위 · 변동이 크게 보였다 — 화면에서는 순위 없음으로 본다(2026-12-06).
+ */
+export const isFlatContestDay = (x: Pick<ContestNovel, 'daily_rank' | 'view_change'>) => x.daily_rank != null && x.view_change === 0;
+
 const valueOf = (x: ContestNovel, key: ContestSortKey, daily: boolean): number | null => {
   if (isDeletedContestNovel(x)) return null;
+  if ((key === 'daily_rank' || key === 'daily_rank_change') && isFlatContestDay(x)) return null;
   // 2026~: 일간 순위가 없는 작품(직전 값을 몰라 화면이 '–')의 일간 조회는 0 이 아니라 모름이다.
   if (daily && key === 'view_change' && x.daily_rank == null) return null;
   if (key === 'rank_change' || key === 'daily_rank_change') return changeValue(x[key]);
@@ -77,6 +84,8 @@ export interface ContestTrendRow {
   Eps?: number | null;
   Alr?: number | null;
   Synopsis?: string | null;
+  /** 직전 수집일 대비 누적 조회 증가(적재가 일간 순위를 매긴 값). */
+  ViewDelta?: number | null;
   /** 직전 수집 뒤 새로 등록된 작품(적재가 판정 — 그날 일간 순위의 '신작'). */
   IsNew?: boolean;
 }
@@ -111,7 +120,8 @@ export function contestTrendRow(d: ContestTrendRow, daily: boolean) {
   const v = (x: number | null | undefined) => (placeholder || x == null || x < 0 ? null : x);
   return {
     ...d,
-    Ranking: placeholder ? null : (daily ? (d.DailyRank ?? null) : (d.Rank ?? null)),
+    // 조회가 늘지 않은 날의 일간 순위는 동점(0)끼리 매긴 번호라 뜻이 없다 — 순위 없음으로 둔다(isFlatContestDay 와 같은 규칙).
+    Ranking: placeholder || (daily && d.ViewDelta === 0) ? null : (daily ? (d.DailyRank ?? null) : (d.Rank ?? null)),
     Score: null,
     View: v(d.View), Like: v(d.Like), Fav: v(d.Fav), Eps: v(d.Eps), Alr: v(d.Alr),
   };

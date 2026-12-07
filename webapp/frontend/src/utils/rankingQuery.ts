@@ -8,7 +8,8 @@ export interface RankingNovel {
   AuthorName: string;
   AuthorID?: number | string | null;
   Score: number;
-  Eps: number;
+  /** 자리표시(수집 실패) 행은 null — 0화로 두면 회차 필터 · 정렬에 섞였다 */
+  Eps: number | null;
   Tags: string[];
   rank_change?: number | 'New';
   View?: number;
@@ -20,7 +21,12 @@ export interface RankingNovel {
   /** 그 날 스냅샷의 연재 상태. 기록 없는 날(2026-09-05 이전)은 null. 판정은 백엔드 _derive_serial_status. */
   serial_status?: string | null;
   Synopsis?: string | null;
+  /** 그날 상세를 못 받은 자리표시 행(제목 'N/A (ParsingFailed: …)', 작가 ID '0'). 순위 · 점수만 진짜다. normalizeNovels 가 단다. */
+  failed?: boolean;
 }
+
+/** 자리표시 행 — 크롤러가 상세를 못 받으면 순위 · 점수만 두고 제목을 'N/A (오류)'로 채운다(2026-10-08 · 09-07 · 08-24 실측). */
+const isPlaceholderNovel = (x: RankingNovel) => String(x.AuthorID ?? '') === '0' && (x.Title ?? '').startsWith('N/A');
 
 export type TagMode = 'include-and' | 'include-or' | 'exclude';
 
@@ -44,11 +50,14 @@ export type SortKey = 'Ranking' | 'rank_change' | 'Score' | 'Eps' | 'like_to_vie
 export type SortConfig = Sort<SortKey>;
 export const DEFAULT_SORT: SortConfig = { key: 'Ranking', direction: 'ascending' };
 
-export const normalizeNovels = (items: RankingNovel[]): RankingNovel[] => items.map(x => ({
-  ...x,
-  Tags: x.Tags || [],
-  like_to_view_ratio: x.View && x.View > 0 ? (x.Like ?? 0) / x.View : (x.like_to_view_ratio ?? 0),
-}));
+export const normalizeNovels = (items: RankingNovel[]): RankingNovel[] => items.map(x => (isPlaceholderNovel(x)
+  // 원문 오류를 제목으로 보이지 않고, 모르는 값(조회 · 회차 · 추천비)은 비운다 — 0 이면 추천비 0.00% 로 정렬 끝을 차지했다(2026-12-06).
+  ? { ...x, failed: true, Tags: x.Tags || [], View: undefined, Like: undefined, Eps: null, like_to_view_ratio: undefined }
+  : {
+    ...x,
+    Tags: x.Tags || [],
+    like_to_view_ratio: x.View && x.View > 0 ? (x.Like ?? 0) / x.View : (x.like_to_view_ratio ?? undefined),
+  }));
 
 /** 필터가 읽는 필드만 가진 행. 일간(RankingNovel)과 공모전 행이 같은 필터를 쓴다. */
 export interface FilterableNovel {
@@ -83,8 +92,9 @@ export function applyRankingFilter<T extends FilterableNovel>(items: T[], f: Ran
 
   const q = f.search.trim().toLowerCase();
   if (q) out = out.filter(x => (x.Title ?? '').toLowerCase().includes(q) || (x.AuthorName ?? '').toLowerCase().includes(q));
-  if (f.minEps !== null) { const min = f.minEps; out = out.filter(x => (x.Eps ?? 0) >= min); }
-  if (f.maxEps !== null) { const max = f.maxEps; out = out.filter(x => (x.Eps ?? 0) <= max); }
+  // 회차를 모르는 행(수집 실패)은 회차 조건이 있으면 뺀다 — 0화로 치면 '최대 N화' 조건에 늘 걸렸다.
+  if (f.minEps !== null) { const min = f.minEps; out = out.filter(x => x.Eps != null && x.Eps >= min); }
+  if (f.maxEps !== null) { const max = f.maxEps; out = out.filter(x => x.Eps != null && x.Eps <= max); }
   return { items: out, error: null };
 }
 
