@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { format, parseISO, subDays } from 'date-fns';
 import { useContestNovelData } from '../hooks/useContestNovelData';
 import { getContestNovelTrend } from '../services/api';
@@ -61,7 +61,7 @@ const ContestNovelDetailBody = () => {
   // 연재 기록은 2026 공모전부터(2025 는 넣지 않는다 — 연재 줄을 숨긴다).
   const uploads = useUploads(novelId, points[0]?.date, points.at(-1)?.date, year !== '2025');
 
-  if (error) return <div className="page-shell"><p className="empty-line">{error}</p></div>;
+  if (error) return <div className="page-shell"><p className="empty-line">{error} <Link to={`/contests/${year}`}>공모전 {year} 목록으로 가기</Link></p></div>;
   if (!details) return <div className="page-shell"><div className="rank-skeleton" aria-busy="true"><div /><div /><div /></div></div>;
 
   const ratio = details.View && details.View > 0 && details.Like != null ? details.Like / details.View : null;

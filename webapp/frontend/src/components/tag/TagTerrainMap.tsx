@@ -53,7 +53,7 @@ const MapTip = ({ active, payload }: { active?: boolean; payload?: { payload: Pl
   return (
     <div className="chart-tip">
       <b>{d.Rank}위 {d.tag}</b>
-      {d.zone ? <span style={{ color: `var(--np-zone-${d.zone}-text)` }}>{ZONE_LABEL[d.zone]}{d.edge ? ` · ${edgeLabel(d.ranked_total, d.zone).text}` : ''}</span> : null}
+      {d.zone ? <span style={{ color: `var(--np-zone-${d.zone}-text)` }}>{ZONE_LABEL[d.zone]}{d.edge ? ` · ${edgeLabel(d, d.zone).text}` : ''}</span> : null}
       <span>작품 {d.count}편 · 100위 안 {formatTop(d)} · 인기 점수 {formatRatio(d.score_share)}</span>
       {d.held ? <span>100위 안 {d.top100}편뿐이라 숨은 강자에서 제외</span> : null}
     </div>
@@ -61,7 +61,7 @@ const MapTip = ({ active, payload }: { active?: boolean; payload?: { payload: Pl
 };
 
 export default function TagTerrainMap({ rows, active, matches, onPick }: Props) {
-  const lines = zoneLines(rows[0]?.ranked_total);
+  const lines = zoneLines(rows[0]);
 
   const countDomain = useMemo(() => {
     const counts = rows.map(d => d.count);

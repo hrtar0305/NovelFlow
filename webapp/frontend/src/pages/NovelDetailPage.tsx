@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useNovelData } from '../hooks/useNovelData';
 import NovelHeader from '../components/novel/NovelHeader';
 import { describeCurrentRank, previousCalendarDay } from '../utils/currentRank';
@@ -44,7 +44,8 @@ const NovelDetailBody = ({ novelId }: { novelId: string | undefined }) => {
   const points = useMemo(() => buildMetricPoints(novelData, 'calendar', dataStart ?? undefined), [novelData, dataStart]);
   const uploads = useUploads(novelId, points[0]?.date, points.at(-1)?.date);
 
-  if (error) return <div className="page-shell"><p className="empty-line">{error}</p></div>;
+  // 돌아갈 길을 둔다 — 없는 작품 번호로 들어오면 문구 하나만 남았다(2026-12-06).
+  if (error) return <div className="page-shell"><p className="empty-line">{error} <Link to="/novels/rankings">일간 랭킹으로 가기</Link></p></div>;
   if (!details) return <div className="page-shell"><div className="rank-skeleton" aria-busy="true"><div /><div /><div /></div></div>;
 
   return (

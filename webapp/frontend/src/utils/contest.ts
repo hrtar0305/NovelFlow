@@ -56,6 +56,8 @@ const CONFIG: Record<string, ContestYearConfig> = {
 };
 
 export const contestConfig = (year: string): ContestYearConfig => CONFIG[year] ?? CONFIG[LATEST_CONTEST_YEAR];
+/** 수집한 공모전 연도인가 — 아니면 404(예전엔 '/contests/2027' 이 '수집일 목록을 불러오지 못했습니다'였다, 2026-12-06). */
+export const isContestYear = (year: string | undefined): boolean => year != null && year in CONFIG;
 
 /**
  * 그날 일간 값(조회 증가 · 일간 순위)이 며칠치인가. 공모전은 달력 −1 이 아니라 **실제 직전 수집일**과 견주므로(DECISIONS 2026-07-01),

@@ -2,6 +2,8 @@
 
 화면의 `webapp/frontend/src/utils/tagZones.ts` `zoneOf` 와 같은 규칙이다(바꾸면 둘 다):
   N = 순위 작품 수, p0 = 100/N, cut = ceil(cutShare·N)
+  (화면은 성인작을 뺀 뒤 보이는 작품 수 · 그중 100위 안으로 p0 · cut 을 낸다 — 2026-12-06. 이 스크립트는 성인작을 포함한
+   STATS 를 읽으므로 100/N 이 같은 정의다.)
   n ≥ cut → 비율 t/n ≥ p0 이면 대세, 아니면 과포화(|t/n ÷ p0 − 1| ≤ edge 면 경계 — 평균에 대한 상대 폭, 데일리 ±2%p)
   5 ≤ n < cut, t ≥ gemMinTop, t/n ≥ gemMult·p0 → 숨은 강자. N ≤ 100 이면 구역 없음.
 

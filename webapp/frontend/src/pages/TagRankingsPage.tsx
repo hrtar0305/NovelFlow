@@ -1,3 +1,4 @@
+import { missingDateState } from '../utils/format';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { format, isValid, parseISO, subDays } from 'date-fns';
@@ -8,7 +9,7 @@ import ViewSwitch from '../components/ui/ViewSwitch';
 import TagRowExpand from '../components/tag/TagRowExpand';
 import type { TagSeriesResponse } from '../utils/tagTrends';
 import DailyTagBoard from '../components/tag/DailyTagBoard';
-import type { DailyTag } from '../utils/tagZones';
+import { populationLabel, type DailyTag } from '../utils/tagZones';
 
 /**
  * 태그 랭킹(2026-09-30 개편). 요약 카드·선택 패널·구역 칩 패널·변동 카드를 걷고
@@ -38,7 +39,7 @@ export default function TagRankingsPage() {
   useEffect(() => {
     if (dates.size === 0) return;
     if (!dateParam || !isValid(parseISO(dateParam)) || !dates.has(dateParam)) {
-      navigate(`/tags/rankings/${[...dates].sort().at(-1)}`, { replace: true });
+      navigate(`/tags/rankings/${[...dates].sort().at(-1)}`, { replace: true, state: missingDateState(dateParam) });
       return;
     }
     let cancelled = false;
@@ -76,7 +77,7 @@ export default function TagRankingsPage() {
           { to: `/tags/rankings${dateParam ? `/${dateParam}` : ''}`, label: '오늘', on: true },
           { to: '/tags/trends', label: '기간 트렌드', on: false },
         ]} />}
-        meta={`매일 밤 9시 갱신 · 일간 랭킹 ${tags[0]?.ranked_total ? `${tags[0].ranked_total}편` : '작품'}에 달린 태그`} sourceLink />
+        meta={`매일 밤 9시 갱신 · ${populationLabel(tags[0])}에 달린 태그`} sourceLink />
 
       <DailyTagBoard tags={tags} loading={loading} error={error} resetKey={dateParam}
         scoreLabel="랭킹 점수" scoreNote="랭킹 점수는 노벨피아가 매긴 일간 랭킹 점수(랭킹 표의 '점수')."

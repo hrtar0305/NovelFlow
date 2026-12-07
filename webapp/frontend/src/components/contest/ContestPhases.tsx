@@ -3,7 +3,7 @@ import { format, parseISO, subDays } from 'date-fns';
 import { getContestNovelTrend } from '../../services/api';
 import { useUploads } from '../../hooks/useUploads';
 import { contestTrendRow, withDebutBaseline, type ContestTrendRow } from '../../utils/contestNovels';
-import { buildMetricPoints, signed, type MetricRow, type MetricPoint } from '../../utils/metricSeries';
+import { buildMetricPoints, signedMan, type MetricRow, type MetricPoint } from '../../utils/metricSeries';
 import { phaseRows, type ContestPhase } from '../../utils/contest';
 import { formatInt, formatMan } from '../../utils/format';
 
@@ -62,7 +62,7 @@ export default function ContestPhases({ year, novelId, phases, novelDates, last,
                     <tr key={r.label}>
                       <th scope="row"><b>{r.label}</b><span className="ph-dates">{md(r.start)}–{md(r.end)}</span></th>
                       <td>{r.view != null ? `+${formatMan(r.view)}` : '–'}</td>
-                      <td>{r.like != null ? signed(r.like) : '–'}</td>
+                      <td>{r.like != null ? signedMan(r.like) : '–'}</td>
                       <td>{upCell(r.up)}</td>
                       <td>{r.best != null ? <b>{formatInt(r.best)}위</b> : '–'}</td>
                       <td>{r.mid != null ? `${formatInt(r.mid)}위` : '–'}</td>

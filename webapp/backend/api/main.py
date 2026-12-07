@@ -453,8 +453,11 @@ def _tag_stats_without_blocked(date: str, scores_log: dict, counts_total: dict,
                                counts_top100: dict,
                                rows: list[dict] | None = None,
                                score_sum: dict | None = None,
-                               score_total: int | None = None) -> tuple[dict, dict, dict, dict | None, int | None]:
+                               score_total: int | None = None) -> tuple[dict, dict, dict, dict | None, int | None, tuple[int, int]]:
     """저장된 태그 집계에서 차단 소설의 기여분을 뺀다.
+
+    마지막 값 `hidden = (뺀 작품 수, 그중 100위 안)` 은 화면 구역 판정의 평균선 재료다(`_one_day_tag_rows`) — 성인작을 빼면
+    100위 안에도 빈자리가 생겨 '100위 안 = 100편'이 아니게 된다(2026-12-06).
 
     STATS 항목은 이미 전체 소설로 집계된 값이지만, 세 지표가 **모두 소설 단위
     단순 합**이라 뺄셈이 성립한다(재계산이 필요 없다):
@@ -479,8 +482,9 @@ def _tag_stats_without_blocked(date: str, scores_log: dict, counts_total: dict,
     읽는다. `rows` 를 주면(기간 엔드포인트가 미리 병렬로 읽은 것) 다시 조회하지 않는다.
     """
     if not HIDE_ADULT_CONTENT:
-        return scores_log, counts_total, counts_top100, score_sum, score_total
+        return scores_log, counts_total, counts_top100, score_sum, score_total, (0, 0)
     blocked = _adult_blocklist()
+    hidden_n = hidden_top = 0
 
     scores_log = dict(scores_log)
     counts_total = dict(counts_total)
@@ -493,6 +497,8 @@ def _tag_stats_without_blocked(date: str, scores_log: dict, counts_total: dict,
         rank = item.get('Ranking')
         if not isinstance(rank, int) or rank <= 0:
             continue
+        hidden_n += 1
+        hidden_top += rank <= 100
         weight = 1 / math.log(rank + 1)
         score = int(item.get('Score') or 0)
         # 점유율의 분모(그날 전체 랭킹 점수)에서도 뺀다 — 태그 쪽만 빼면 숨긴 작품 몫만큼 점유율이 낮게 나온다.
@@ -515,7 +521,7 @@ def _tag_stats_without_blocked(date: str, scores_log: dict, counts_total: dict,
             counts_top100.pop(tag, None)
             if score_sum is not None:
                 score_sum.pop(tag, None)
-    return scores_log, counts_total, counts_top100, score_sum, score_total
+    return scores_log, counts_total, counts_top100, score_sum, score_total, (hidden_n, hidden_top)
 
 
 # 구 3-track 공모전 태그 집계(`TAG_STATS#`)의 지표별 소설 하나당 가중치 — 적재 식과 같다
@@ -597,7 +603,10 @@ def _contest_pool_tag_rows(items: list[dict], pool: int = CONTEST_TAG_POOL) -> l
             if rank <= 100:
                 top[tag] = top.get(tag, 0) + 1
     counts = {t: n for t, n in counts.items() if n >= 2}   # 등장 2회 미만은 노이즈(STATS 와 같은 규칙)
-    rows = _one_day_tag_rows(counts, top, ssum, total, len(ranked))
+    # N = 순위 범위(데일리와 같게 성인작을 빼기 전 크기), 보이는 작품 · 100위 안 편수는 따로 — 평균선은 보이는 것으로 낸다.
+    n_ranked = min(pool, max(int(it['DailyRank']) for it in ranked))
+    shown_top = sum(1 for it in ranked if int(it['DailyRank']) <= 100)
+    rows = _one_day_tag_rows(counts, top, ssum, total, n_ranked, (n_ranked - len(ranked), min(100, n_ranked) - shown_top))
     for r in rows:
         r['power_score'] = float(logw.get(r['tag'], 0.0))
         r['local_lift'] = None
@@ -606,8 +615,11 @@ def _contest_pool_tag_rows(items: list[dict], pool: int = CONTEST_TAG_POOL) -> l
 
 
 def _one_day_tag_rows(counts: dict, top100: dict | None, score_sum: dict | None,
-                      score_total: int | None, ranked_total: int | None) -> list[dict]:
+                      score_total: int | None, ranked_total: int | None, hidden: tuple[int, int] = (0, 0)) -> list[dict]:
     """태그 랭킹 하루 판정의 행(DECISIONS 2026-10-06): 작품 수 · 100위 안 작품 수 · 인기 점수(랭킹 점수 점유율).
+
+    `shown_total` · `shown_top100` = 그날 화면에 보이는 작품 수와 그중 100위 안 편수(성인작을 뺀 뒤). 구역의 평균선은
+    `shown_top100 / shown_total` 이다 — `100 / ranked_total` 로 두면 성인작을 뺀 날 평균선이 실제와 어긋났다(2026-12-06).
 
     순서 = 점유율 내림차순, 동점은 태그 이름 — 동점 순서가 날마다 바뀌어 가짜 변동이 생겼다. 점수 필드가 없는 날(소급 전 ·
     적재 실패)은 점유율을 비우고 작품 수 순으로 낸다(터지지 않게). 구역 판정은 화면(tagZones.ts)이 n · t · N 으로 한다.
@@ -623,6 +635,8 @@ def _one_day_tag_rows(counts: dict, top100: dict | None, score_sum: dict | None,
             'tag': tag, 'count': n, 'top100': int(top100.get(tag, 0)) if top100 else None,
             'score_share': float((score_sum or {}).get(tag, 0)) / float(score_total) if has_score else None,
             'ranked_total': int(ranked_total) if ranked_total else None,
+            'shown_total': int(ranked_total) - hidden[0] if ranked_total else None,
+            'shown_top100': min(100, int(ranked_total)) - hidden[1] if ranked_total else None,
         })
     rows.sort(key=(lambda r: (-r['score_share'], r['tag'])) if has_score else (lambda r: (-r['count'], r['tag'])))
     for i, r in enumerate(rows, 1):
@@ -841,6 +855,8 @@ class TagRankData(BaseModel):
     top100: Optional[int] = None  # 100위 안 작품 수
     score_share: Optional[float] = None  # 인기 점수 = 그날 전체 랭킹 점수(공모전은 조회 증가) 중 이 태그 작품들의 몫. 필드 없는 날은 null
     ranked_total: Optional[int] = None  # 그날 순위 작품 수 N(구역 판정의 기준)
+    shown_total: Optional[int] = None   # 그중 화면에 보이는 작품 수(성인작을 뺀 뒤)
+    shown_top100: Optional[int] = None  # 보이는 작품 중 100위 안 편수 — 구역 평균선 = shown_top100 / shown_total
     top_novel: Optional[Dict[str, Any]] = None  # 대표 작품 {id, title, rank}: 이 태그에서 그날 순위가 가장 높은 작품
 
 class ContestTagRankData(BaseModel):
@@ -1167,12 +1183,12 @@ def get_tags_by_date(date: str, response: Response):
         has_top100_data = bool(counts_top100)
 
         # 차단 소설의 기여분을 뺀다. 지표가 모두 소설 단위 단순 합이라 성립한다(점유율의 분모 ScoreTotal 포함).
-        scores_log, counts_total, counts_top100, score_sum, score_total = _tag_stats_without_blocked(
+        scores_log, counts_total, counts_top100, score_sum, score_total, hidden = _tag_stats_without_blocked(
             date, scores_log, counts_total, counts_top100, None, item.get('TagScoreSum'), item.get('ScoreTotal')
         )
 
         # 하루 판정(2026-10-06): 순서 = 인기 점수(랭킹 점수 점유율), 동점은 태그 이름.
-        sorted_data = _one_day_tag_rows(counts_total, counts_top100, score_sum, score_total, item.get('RankedTotal'))
+        sorted_data = _one_day_tag_rows(counts_total, counts_top100, score_sum, score_total, item.get('RankedTotal'), hidden)
         for tag_item in sorted_data:
             tag_item['power_score'] = float(scores_log.get(tag_item['tag'], 0))
             tag_item['local_lift'] = _compute_local_lift(tag_item['top100'], tag_item['count']) if has_top100_data else None
@@ -1188,7 +1204,7 @@ def get_tags_by_date(date: str, response: Response):
             prev_item = prev_db_response.get('Item')
             if prev_item:
                 # 전날도 같은 기준으로 빼지 않으면 rank_change가 틀린다.
-                _, p_counts, p_top, p_sum, p_total = _tag_stats_without_blocked(
+                _, p_counts, p_top, p_sum, p_total, _ = _tag_stats_without_blocked(
                     prev_date, {}, prev_item.get('TagCounts', {}), prev_item.get('TagCountsTop100', {}),
                     None, prev_item.get('TagScoreSum'), prev_item.get('ScoreTotal'),
                 )
@@ -1556,7 +1572,9 @@ def _contest_entry_tag_rows(items: list[dict], pool: int = CONTEST_TAG_POOL) -> 
             counts[tag] = counts.get(tag, 0) + 1
             if rank is not None and int(rank) <= pool:
                 entered[tag] = entered.get(tag, 0) + 1
-    rows = [{'tag': t, 'count': n, 'entered': entered.get(t, 0), 'entrants': len(live), 'pool': pool}
+    # entered_total = 보이는 참여작 중 pool 위 안에 든 편수 — 진입률 평균선의 분자(pool 로 두면 성인작을 뺀 날 과대, 2026-12-06).
+    entered_total = sum(1 for it in live if it.get('DailyRank') is not None and int(it['DailyRank']) <= pool)
+    rows = [{'tag': t, 'count': n, 'entered': entered.get(t, 0), 'entrants': len(live), 'entered_total': entered_total, 'pool': pool}
             for t, n in counts.items() if n >= 2]
     rows.sort(key=lambda r: (-r['count'], r['tag']))
     return rows
@@ -1633,9 +1651,10 @@ def get_tag_series(start_date: str, end_date: str, response: Response):
         rows_by_date = _prefetch_rank_tag_rows(present) or {}
 
         series: dict = {}
+        shown: list[tuple] = [(None, None)] * len(present)
         for idx, d in enumerate(present):
             item = items_by_date[d]
-            _, counts, counts_top, ssum, stot = _tag_stats_without_blocked(
+            _, counts, counts_top, ssum, stot, hidden = _tag_stats_without_blocked(
                 d,
                 item.get('TagWeightedScoresLogarithmic', {}) or {},
                 item.get('TagCounts', {}) or {},
@@ -1643,7 +1662,10 @@ def get_tag_series(start_date: str, end_date: str, response: Response):
                 rows_by_date.get(d),
                 item.get('TagScoreSum'), item.get('ScoreTotal'),
             )
-            for r in _one_day_tag_rows(counts, counts_top, ssum, stot, item.get('RankedTotal')):
+            day_rows = _one_day_tag_rows(counts, counts_top, ssum, stot, item.get('RankedTotal'), hidden)
+            if day_rows:
+                shown[idx] = (day_rows[0]['shown_total'], day_rows[0]['shown_top100'])
+            for r in day_rows:
                 tag = r['tag']
                 slot = series.get(tag)
                 if slot is None:
@@ -1658,7 +1680,9 @@ def get_tag_series(start_date: str, end_date: str, response: Response):
         response.headers["Cache-Control"] = "public, max-age=300"
         # ranked_total = 날짜별 순위 작품 수 N — 화면이 구역(태그 랭킹과 같은 판정)을 매기는 기준(태그 트렌드 '구역 바뀜').
         ranked_total = [int(items_by_date[d].get('RankedTotal') or 0) or None for d in present]
-        return {'dates': present, 'tags': series, 'ranked_total': ranked_total}   # _one_day_tag_rows 가 int·float 로 낸 값뿐이다
+        # shown_total · shown_top100 = 날짜별 보이는 작품 수 · 그중 100위 안(구역 평균선 재료, 성인작을 뺀 뒤 — 2026-12-06).
+        return {'dates': present, 'tags': series, 'ranked_total': ranked_total,
+                'shown_total': [a for a, _ in shown], 'shown_top100': [b for _, b in shown]}   # _one_day_tag_rows 가 int·float 로 낸 값뿐이다
 
     except HTTPException:
         raise

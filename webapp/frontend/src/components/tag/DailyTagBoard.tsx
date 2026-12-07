@@ -7,8 +7,8 @@ import RankTable, { type RankColumn } from '../ranking/RankTable';
 import TagTerrainMap from './TagTerrainMap';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import {
-  DEFAULT_TAG_SORT, MIN_WORKS, ZONE_LABEL, edgeLabel, ZONE_ORDER, formatTop, formatTopShare, nextTagSort, shareNoteText, zoneNoteText, sortTags, withZones, zoneCounts, zoneLines,
-  type DailyTag, type TagSort, type TagSortKey, type ZonedTag, type ZoneKey,
+  DEFAULT_TAG_SORT, MIN_WORKS, ZONE_LABEL, edgeLabel, ZONE_ORDER, formatTop, formatTopShare, nextTagSort, populationLabel, shareNoteText, zoneNoteText, sortTags, withZones, zoneCounts, zoneLines,
+  type DailyTag, type TagSort, type TagSortKey, type ZoneBasis, type ZonedTag, type ZoneKey,
 } from '../../utils/tagZones';
 import { formatInt, formatRatio } from '../../utils/format';
 
@@ -21,8 +21,8 @@ import { formatInt, formatRatio } from '../../utils/format';
 type Zone = 'all' | ZoneKey;
 type Row = ZonedTag<DailyTag>;
 
-/** 경계 배지('과포화 문턱' + 설명)의 숫자는 그날 N 에 달려 있어 판이 한 번 내려 준다(표 · 폰 행이 따로 N 을 넘기지 않게). */
-const EdgeN = createContext<number | null>(null);
+/** 경계 배지('과포화 문턱' + 설명)의 숫자는 그날 평균선에 달려 있어 판이 한 번 내려 준다(표 · 폰 행이 따로 넘기지 않게). */
+const EdgeN = createContext<ZoneBasis | null>(null);
 const EdgeBadge = ({ zone }: { zone: ZoneKey }) => {
   const e = edgeLabel(useContext(EdgeN), zone);
   return <span className="zone-edge" title={e.title}>{e.text}</span>;
@@ -65,21 +65,20 @@ export default function DailyTagBoard({
   const setOpenTag = useCallback((tag: string | null) => { setOpenTagState(tag); onOpenTag?.(tag); }, [onOpenTag]);
   useEffect(() => { setOpenTagState(null); }, [resetKey]);
 
-  const N = tags[0]?.ranked_total ?? null;
-  const lines = zoneLines(N);
-  // 각주는 정의만 — 숫자는 그날 N 으로 채운다(데일리 30편 · 20%, 공모전 179편 · 3.4%).
-  // 각주 = 열 순서대로 그 값의 식. 숫자는 그날 N 으로 채운다(데일리 500편, 공모전 약 3,000편).
+  const basis = tags[0] ?? null;
+  const lines = zoneLines(basis);
+  // 각주 = 열 순서대로 그 값의 식. 숫자는 그날 값으로 채운다.
   const notes = useMemo(() => {
-    // '일간 500위 안 작품' — 데일리는 랭킹 전체, 공모전은 참여작 중 일간 500위 안(같은 모집단 크기, 2026-10-18).
-    const n = N ? `일간 ${formatInt(N)}위 안 작품` : '순위권 작품';
+    // '일간 500위 안 377편' — 데일리는 랭킹 전체, 공모전은 참여작 중 일간 500위 안(같은 모집단 크기, 2026-10-18). 성인작을 빼면 보이는 편수가 준다.
+    const n = populationLabel(basis);
     return [
       { id: 'score', content: <>인기 점수 = 이 태그 작품들의 {scoreLabel} 합 ÷ {n} 전체의 {scoreLabel} 합. {scoreNote}</> },
       { id: 'count', content: <>작품 수 = {n} 중 이 태그를 단 작품 수.</> },
       { id: 'top', content: <>100위 안 = 이 태그 작품 중 100위 안에 든 작품 수.</> },
-      { id: 'share', content: shareNoteText(N) },
-      { id: 'zone', content: zoneNoteText(N) },
+      { id: 'share', content: shareNoteText(basis) },
+      { id: 'zone', content: zoneNoteText(basis) },
     ];
-  }, [N, scoreLabel, scoreNote]);
+  }, [basis, scoreLabel, scoreNote]);
 
   const zoned = useMemo(() => withZones(tags), [tags]);
   const counts = useMemo(() => zoneCounts(zoned), [zoned]);
@@ -152,7 +151,7 @@ export default function DailyTagBoard({
   ) : null;
 
   return (
-    <EdgeN.Provider value={N}>
+    <EdgeN.Provider value={basis}>
       {ready && hasZones ? (
         <Stale loading={loading}><div className="zone-chips" role="radiogroup" aria-label="구역">
           <button type="button" role="radio" aria-checked={zone === 'all'} className={`zone-chip${zone === 'all' ? ' is-on' : ''}`} onClick={() => setZone('all')}>
@@ -189,7 +188,8 @@ export default function DailyTagBoard({
       {error ? <p className="empty-line">{error} <button type="button" className="link-button" onClick={() => window.location.reload()}>다시 시도</button></p>
         : firstLoad ? <SkeletonRows />
         : (
-          <Stale loading={loading}><RankTable ariaLabel={ariaLabel} notes={notes} rows={rows} rowKey={t => t.tag} columns={columns} rowHeight={52}
+          // 8열은 960px 미만에서 태그 이름이 '판타/지'로 꺾이고 대표 작품이 잘렸다(768~900px, 2026-12-06 점검) — 그 폭부터 모바일 행.
+          <Stale loading={loading}><RankTable ariaLabel={ariaLabel} notes={notes} rows={rows} rowKey={t => t.tag} columns={columns} rowHeight={52} compactBelow={960}
             sort={sort} onSort={k => setSort(s => nextTagSort(s, k as TagSortKey))}
             {...(renderExpanded ? {
               expandedKey: openTag,

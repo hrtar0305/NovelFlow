@@ -1,3 +1,4 @@
+import { missingDateState } from '../utils/format';
 import { useCallback, useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { isValid, parseISO } from 'date-fns';
@@ -29,9 +30,21 @@ const NOTES = [
   { id: 'recent', content: <>최신 잔류 = 최신화 조회수 ÷ 30화 전 조회수</> },
 ];
 
+/** 수집 실패 행은 오류 원문 대신 '수집 실패 (ID)' — 상세 페이지는 직전 정상 기록을 보여 준다(2026-12-06). */
+const titleOf = (n: RankingNovel) => (n.failed ? `수집 실패 (${n.ID})` : n.Title || '(제목 없음)');
 const toShowcase = (n: RankingNovel, stat: ReactNode, jump: number | null = null): ShowcaseItem => ({
-  id: n.ID, href: `/novels/${n.ID}`, title: n.Title, cover: n.ThumbnailURL, author: n.AuthorName, rank: n.Ranking, stat, jump,
+  id: n.ID, href: `/novels/${n.ID}`, title: titleOf(n), cover: n.ThumbnailURL, author: n.AuthorName, rank: n.Ranking, stat, jump,
 });
+
+/** '500위 안 377편(성인작 제외)' — 순위 번호는 500까지인데 보이는 편수만 적으면 어긋나 보였다(태그 랭킹 머리말과 같은 꼴, 2026-12-06).
+ *  범위는 그날 가장 큰 순위 번호(500). 빈 순위는 숨긴 성인작이다(자리표시 행은 순위 · 점수가 있어 목록에 남는다). */
+const rankedLabel = (rows: RankingNovel[]) => {
+  const range = rows.reduce((m, n) => Math.max(m, n.Ranking || 0), 0);
+  if (!range) return '상위 500위';
+  return rows.length < range ? `상위 ${formatInt(range)}위 안 ${formatInt(rows.length)}편(성인작 제외)` : `상위 ${formatInt(range)}편`;
+};
+/** 작가 ID '0'(2025-07-20 이전 기록 · 수집 실패 행)은 작가 페이지가 없다 — 링크하면 '기록이 없습니다'로 갔다(공모전 표와 같은 규칙). */
+const hasAuthorPage = (n: RankingNovel) => n.AuthorID != null && String(n.AuthorID) !== '' && String(n.AuthorID) !== '0';
 
 export default function NovelRankingsPage() {
   const { date: dateParam } = useParams();
@@ -62,7 +75,7 @@ export default function NovelRankingsPage() {
     if (dates.size === 0) return;
     const latest = [...dates].sort().at(-1)!;
     if (!dateParam || !isValid(parseISO(dateParam)) || !dates.has(dateParam)) {
-      navigate(`/novels/rankings/${latest}${params.get('tag') ? `?tag=${encodeURIComponent(params.get('tag')!)}` : ''}`, { replace: true });
+      navigate(`/novels/rankings/${latest}${params.get('tag') ? `?tag=${encodeURIComponent(params.get('tag')!)}` : ''}`, { replace: true, state: missingDateState(dateParam) });
       return;
     }
     let cancelled = false;
@@ -99,6 +112,7 @@ export default function NovelRankingsPage() {
     return {
       top: byRank.slice(0, 5).map(n => toShowcase(n, <>점수 {formatInt(n.Score)}</>)),
       movers: movers.slice(0, 5).map(n => toShowcase(n, null, n.rank_change as number)),
+      hasCover: rows.some(n => n.ThumbnailURL),
     };
   }, [rows]);
 
@@ -113,14 +127,14 @@ export default function NovelRankingsPage() {
       render: n => (
         <span className="rank-titlecell">
           <span className="rank-cover"><NovelCover url={n.ThumbnailURL} title={n.Title} imageClassName="rank-cover__img" placeholder /></span>
-          <Link to={`/novels/${n.ID}`} className="rank-title" onClick={e => e.stopPropagation()}>{n.Title || '(제목 없음)'}</Link>
+          <Link to={`/novels/${n.ID}`} className={n.failed ? 'rank-title rank-title--muted' : 'rank-title'} onClick={e => e.stopPropagation()}>{titleOf(n)}</Link>
         </span>
       ) },
     // 볼드: 순위·제목·작가는 늘, 숫자 열은 지금 정렬 기준인 것만. 순위는 점수로 매기므로
     // 순위순(기본)일 때도 점수를 볼드로 둔다.
     { key: 'author', header: '작가', width: '92px',
-      // 좁은 열이라 긴 이름은 줄임표로 잘린다 — title로 전체 이름을 보인다.
-      render: n => n.AuthorID ? <Link to={`/authors/${n.AuthorID}`} className="rank-author" title={n.AuthorName} onClick={e => e.stopPropagation()}>{n.AuthorName}</Link> : <span className="rank-author" title={n.AuthorName}>{n.AuthorName || '(작자 미상)'}</span> },
+      // 좁은 열이라 긴 이름은 두 줄까지 글자 단위로 꺾이고 넘치면 잘린다(redesign.css .rank-table__td .rank-author) — title로 전체 이름을 보인다.
+      render: n => hasAuthorPage(n) ? <Link to={`/authors/${n.AuthorID}`} className="rank-author" title={n.AuthorName} onClick={e => e.stopPropagation()}>{n.AuthorName}</Link> : <span className="rank-author" title={n.AuthorName}>{n.failed ? '–' : n.AuthorName || '(작자 미상)'}</span> },
     { key: 'score', header: '점수', width: '76px', sortKey: 'Score', render: n => strongIf(['Score', 'Ranking'], formatInt(n.Score)) },
     { key: 'eps', header: '회차', width: '54px', sortKey: 'Eps', render: n => strongIf(['Eps'], formatInt(n.Eps)) },
     { key: 'ratio', header: '추천비', width: '62px', sortKey: 'like_to_view_ratio', render: n => strongIf(['like_to_view_ratio'], formatRatio(n.like_to_view_ratio, 2)) },
@@ -134,22 +148,24 @@ export default function NovelRankingsPage() {
       <div className="rank-mrow__rank"><span className={`rank-num${n.Ranking <= 3 ? ' is-top' : ''}`}>{n.Ranking}</span><ChangeMark value={n.rank_change} /></div>
       <span className="rank-cover"><NovelCover url={n.ThumbnailURL} title={n.Title} imageClassName="rank-cover__img" placeholder /></span>
       <div className="rank-mrow__main">
-        <Link to={`/novels/${n.ID}`} className="rank-title rank-title--wrap">{n.Title}</Link>
-        <p className="mrow-facts"><span>{n.AuthorName}</span><span>점수&nbsp;<b>{formatInt(n.Score)}</b></span><span>{formatInt(n.Eps)}화</span></p>
+        <Link to={`/novels/${n.ID}`} className={`rank-title rank-title--wrap${n.failed ? ' rank-title--muted' : ''}`}>{titleOf(n)}</Link>
+        <p className="mrow-facts">{n.failed ? null : <span>{n.AuthorName}</span>}<span>점수&nbsp;<b>{formatInt(n.Score)}</b></span>{n.Eps != null ? <span>{formatInt(n.Eps)}화</span> : null}</p>
         <p className="mrow-facts"><span>추천비&nbsp;<b>{formatRatio(n.like_to_view_ratio, 2)}</b></span><span>초반&nbsp;<b>{formatRatio(n.EarlyRetentionRate, 0)}</b></span><span>최신&nbsp;<b>{formatRatio(n.RecentRetentionRate, 0)}</b></span></p>
         <TagLinks tags={n.Tags} highlighted={hit} onSelect={onTag} />
       </div>
     </div>
   );
 
-  // 10열은 992px 미만에서 제목 칸이 남지 않는다 — 그 폭부터 모바일 행(RankTable compactBelow)으로 그린다.
+  // 10열은 1160px 미만에서 제목 칸이 남지 않는다 — 그 폭부터 모바일 행(RankTable compactBelow)으로 그린다. 992 로 두었더니
+  // 1000px 에서 제목 칸이 66px 라 4~8자만 보였다(1024 노트북 · iPad 가로, 2026-12-06 점검). 공모전 표도 1100 이다.
   return (
     <div className="page-shell novel-rankings-page">
       <PageTitle title="일간 랭킹"
         nav={<DateNav value={dateParam ?? null} availableDates={dates} onChange={d => navigate(`/novels/rankings/${d}`)} />}
-        meta={`매일 밤 9시 갱신 · 노벨피아 7일 조회순 상위 ${rows.length || 500}작품`} sourceLink />
+        meta={`매일 밤 9시 갱신 · 노벨피아 7일 조회순 ${rankedLabel(rows)}`} sourceLink />
 
-      {error || mobile ? null : rows.length > 0 ? <Stale loading={loading}><Showcase top={showcase.top} movers={showcase.movers} /></Stale>
+      {/* 표지를 받지 않던 날(2025 초)은 쇼케이스가 큰 회색 판 10장이 된다 — 표지가 하나도 없으면 그리지 않는다(2026-12-06). */}
+      {error || mobile ? null : rows.length > 0 ? (showcase.hasCover ? <Stale loading={loading}><Showcase top={showcase.top} movers={showcase.movers} /></Stale> : null)
         : loading ? <ShowcaseSkeleton /> : null}
 
       {/* 급상승·신규 진입 탭은 두지 않는다 — 변동 열 내림차순이 곧 NEW → 상승 폭 순이다. */}
@@ -160,9 +176,9 @@ export default function NovelRankingsPage() {
         {error ? <p className="empty-line">{error} <button type="button" className="link-button" onClick={() => window.location.reload()}>다시 시도</button></p>
           : loading && rows.length === 0 ? <SkeletonRows />
           : (
-            <Stale loading={loading}><RankTable ariaLabel="일간 랭킹" notes={NOTES} compactBelow={992} rowHeight={84} rows={sorted} rowKey={n => n.ID} columns={columns}
+            <Stale loading={loading}><RankTable ariaLabel="일간 랭킹" notes={NOTES} compactBelow={1160} rowHeight={84} rows={sorted} rowKey={n => n.ID} columns={columns}
               // 폰에서는 100위까지만 펼친다(공모전과 같게, 나머지는 '전체 보기' — 사용자 2026-10-19).
-              collapseAfter={mobile ? 100 : undefined}
+              collapseAfter={mobile ? 100 : undefined} countUnit="편"
               sort={sort} onSort={k => setSort(s => nextSort(s, k as SortKey))}
               expandedKey={openId}
               onToggleRow={n => setOpenId(id => (id === n.ID ? null : n.ID))}

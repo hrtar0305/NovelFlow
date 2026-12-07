@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type Rea
 import ChangeMark from '../ui/ChangeMark';
 import UploadCells from './UploadCells';
 import { formatDateKo, formatInt, formatMan, formatRatio } from '../../utils/format';
-import { rankTicks, signed, summarizeMetrics, type MetricPoint } from '../../utils/metricSeries';
+import { rankTicks, signed, signedMan, summarizeMetrics, type MetricPoint } from '../../utils/metricSeries';
 import { uploadSummary, type UploadDays, type UploadsState } from '../../utils/uploads';
 import { linePath } from '../../utils/sparkline';
 import { useIsMobile } from '../../hooks/useIsMobile';
@@ -175,7 +175,7 @@ export default function MetricsPanel({ points, kind, uploads, events }: Props) {
   type Row = { key: string; label: string; total: ReactNode; kind: 'bar' | 'upload' | 'line'; get: (p: MetricPoint) => number | null };
   const rows: Row[] = [
     { key: 'view', label: '조회 증가', total: summary?.d.view != null ? `+${formatMan(summary.d.view)}` : null, kind: 'bar', get: p => p.d?.view ?? null },
-    { key: 'like', label: '추천 증가', total: summary ? signed(summary.d.like) : null, kind: 'bar', get: p => p.d?.like ?? null },
+    { key: 'like', label: '추천 증가', total: summary ? signedMan(summary.d.like) : null, kind: 'bar', get: p => p.d?.like ?? null },
     ...(uploads ? [{ key: 'eps', label: '연재', total: uploadTotal, kind: 'upload' as const, get: (p: MetricPoint) => p.d?.eps ?? null }] : []),
     ...(kind === 'daily' ? [{ key: 'score', label: '점수', total: summary ? formatInt(lastScore) : null, kind: 'line' as const, get: (p: MetricPoint) => p.score }] : []),
   ];
@@ -286,8 +286,8 @@ export default function MetricsPanel({ points, kind, uploads, events }: Props) {
           ) : null}
           {/* 이름과 값은 한 덩어리 — 폰에서 '추천 / +26,315' 처럼 갈라지고 줄 끝에 | 가 남았다(2026-12-05). 끊김은 | 뒤(wbr)에서만. */}
           <span className="mx-sum__item">조회 <b>+{formatMan(summary.d.view)}</b></span>
-          <i>|</i><wbr /><span className="mx-sum__item">추천 <b>{signed(summary.d.like)}</b></span>
-          <i>|</i><wbr /><span className="mx-sum__item">선호 <b>{signed(summary.d.fav)}</b></span>
+          <i>|</i><wbr /><span className="mx-sum__item">추천 <b>{signedMan(summary.d.like)}</b></span>
+          <i>|</i><wbr /><span className="mx-sum__item">선호 <b>{signedMan(summary.d.fav)}</b></span>
           <i>|</i><wbr /><span className="mx-sum__item">회차 <b>{signed(summary.d.eps)}</b></span>
           <i>|</i><wbr /><span className="mx-sum__item">알람 <b>{signed(summary.d.alr)}</b></span>
           {summary.ratio != null ? <><i>|</i><wbr /><span className="mx-sum__item">기간 추천비 <b>{formatRatio(summary.ratio, 1)}</b></span></> : null}

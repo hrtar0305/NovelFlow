@@ -66,7 +66,7 @@ export default function NovelHeader({ details, current, backTo, byExtra, kicker,
     { label: '점수', value: formatInt(details.Score) },
     { label: '조회', value: formatMan(details.View) },
     { label: '추천', value: formatMan(details.Like) },
-    { label: '선호', value: formatInt(details.Fav) },
+    { label: '선호', value: formatMan(details.Fav) },   // 조회 · 추천과 같은 단위(공모전 상세도 만 단위, 2026-12-06)
     { label: '알람', value: formatInt(details.Alr) },
     ...(details.life_pick_rank != null ? [{ label: '인생픽', value: `${formatInt(details.life_pick_rank)}위` }] : []),
   ];
@@ -84,15 +84,15 @@ export default function NovelHeader({ details, current, backTo, byExtra, kicker,
           {kicker}
           <h1 className="detail-head__title">{details.Title || '(제목 없음)'}</h1>
           <p className="detail-head__by">
-            {details.AuthorID ? <Link to={`/authors/${details.AuthorID}`}>{details.AuthorName}</Link> : <span>{details.AuthorName}</span>}
+            {details.AuthorID && details.AuthorID !== '0' ? <Link to={`/authors/${details.AuthorID}`}>{details.AuthorName}</Link> : <span>{details.AuthorName}</span>}
             {byExtra ? <span className="detail-head__extra">{byExtra}</span> : null}
           </p>
           {facts.length ? (
-            <p className="detail-head__facts">
+            <p className="detail-head__facts"><span className="detail-head__facts-row">
               {facts.map((f, i) => (
                 <span key={`${f}-${i}`} className={i === 0 && details.serial_status ? `detail-head__status is-${STATUS_TONE[details.serial_status] ?? 'plain'}` : undefined}>{f}</span>
               ))}
-            </p>
+            </span></p>
           ) : null}
           {/* 태그는 독자가 작품을 볼 때 가장 먼저 확인하는 정보라 제목 바로 아래 무리에 둔다. */}
           {details.Tags && details.Tags.length > 0 ? (

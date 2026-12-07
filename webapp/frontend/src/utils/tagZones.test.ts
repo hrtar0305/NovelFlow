@@ -22,6 +22,11 @@ describe('zoneOf (하루 판정, 데일리 N=500)', () => {
     expect(z(20, 5).zone).toBeNull();     // 25%
     expect(z(4, 4).zone).toBeNull();      // 5편 미만
   });
+  it('보이는 작품 수가 오면 평균선 = 보이는 100위 안 ÷ 보이는 작품 수(성인작을 뺀 뒤, 2026-12-06)', () => {
+    const b = { ranked_total: 500, shown_total: 377, shown_top100: 85 };   // 22.5% · cut 23편
+    expect(zoneOf({ count: 100, top100: 21, ...b }).zone).toBe('saturated');   // 21% — 100/500(20%) 기준이면 대세였다
+    expect(zoneOf({ count: 23, top100: 6, ...b }).zone).toBe('mainstream');    // 23편부터 흔한 태그
+  });
   it('N 이 100 이하면 구역 없음', () => {
     expect(zoneOf({ count: 50, top100: 40, ranked_total: 90 }).zone).toBeNull();
     expect(zoneOf({ count: 50, top100: 40, ranked_total: 100 }).zone).toBeNull();

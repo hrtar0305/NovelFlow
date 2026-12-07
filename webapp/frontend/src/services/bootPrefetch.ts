@@ -2,7 +2,7 @@ import {
   getAnalysisReport, getAvailableDates, getContestAvailableDates, getContestDailyTagRankingsByDate, getContestDataByDate,
   getContestTagRankingsByDate, getNovelRankingsByDate, getTagRankingsByDate,
 } from './api';
-import { LATEST_CONTEST_YEAR, contestConfig } from '../utils/contest';
+import { LATEST_CONTEST_YEAR, contestConfig, isContestYear } from '../utils/contest';
 
 /**
  * 앱 코드가 돌자마자 그 주소의 데이터를 미리 부른다(2026-10-19). 예전 순서는 앱 코드 → 페이지 코드 → (화면이 뜬 뒤) 날짜 목록 → 데이터로
@@ -25,7 +25,7 @@ export function bootPlan(pathname: string, search: string): BootPlan | null {
   if (p === '/tags/rankings') return { kind: 'daily', page: 'tags', date: null };
   if ((m = p.match(new RegExp(`^/tags/rankings/${DATE}$`)))) return { kind: 'daily', page: 'tags', date: m[1] };
   if (p === '/contests') return { kind: 'contest', year: Number(LATEST_CONTEST_YEAR), page: 'novels', date: null };
-  if ((m = p.match(new RegExp(`^/contests/(\\d{4})(?:/tags/rankings)?(?:/${DATE})?$`)))) {
+  if ((m = p.match(new RegExp(`^/contests/(\\d{4})(?:/tags/rankings)?(?:/${DATE})?$`))) && isContestYear(m[1])) {
     return { kind: 'contest', year: Number(m[1]), page: p.includes('/tags/rankings') ? 'tags' : 'novels', date: m[2] ?? null };
   }
   if (p === '/trends') {

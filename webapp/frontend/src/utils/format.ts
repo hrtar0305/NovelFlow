@@ -23,3 +23,6 @@ export const formatDateKo = (iso: string): string => {
   const [, m, d] = iso.split('-');
   return `${Number(m)}월 ${Number(d)}일`;
 };
+
+/** 수집하지 않은 날짜 주소를 최신일로 옮길 때 navigate state — MissingDateNote 가 한 줄 알린다. 날짜 꼴이 아닌 값('recap' 등)은 알리지 않는다. */
+export const missingDateState = (asked: string | undefined) => (asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? { missingDate: asked } : undefined);

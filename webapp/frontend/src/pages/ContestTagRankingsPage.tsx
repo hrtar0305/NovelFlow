@@ -1,3 +1,4 @@
+import { missingDateState } from '../utils/format';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { isValid, parseISO } from 'date-fns';
@@ -7,7 +8,7 @@ import { getContestAvailableDates, getContestDailyTagRankingsByDate, getContestE
 import DailyTagBoard from '../components/tag/DailyTagBoard';
 import EntryTagBoard from '../components/tag/EntryTagBoard';
 import type { EntryTag } from '../utils/contestEntryTags';
-import type { DailyTag } from '../utils/tagZones';
+import { populationLabel, type DailyTag } from '../utils/tagZones';
 import ContestHeader from '../components/contest/ContestHeader';
 import RankTable, { type RankColumn } from '../components/ranking/RankTable';
 import Footnotes, { FootnoteRef } from '../components/ui/Footnotes';
@@ -77,7 +78,7 @@ function DailyContestTags() {
     if (dates.size === 0) return;
     if (!dateParam || !isValid(parseISO(dateParam)) || !dates.has(dateParam)) {
       // 쿼리(?pool=all)는 그대로 들고 간다 — params 를 의존성에 넣으면 보기 전환 때마다 이 판을 다시 받는다.
-      navigate(`/contests/${year}/tags/rankings/${[...dates].sort().at(-1)}${window.location.search}`, { replace: true });
+      navigate(`/contests/${year}/tags/rankings/${[...dates].sort().at(-1)}${window.location.search}`, { replace: true, state: missingDateState(dateParam) });
       return;
     }
     let cancelled = false;
@@ -113,7 +114,7 @@ function DailyContestTags() {
       <ContestHeader year={year} date={dateParam ?? null} availableDates={dates} view="tags"
         onDateChange={d => navigate(`/contests/${year}/tags/rankings/${d}`)}
         onYearChange={y => navigate(`/contests/${y}/tags/rankings`)}
-        meta={all ? `${cfg.schedule} · 참여작${entrants ? ` ${formatInt(entrants)}편` : ''}에 달린 태그` : `${cfg.schedule} · 일간 ${CONTEST_TAG_POOL}위 안 작품에 달린 태그`} />
+        meta={all ? `${cfg.schedule} · 참여작${entrants ? ` ${formatInt(entrants)}편` : ''}에 달린 태그` : `${cfg.schedule} · ${populationLabel(tags[0])}에 달린 태그`} />
       <div className="text-toggle contest-pool" role="radiogroup" aria-label="집계 대상">
         {[false, true].map(v => (
           <button key={String(v)} type="button" role="radio" aria-checked={all === v} className={all === v ? 'is-on' : undefined} onClick={() => pickPool(v)}>
@@ -167,7 +168,7 @@ function CumulativeContestTags() {
   useEffect(() => {
     if (dates.size === 0) return;
     if (!dateParam || !isValid(parseISO(dateParam)) || !dates.has(dateParam)) {
-      navigate(`/contests/${year}/tags/rankings/${[...dates].sort().at(-1)}`, { replace: true });
+      navigate(`/contests/${year}/tags/rankings/${[...dates].sort().at(-1)}`, { replace: true, state: missingDateState(dateParam) });
       return;
     }
     let cancelled = false;

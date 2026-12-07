@@ -20,6 +20,7 @@ export default function EntryTagBoard({ tags, loading, error, worksHref }: {
   const [open, setOpen] = useState<string | null>(null);
   const N = tags[0]?.entrants ?? 0;
   const pool = tags[0]?.pool ?? 500;
+  const inAll = tags[0]?.entered_total ?? pool;   // 전체 진입 편수 — 성인작을 빼면 pool(500)보다 적다
   const rows = useMemo(() => sortEntryTags(q ? tags.filter(t => t.tag.toLowerCase().includes(q.toLowerCase())) : tags, sort), [tags, q, sort]);
   const strongIf = (k: EntrySortKey, v: ReactNode) => (sort.key === k ? <b className="rank-strong">{v}</b> : v);
 
@@ -27,7 +28,7 @@ export default function EntryTagBoard({ tags, loading, error, worksHref }: {
     { id: 'e-count', content: `참여작 = 그날 참여작 ${formatInt(N)}편(삭제 제외) 중 이 태그를 단 작품 수. 2편 미만 태그는 제외.` },
     { id: 'e-share', content: `참여 비율 = 참여작 ÷ ${formatInt(N)}편.` },
     { id: 'e-in', content: `${pool}위 진입 = 이 태그 참여작 중 그날 일간 ${pool}위 안에 든 작품 수.` },
-    { id: 'e-rate', content: `진입률 = ${pool}위 진입 ÷ 참여작. 전체 ${N ? pct(pool / N) : ''} = ${pool} ÷ ${formatInt(N)}. 참여작 ${MIN_ENTRY}편 미만 태그는 생략.` },
+    { id: 'e-rate', content: `진입률 = ${pool}위 진입 ÷ 참여작. 전체 ${N ? pct(inAll / N) : ''} = ${formatInt(inAll)} ÷ ${formatInt(N)}(태그 구분 없이, 보이는 참여작 중 ${pool}위 안 비율). 참여작 ${MIN_ENTRY}편 미만 태그는 생략.` },
   ];
   const columns: RankColumn<EntryTag>[] = [
     { key: 'tag', header: '태그', width: 'minmax(0,1.4fr)', render: t => <span className="rank-title">{t.tag}</span> },

@@ -52,6 +52,9 @@ const Empty = ({ children }: { children: ReactNode }) => <p className="empty-lin
 /** 들어온 = 지금 있고 첫날 없던 작품, 빠진 = 첫날 있고 지금 없는 작품 — 같은 기준이라 두 수가 견줄 만하다(2026-10-07).
  *  어떤 태그가 뜨고 식었는지는 여기서 세지 않는다 — 작품 수 배수로 세던 '많이 달린 태그'가 인기 점수로 재는 태그 트렌드와
  *  반대로 말해 그쪽으로 넘겼다. */
+/** 목록이 잘렸으면 그 사실을 적는다 — '들어온 작품 99편'인데 15편만 보였다(2026-12-06). */
+const shownNote = (shown: number, total: number, order: string) => (shown < total ? `${order} 상위 ${formatInt(shown)}편` : order);
+
 export const FlowSection = ({ report }: { report: AnalysisReport }) => {
   const { entrants, leavers, totals, entrants_basis: b } = report;
   const list = (items: ReactNode[]) => <ol className="an-list">{items}</ol>;
@@ -70,7 +73,7 @@ export const FlowSection = ({ report }: { report: AnalysisReport }) => {
       ]}>
       <div className="an-split">
         <div>
-          <h3>새로 들어온 작품 <span className="an-h3-note">현재 순위순</span></h3>
+          <h3>새로 들어온 작품 <span className="an-h3-note">{shownNote(entrants.length, totals.entrants, '현재 순위순')}</span></h3>
           {entrants.length === 0 ? <Empty>이 기간에 새로 들어온 작품이 없습니다.</Empty> : list(entrants.map((n: ReportWork) => (
             <li key={n.id}>
               <span className="an-list__rank">{rankText(n.rank)}</span>
@@ -80,7 +83,7 @@ export const FlowSection = ({ report }: { report: AnalysisReport }) => {
           )))}
         </div>
         <div>
-          <h3>빠진 작품 <span className="an-h3-note">첫날 순위순</span></h3>
+          <h3>빠진 작품 <span className="an-h3-note">{shownNote(leavers.length, totals.leavers, '첫날 순위순')}</span></h3>
           {leavers.length === 0 ? <Empty>이 기간에 빠진 작품이 없습니다.</Empty> : list(leavers.map((n: ReportLeaver) => (
             <li key={n.id}>
               <span className="an-list__rank">{rankText(n.rank_at_start)}</span>
@@ -177,9 +180,10 @@ export const DiagnoseSection = ({ report }: { report: AnalysisReport }) => {
   const example = useMemo(() => works.reduce<DiagnoseWork | null>((a, w) => (w.band != null && (!a || w.avg_rank < a.avg_rank) ? w : a), null), [works]);
 
   const hits = useMemo(() => {
-    const t = q.trim();
+    const t = q.trim().toLowerCase();
     if (!t) return [];
-    return works.filter(w => (w.title ?? '').includes(t) || (w.author ?? '').includes(t)).slice(0, 8);
+    // 대소문자를 가리지 않는다 — 'sf' 로 'Sf 별겜의 …'를 못 찾았다(2026-12-06).
+    return works.filter(w => (w.title ?? '').toLowerCase().includes(t) || (w.author ?? '').toLowerCase().includes(t)).slice(0, 8);
   }, [q, works]);
   const target = useMemo(() => (pickedId === undefined ? example : works.find(w => w.id === pickedId) ?? null), [works, pickedId, example]);
   const peers = useMemo(() => (target?.band != null ? works.filter(w => w.band === target.band) : []), [works, target]);
@@ -197,10 +201,14 @@ export const DiagnoseSection = ({ report }: { report: AnalysisReport }) => {
 
   return (
     <Section id="an-diagnose" title="같은 순위대 작품과 비교"
-      nums={quartiles.map(qt => ({
-        label: qt.label,
-        value: <span className={target?.band != null && quartiles[target.band] === qt ? 'an-on' : undefined}>평균 {Math.max(1, Math.round(qt.min))}{qt.max ? `~${Math.round(qt.max)}위` : '위~'}</span>,
-      }))}
+      nums={quartiles.map((qt, i) => {
+        // 경계를 겹치지 않게 — 앞 구간의 끝 + 1 부터 적는다('1~123위 | 123~222위'로 같은 순위가 두 구간에 걸쳐 보였다, 2026-12-06).
+        const lo = i === 0 ? Math.max(1, Math.round(qt.min)) : Math.round(quartiles[i - 1].max ?? qt.min) + 1;
+        return {
+          label: qt.label,
+          value: <span className={target?.band != null && quartiles[target.band] === qt ? 'an-on' : undefined}>평균 {lo}{qt.max ? `~${Math.max(lo, Math.round(qt.max))}위` : '위~'}</span>,
+        };
+      })}
       defs={[
         ['순위대', '이 기간 목록을 평균 순위로 4등분한 구간'],
         ['순위대 내 위치', '같은 순위대에서 이 작품 이상인 작품의 비율'],
@@ -231,7 +239,7 @@ export const DiagnoseSection = ({ report }: { report: AnalysisReport }) => {
               rows={rows.map(r => ({ key: r.label, cells: [r.label, <b key="m">{r.mine}</b>, r.med, `상위 ${Math.max(1, Math.round(r.top * 100))}%`] }))} />
           )}
         </>
-      ) : null}
+      ) : <Empty>제목이나 작가로 작품을 찾으면 같은 순위대 작품들과 견줍니다.</Empty>}
     </Section>
   );
 };
@@ -257,7 +265,8 @@ export const TagSection = ({ report }: { report: AnalysisReport }) => (
     defs={[
       ['두 태그 배수', '함께 쓰인 작품 수가 우연히 겹칠 기댓값(두 태그 작품 수의 곱 ÷ 목록 편수)의 몇 배인지'],
       ['세 태그 배수', '그중 가장 강한 두 태그 짝보다 몇 배인지'],
-      ['뺀 짝', '거의 겹치는 짝(같은 뜻의 태그)'],
+      // 목록에 없는 것을 정의하지 않는다 — 화면 어디에도 '뺀 짝' 목록이 없었다(2026-12-06). 빼는 규칙만 적는다.
+      ['빼는 짝', '거의 겹쳐 같은 뜻으로 보이는 짝은 목록에 넣지 않음'],
     ]}>
     <div className="an-split">
       <div><h3>두 태그 <span className="an-h3-note">10편 이상</span></h3><Combos rows={report.tags.pairs} unit="기댓값 대비" date={report.end} /></div>

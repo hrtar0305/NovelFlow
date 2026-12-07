@@ -9,12 +9,15 @@ import Footnotes, { FootnoteRef } from '../components/ui/Footnotes';
 import RankTable, { type RankColumn } from '../components/ranking/RankTable';
 import TagRowExpand from '../components/tag/TagRowExpand';
 import { ZoneName } from '../components/tag/DailyTagBoard';
-import { sharePct, shareNoteText, zoneNoteText } from '../utils/tagZones';
+import { sharePct, shareNoteText, zoneNoteText, type ZoneBasis } from '../utils/tagZones';
 import DateRangePicker from '../components/novel/DateRangePicker';
-import { MIN_WORKS, SHARE_MIN_CHANGE, SPIKE_MIN_SHARE, buildTagTrends, crossesSampleChange, type TagEdge, type TagSeriesResponse, type TagTrend, type ZoneMove } from '../utils/tagTrends';
+import { MIN_WORKS, SHARE_MIN_CHANGE, SPIKE_MIN_SHARE, basisAt, buildTagTrends, crossesSampleChange, type TagEdge, type TagSeriesResponse, type TagTrend, type ZoneMove } from '../utils/tagTrends';
 
 /** 점유율 차이 → '+1.2%p'(0 은 부호 없이) */
 const pctp = (v: number) => { const r = Math.round(v * 1000) / 10; return r === 0 ? '0%p' : `${r > 0 ? '+' : '−'}${Math.abs(r).toFixed(1)}%p`; };
+/** 화면에 보이는 두 값(소수 첫째 자리 %)끼리의 차 — 원값 차를 반올림하면 '3.6% → 5.4% +1.7%p'처럼 표가 안 맞아 보였다(2026-12-06). */
+const r3 = (v: number) => Math.round(v * 1000) / 1000;
+const pctpShown = (from: number, to: number) => pctp(r3(to) - r3(from));
 import { formatDateKo, formatInt, formatRatio } from '../utils/format';
 
 /**
@@ -45,7 +48,7 @@ const EMPTY_TEXT: Record<Tab, string> = {
 // 각주는 탭마다 그 표의 열 순서대로, 값의 식 한 줄씩(태그 랭킹과 같은 글귀 — 2026-10-18).
 const SCORE_NOTE = "인기 점수 = 이 태그 작품들의 랭킹 점수 합 ÷ 그날 순위권 작품 전체의 랭킹 점수 합. 랭킹 점수는 노벨피아가 매긴 일간 랭킹 점수(랭킹 표의 '점수').";
 const BOTH_ENDS = `첫날과 마지막 날 모두 작품 ${MIN_WORKS}편 이상인 태그.`;
-const notesFor = (tab: Tab, N: number | null | undefined): { id: string; content: ReactNode }[] => {
+const notesFor = (tab: Tab, N: ZoneBasis | null | undefined): { id: string; content: ReactNode }[] => {
   switch (tab) {
     case 'risers':
     case 'fallers':
@@ -94,7 +97,8 @@ export default function TagTrendsPage() {
         if (ds.length) {
           const last = parseISO([...ds].sort().at(-1)!);
           setEndDate(last);
-          setStartDate(subDays(last, DEFAULT_DAYS - 1));
+          // N일 = 첫날과 마지막 날이 N일 떨어진 기간(수집일 N+1개) — 분석 페이지와 같은 정의. 예전엔 수집일 N개라 7일이 6일간의 변화였다(2026-12-06).
+          setStartDate(subDays(last, DEFAULT_DAYS));
         } else setLoading(false);
       })
       .catch(() => { setError('수집일 목록을 불러오지 못했습니다.'); setLoading(false); });
@@ -112,7 +116,10 @@ export default function TagTrendsPage() {
   // 사용자 지정 기간이 상한을 넘으면 부르지 않고 안내한다 — 부르면 400이 '불러오지 못했습니다'로만 보이고 다시 시도해도 같다.
   const tooLong = !!first && !!last && differenceInCalendarDays(parseISO(last), parseISO(first)) > MAX_SPAN_DAYS;
 
+  // 달력에서 시작일만 고른 동안(종료일 없음)은 직전 결과를 그대로 둔다 — 비우면 '오른 태그가 없습니다'라는 거짓 빈 상태가 떴다(2026-12-06).
+  const picking = startDate != null && endDate == null;
   useEffect(() => {
+    if (picking) return;
     if (tooLong) { setSeries(null); setError(null); setLoading(false); return; }
     if (!first || !last || first === last) { setSeries(null); if (hasDates) setLoading(false); return; }
     let cancelled = false;
@@ -125,17 +132,17 @@ export default function TagTrendsPage() {
       .catch(() => { if (!cancelled) { setSeries(null); setError('태그 데이터를 불러오지 못했습니다.'); } })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [first, last, hasDates, tooLong, retry]);
+  }, [first, last, hasDates, tooLong, retry, picking]);
 
   const lists = useMemo(() => buildTagTrends(series), [series]);
   const N = series?.ranked_total?.at(-1);
-  const notes = notesFor(tab, N);
+  const notes = notesFor(tab, series ? basisAt(series, series.dates.length - 1) : null);
   const ref = (id: string) => <FootnoteRef id={id} n={notes.findIndex(x => x.id === id) + 1} />;
 
   const pickRange = (n: number) => {
     if (!latest) return;
     setRangeDays(n);
-    setStartDate(subDays(latest, n - 1));
+    setStartDate(subDays(latest, n));
     setEndDate(latest);
   };
   const toggle = (tag: string) => setOpenTag(cur => (cur === tag ? null : tag));
@@ -161,7 +168,7 @@ export default function TagTrendsPage() {
   const trendCols: RankColumn<TagTrend>[] = [
     { key: 'tag', header: '태그', aside: eligAside, width: 'minmax(0,1.2fr)', render: t => tagCell(t.tag) },
     { key: 'score', header: '인기 점수', aside: scoreAside, width: 'minmax(140px,1fr)', render: t => shares(t.first.score, t.last.score) },
-    { key: 'chg', header: '변화', aside: ref('chg'), width: 'minmax(96px,0.8fr)', sortKey: 'share', render: t => strong(pctp(t.shareChange)) },
+    { key: 'chg', header: '변화', aside: ref('chg'), width: 'minmax(96px,0.8fr)', sortKey: 'share', render: t => strong(pctpShown(t.first.score, t.last.score)) },
     { key: 'count', header: '작품 수', width: 'minmax(104px,0.8fr)', sortKey: 'count', render: t => <>{formatInt(t.first.count)} → {formatInt(t.last.count)}</> },
   ];
   const spikeCols: RankColumn<TagTrend>[] = [
@@ -169,7 +176,7 @@ export default function TagTrendsPage() {
     { key: 'first', header: '첫날', aside: scoreAside, width: 'minmax(84px,0.7fr)', render: t => formatRatio(t.first.score) },
     { key: 'peak', header: '기간 최고', width: 'minmax(132px,0.9fr)', render: t => <>{formatRatio(t.peak.score)} <small className="rank-sub">{formatDateKo(t.peak.date)}</small></> },
     { key: 'last', header: '마지막 날', width: 'minmax(84px,0.7fr)', render: t => formatRatio(t.last.score) },
-    { key: 'spike', header: '치솟은 폭', aside: ref('spike'), width: 'minmax(96px,0.7fr)', render: t => strong(pctp(t.spike)) },
+    { key: 'spike', header: '치솟은 폭', aside: ref('spike'), width: 'minmax(96px,0.7fr)', render: t => strong(pctpShown(Math.max(t.first.score, t.last.score), t.peak.score)) },
   ];
   const edgeCols = (which: 'entered' | 'left'): RankColumn<TagEdge>[] => [
     { key: 'tag', header: '태그', aside: eligAside, width: 'minmax(0,1.2fr)', render: e => tagCell(e.tag) },
@@ -198,11 +205,11 @@ export default function TagTrendsPage() {
         return <RankTable<TagTrend> {...common} ariaLabel={TAB_LABEL[tab]} rows={sorted(lists[tab], tab === 'risers')} columns={trendCols}
           sort={sort} onSort={onSort}
           onToggleRow={t => toggle(t.tag)} renderExpanded={t => expand(t.tag)}
-          renderMobileRow={t => trendRow(t, <><span>인기&nbsp;{shares(t.first.score, t.last.score)}&nbsp;<b>{pctp(t.shareChange)}</b></span><span>작품&nbsp;{t.first.count}&nbsp;→ {t.last.count}</span></>)} />;
+          renderMobileRow={t => trendRow(t, <><span>인기&nbsp;{shares(t.first.score, t.last.score)}&nbsp;<b>{pctpShown(t.first.score, t.last.score)}</b></span><span>작품&nbsp;{t.first.count}&nbsp;→ {t.last.count}</span></>)} />;
       case 'spikes':
         return <RankTable<TagTrend> {...common} ariaLabel={TAB_LABEL[tab]} rows={lists.spikes} columns={spikeCols}
           onToggleRow={t => toggle(t.tag)} renderExpanded={t => expand(t.tag)}
-          renderMobileRow={t => trendRow(t, <><span>{formatRatio(t.first.score)} → 최고&nbsp;{formatRatio(t.peak.score)}({formatDateKo(t.peak.date)}) → {formatRatio(t.last.score)}</span><span><b>{pctp(t.spike)}</b></span></>)} />;
+          renderMobileRow={t => trendRow(t, <><span>{formatRatio(t.first.score)} → 최고&nbsp;{formatRatio(t.peak.score)}({formatDateKo(t.peak.date)}) → {formatRatio(t.last.score)}</span><span><b>{pctpShown(Math.max(t.first.score, t.last.score), t.peak.score)}</b></span></>)} />;
       case 'zones':
         return <RankTable<ZoneMove> {...common} ariaLabel={TAB_LABEL[tab]} rows={lists.zones} columns={zoneCols}
           onToggleRow={m => toggle(m.tag)} renderExpanded={m => expand(m.tag)}
@@ -238,7 +245,7 @@ export default function TagTrendsPage() {
           { to: '/tags/rankings', label: '오늘', on: false },
           { to: '/tags/trends', label: '기간 트렌드', on: true },
         ]} />}
-        meta={first && last && first !== last ? `수집일 ${windowDates.length}일` : '\u00a0'} />
+        meta={picking ? '종료일을 고르세요' : first && last && first !== last ? `수집일 ${windowDates.length}일` : '\u00a0'} />
 
       {first && last && crossesSampleChange(first, last) ? (
         <p className="period-warn">2025년 7월 21일에 수집 범위가 300편에서 500편으로 바뀌어 이 기간의 작품 수는 비교할 수 없습니다(인기 점수는 비율이라 비교할 수 있습니다).</p>

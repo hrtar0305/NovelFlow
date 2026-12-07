@@ -12,7 +12,7 @@
  *  - 구역 이동: 첫날과 마지막 날의 구역(태그 랭킹과 같은 판정, tagZones.zoneOf)이 다른 태그. 어느 쪽이든 '경계'면 뺀다(2026-10-18).
  *  - 위 요약 줄(평균 순위 이동 · 순서 일치도)은 없앴다 — 시점과 무관하게 기간 길이로 거의 정해졌다(7일 5계단 · 0.91, 30일 9계단 · 0.83).
  */
-import { DAILY_RULES, MIN_WORKS, zoneOf, type ZoneKey } from './tagZones';
+import { DAILY_RULES, MIN_WORKS, zoneOf, type ZoneBasis, type ZoneKey } from './tagZones';
 
 export { MIN_WORKS };
 /** 뜬·식은 태그의 최소 변화(0.2%p). 7일 창에서 24·28개, 30일 창에서 38·38개(2026-10-07 실측) */
@@ -26,9 +26,16 @@ export type TagSeriesResponse = {
   dates: string[];
   /** score = 그날 인기 점수(점유율 0~1), top = 100위 안 작품 수 */
   tags: Record<string, { rank: (number | null)[]; count: (number | null)[]; score: (number | null)[]; top?: (number | null)[] }>;
-  /** 날짜별 순위 작품 수 N(구역 판정의 기준). 없는 응답이면 구역을 판정하지 않는다. */
+  /** 날짜별 순위 범위 N. 없는 응답이면 구역을 판정하지 않는다. */
   ranked_total?: (number | null)[];
+  /** 날짜별 보이는 작품 수 · 그중 100위 안(구역 평균선 재료, 성인작을 뺀 뒤 — 2026-12-06) */
+  shown_total?: (number | null)[];
+  shown_top100?: (number | null)[];
 };
+
+/** i 번째 날의 구역 기준(태그 랭킹의 행과 같은 모양) */
+export const basisAt = (s: TagSeriesResponse, i: number): ZoneBasis =>
+  ({ ranked_total: s.ranked_total?.[i], shown_total: s.shown_total?.[i], shown_top100: s.shown_top100?.[i] });
 
 export type TrendPoint = { date: string; rank: number; count: number; score: number };
 
@@ -65,15 +72,15 @@ export const crossesSampleChange = (first: string, last: string) => first <= SAM
 function zoneMoves(series: TagSeriesResponse, lastIdx: number): ZoneMove[] {
   const N = series.ranked_total;
   if (!N || N[0] == null || N[lastIdx] == null) return [];
-  const end = (count: number | null, top: number | null | undefined, n: number) => {
-    const z = zoneOf({ count: count ?? 0, top100: top ?? null, ranked_total: n }, DAILY_RULES);
+  const end = (count: number | null, top: number | null | undefined, i: number) => {
+    const z = zoneOf({ count: count ?? 0, top100: top ?? null, ...basisAt(series, i) }, DAILY_RULES);
     return { ...z, count: count ?? 0, top: top ?? 0 };
   };
   const out: ZoneMove[] = [];
   for (const [tag, s] of Object.entries(series.tags)) {
     if (s.rank[0] == null || s.rank[lastIdx] == null) continue;
-    const a = end(s.count[0], s.top?.[0], N[0]!);
-    const b = end(s.count[lastIdx], s.top?.[lastIdx], N[lastIdx]!);
+    const a = end(s.count[0], s.top?.[0], 0);
+    const b = end(s.count[lastIdx], s.top?.[lastIdx], lastIdx);
     if (a.zone === b.zone || a.edge || b.edge) continue;
     out.push({ tag, from: a.zone, to: b.zone, first: { count: a.count, top: a.top }, last: { count: b.count, top: b.top }, lastRank: s.rank[lastIdx]! });
   }
