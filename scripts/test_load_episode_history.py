@@ -13,6 +13,7 @@ class T(unittest.TestCase):
         self.assertTrue(it['Complete'])
         self.assertEqual(it['OldestDate'], '2025-12-24')
         self.assertEqual(it['CheckedCount'], 2)
+        self.assertEqual(it['Scheduled'], rec['scheduled'])
         self.assertEqual(it['Version'], 1)
 
     def test_empty_status_is_empty_complete_item(self):
