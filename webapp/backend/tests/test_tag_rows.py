@@ -1,5 +1,6 @@
 """태그 랭킹 하루 판정(DECISIONS 2026-10-06) — `cd webapp/backend && ../../venv/bin/python -m unittest discover tests`."""
-import os, sys, unittest
+import math, os, sys, unittest
+from unittest import mock
 os.environ.setdefault('AWS_DEFAULT_REGION', 'ap-northeast-2')
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'api'))
 import main as M
@@ -32,20 +33,37 @@ class OneDayRows(unittest.TestCase):
 
 
 class BlockedSubtraction(unittest.TestCase):
+    """`_tag_stats_without_blocked` — 목적은 점수 정확도가 아니라 목록에서 성인작 태그 이름을 없애는 것(CLAUDE.md)."""
+    def subtract(self, blocked, rows, scores, counts, top, ssum=None, stot=None):
+        with mock.patch.multiple(M, HIDE_ADULT_CONTENT=True, _adult_blocklist=mock.Mock(return_value=frozenset(blocked))):
+            return M._tag_stats_without_blocked('2026-10-05', scores, counts, top, rows, ssum, stot)
+
     def test_blocked_subtraction_includes_total(self):
-        old, old_bl = M.HIDE_ADULT_CONTENT, M._adult_blocklist
-        M.HIDE_ADULT_CONTENT, M._adult_blocklist = True, (lambda: frozenset())
-        try:
-            rows = [{'ID': '1', 'Ranking': 5, 'Score': 400, 'Tags': ['a'], 'IsAdult': True}]
-            _, counts, top, ssum, stot = M._tag_stats_without_blocked('2026-10-05', {'a': 2.0}, {'a': 3}, {'a': 1}, rows,
-                                                                       {'a': 900}, 2000)
-            self.assertEqual((counts['a'], top['a'], ssum['a'], stot), (2, 0, 500, 1600))
-        finally:
-            M.HIDE_ADULT_CONTENT, M._adult_blocklist = old, old_bl
+        rows = [{'ID': '1', 'Ranking': 5, 'Score': 400, 'Tags': ['a'], 'IsAdult': True}]
+        _, counts, top, ssum, stot = self.subtract((), rows, {'a': 2.0}, {'a': 3}, {'a': 1}, {'a': 900}, 2000)
+        self.assertEqual((counts['a'], top['a'], ssum['a'], stot), (2, 0, 500, 1600))
 
+    def test_blocklist_union_is_adult(self):
+        # 판정은 ADULT_BLOCKLIST ∪ IsAdult — 목록에만 있는 작품(IsAdult 없음)도, 그날 관측만 있는 작품도 뺀다.
+        rows = [{'ID': '7', 'Ranking': 5, 'Score': 400, 'Tags': ['a']},                    # 차단 목록에만 있음
+                {'ID': '8', 'Ranking': 10, 'Score': 100, 'Tags': ['a'], 'IsAdult': True},  # 그날 관측만
+                {'ID': '9', 'Ranking': 3, 'Score': 1000, 'Tags': ['a']}]                   # 일반작 — 빼지 않는다
+        scores, counts, top, ssum, stot = self.subtract({'7'}, rows, {'a': 2.0}, {'a': 5}, {'a': 3}, {'a': 2000}, 3000)
+        self.assertEqual((counts['a'], top['a'], ssum['a'], stot), (3, 1, 1500, 2500))
+        self.assertAlmostEqual(scores['a'], 2.0 - 1 / math.log(6) - 1 / math.log(11))
 
-if __name__ == '__main__':
-    unittest.main()
+    def test_adult_only_tag_disappears_everywhere(self):
+        # 성인작에만 달린 태그(개수 1 → 0)는 모든 맵에서 지운다 — 기간 집계는 scores 키를 그대로 돈다.
+        rows = [{'ID': '1', 'Ranking': 5, 'Score': 400, 'Tags': ['a', 'x'], 'IsAdult': True}]
+        out = self.subtract((), rows, {'a': 2.0, 'x': 0.5}, {'a': 3, 'x': 1}, {'a': 1, 'x': 1}, {'a': 900, 'x': 400}, 2000)
+        for m in out[:4]:
+            self.assertNotIn('x', m)
+            self.assertIn('a', m)
+
+    def test_rank_outside_top100_keeps_top100(self):
+        rows = [{'ID': '1', 'Ranking': 150, 'Score': 10, 'Tags': ['a'], 'IsAdult': True}]
+        _, counts, top, _, _ = self.subtract((), rows, {'a': 2.0}, {'a': 3}, {'a': 2})
+        self.assertEqual((counts['a'], top['a']), (2, 2))
 
 
 class TopNovel(unittest.TestCase):
@@ -77,6 +95,12 @@ class ContestPoolRows(unittest.TestCase):
         self.assertAlmostEqual(by['하렘']['score_share'], 1.0)            # (900 + 100) ÷ 1000 — 500위 밖 5 는 분모에도 없다
         self.assertEqual(by['하렘']['top_novel'], {'id': '1', 'title': 'A', 'rank': 1})
 
+    def test_rank_equal_to_pool_is_counted(self):
+        items = [{'ID': '1', 'DailyRank': 1, 'ViewDelta': 10, 'Tags': ['a']},
+                 {'ID': '2', 'DailyRank': 500, 'ViewDelta': 10, 'Tags': ['a']}]   # 정확히 500위도 '500위 안'
+        rows = M._contest_pool_tag_rows(items, pool=500)
+        self.assertEqual([(r['tag'], r['count'], r['ranked_total']) for r in rows], [('a', 2, 2)])
+
     def test_no_ranked_items(self):
         self.assertEqual(M._contest_pool_tag_rows([{'ID': '1', 'DailyRank': None, 'Tags': ['a', 'b']}], pool=500), [])
 
@@ -93,3 +117,7 @@ class ContestEntryRows(unittest.TestCase):
         rows = M._contest_entry_tag_rows(items, pool=500)
         self.assertEqual([(r['tag'], r['count'], r['entered'], r['entrants']) for r in rows],
                          [('판타지', 3, 1, 3), ('하렘', 2, 1, 3)])   # 참여작 순, '단독'(1편)은 뺀다
+
+
+if __name__ == '__main__':
+    unittest.main()

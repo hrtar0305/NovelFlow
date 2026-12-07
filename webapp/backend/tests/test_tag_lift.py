@@ -19,6 +19,10 @@ class ContestLift(unittest.TestCase):
     def test_daily_rule_unchanged(self):
         self.assertAlmostEqual(M._compute_local_lift(1, 5), (1 / 100) / (4 / 400))
 
+    def test_all_in_top100_smooths_rest_to_one(self):
+        # 전부 100위 안이면 나머지가 0편 — 0 으로 나누지 않고 1편으로 스무딩한다: (5/100) ÷ (1/400) = 20.
+        self.assertAlmostEqual(M._compute_local_lift(5, 5), 20.0)
+
 
 if __name__ == '__main__':
     unittest.main()
