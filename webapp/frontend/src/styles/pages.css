@@ -144,10 +144,10 @@
 
 /* 쇼케이스 칩(2026-09-28 개편, 08-30 '강조 수준 맞춤'을 대체): 순위 칩은 검정 반투명 + 흰 글자,
    상승 칩은 빨강 + 흰 글자(▲135). 한국 차트 관례대로 상승이 빨강이라 두 그룹이 다른 것을
-   말한다는 구분이 색으로 남는다. 표지 위라 테마 토큰이 아니라 고정값을 쓴다. */
+   말한다는 구분이 색으로 남는다. 표지 위라 테마마다 바뀌는 토큰이 아니라 테마 무관 토큰을 쓴다. */
 .novel-rankings-page .ranking-showcase-top-grid .media-rank-card__rank {
-  background: rgba(10, 11, 14, 0.66);
-  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(var(--np-scrim-rgb), 0.66);
+  border-color: rgba(var(--np-on-image-rgb), 0.14);
   color: var(--np-on-image);
   font-size: 0.8125rem !important;
 }
@@ -300,12 +300,12 @@
 [data-theme="dark"] .react-datepicker__quarter-text--disabled,
 [data-theme="dark"] .react-datepicker__year-text--disabled {
   background-color: transparent !important;
-  color: rgba(161, 161, 170, 0.34) !important;
+  color: var(--np-date-disabled) !important;
   box-shadow: none !important;
 }
 
 [data-theme="dark"] .react-datepicker__day--outside-month.react-datepicker__day--disabled {
-  color: rgba(161, 161, 170, 0.34) !important;
+  color: var(--np-date-disabled) !important;
   opacity: 0.28 !important;
 }
 
@@ -528,15 +528,15 @@
 .media-rank-card--poster .novel-cover-mask__reveal {
   gap: 0;
   padding: 0.34rem;
-  border-color: rgba(255, 255, 255, 0.2);
-  background: rgba(10, 11, 14, 0.62);
-  color: rgba(242, 245, 255, 0.9);
+  border-color: rgba(var(--np-on-image-rgb), 0.2);
+  background: rgba(var(--np-scrim-rgb), 0.62);
+  color: var(--np-on-image-dim);
 }
 
 .media-rank-card--poster:hover .novel-cover-mask__reveal,
 .media-rank-card--poster .novel-cover-mask__reveal:focus-visible {
-  border-color: rgba(255, 255, 255, 0.42);
-  background: rgba(10, 11, 14, 0.88);
+  border-color: rgba(var(--np-on-image-rgb), 0.42);
+  background: rgba(var(--np-scrim-rgb), 0.88);
   color: var(--np-on-image);
 }
 
@@ -555,10 +555,10 @@
 /* 이전 순위와 현재 순위의 차이가 한눈에 보여야 한다. 알파 차이만으로는
    구분이 약해서 밝기·굵기·취소선 진하기를 함께 벌린다. */
 .rank-move__from {
-  color: rgba(247, 248, 251, 0.46);
+  color: var(--np-rank-from);
   font-weight: 500;
   text-decoration: line-through;
-  text-decoration-color: rgba(247, 248, 251, 0.72);
+  text-decoration-color: var(--np-rank-from-line);
   text-decoration-thickness: 1.5px;
 }
 

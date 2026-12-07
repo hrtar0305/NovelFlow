@@ -3,6 +3,7 @@ import os
 import sys
 import unittest
 from datetime import date
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import usage_watch as U
@@ -32,6 +33,17 @@ class Judge(unittest.TestCase):
         self.assertEqual(n['level'], 'warn')
         self.assertTrue(any('b' in line for line in n['lines']))
 
+
+    def test_spend_looks_up_account_id_when_not_set(self):
+        # 계정 ID 는 코드에 박지 않는다 — 환경 변수가 없으면 STS 로 조회해 예산 조회에 쓴다.
+        budget = {'Budget': {'BudgetLimit': {'Amount': '5'}, 'CalculatedSpend': {'ActualSpend': {'Amount': '1.5'}}}}
+        clients = {'sts': mock.Mock(**{'get_caller_identity.return_value': {'Account': '111122223333'}}),
+                   'budgets': mock.Mock(**{'describe_budget.return_value': budget})}
+        with mock.patch.object(U, 'ACCOUNT_ID', None), \
+             mock.patch.dict(sys.modules, {'boto3': mock.Mock(client=lambda name, **_: clients[name])}):   # CI 의 utils 에는 boto3 가 없다
+            meters = U.spend(date(2026, 10, 18))
+        clients['budgets'].describe_budget.assert_called_once_with(AccountId='111122223333', BudgetName=U.BUDGET_NAME)
+        self.assertEqual((meters[0].used, meters[0].limit), (1.5, 5.0))
 
     def test_money_format(self):
         self.assertEqual(U._fmt(1.072, '$'), '$1.07')
