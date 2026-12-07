@@ -410,7 +410,7 @@ html { scrollbar-color: var(--np-border-strong) var(--np-canvas); }
 .rank-title--muted { color: var(--np-text-faint); font-weight: 500; }
 .contest-award-poster .media-rank-card__rank.contest-award-chip {
   display: inline-flex; align-items: center; height: auto; min-width: 0; padding: 3px 7px 2px; border: 0; border-radius: 3px;
-  background-color: rgba(10, 11, 14, 0.82); color: var(--np-on-image); font-size: 0.75rem; font-weight: 800; line-height: 1.25; letter-spacing: 0.01em;
+  background-color: rgba(var(--np-scrim-rgb), 0.82); color: var(--np-on-image); font-size: 0.75rem; font-weight: 800; line-height: 1.25; letter-spacing: 0.01em;
 }
 /* 수상 칩: 표의 머리말(AwardText)과 같은 꼴 — 대상 · 최우수상은 코랄 채움, 나머지 상은 어두운 칩에 코랄 글자, 본선은 흰 글자(2026-12-06). */
 .contest-award-poster .media-rank-card__rank.contest-award-chip--grand,

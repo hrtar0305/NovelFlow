@@ -243,7 +243,6 @@ CloudFront
 | GET | `/api/trends/tags/series/{start}/{end}` | 기간 태그 시계열(태그 트렌드) |
 | GET | `/api/analysis/report/{days}` | 분석 리포트(7/30/90일) |
 | GET | `/api/authors/{author_id}` | 작가 작품 목록 |
-| GET | `/api/trends/tags/analysis/{start}/{end}` | 옛 태그 트렌드 2×2 분석 — 운영 main 프론트용, 개편 프론트 배포 뒤 삭제 |
 
 **공모전** (`{year}`는 현재 2025만 지원)
 

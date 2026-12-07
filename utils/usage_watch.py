@@ -33,7 +33,7 @@ ALGOLIA_SEARCH_LIMIT = int(os.environ.get('ALGOLIA_SEARCH_LIMIT', '10000'))
 ALGOLIA_RECORD_LIMIT = int(os.environ.get('ALGOLIA_RECORD_LIMIT', '50000'))
 FREE_TIER_WARN = 0.8
 BUDGET_NAME = os.environ.get('BUDGET_NAME', 'NP-Trend-Monthly-Cost')
-ACCOUNT_ID = os.environ.get('ACCOUNT_ID', '012178037152')
+ACCOUNT_ID = os.environ.get('ACCOUNT_ID')   # 없으면 실행 때 STS 로 조회한다 — 공개 리포라 박지 않는다(contests/2026/deploy.sh 와 같은 원칙)
 
 
 @dataclass
@@ -155,7 +155,8 @@ def algolia(today: date) -> list[Meter]:
 def spend(today: date) -> list[Meter]:
     """이번 달 실제 지출과 월말 예상 — 예산의 계산값(무료 조회). 예산 금액을 한도로 둔다."""
     import boto3
-    b = boto3.client('budgets', region_name='us-east-1').describe_budget(AccountId=ACCOUNT_ID, BudgetName=BUDGET_NAME)['Budget']
+    account = ACCOUNT_ID or boto3.client('sts').get_caller_identity()['Account']   # GetCallerIdentity 는 권한이 필요 없다
+    b = boto3.client('budgets', region_name='us-east-1').describe_budget(AccountId=account, BudgetName=BUDGET_NAME)['Budget']
     calc = b.get('CalculatedSpend', {})
     actual = float(calc.get('ActualSpend', {}).get('Amount', 0))
     forecast = calc.get('ForecastedSpend', {}).get('Amount')

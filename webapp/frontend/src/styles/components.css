@@ -169,8 +169,8 @@
   height: 1.65rem;
   padding: 0 0.5rem;
   border-radius: 13px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background-color: rgba(10, 11, 14, 0.66);
+  border: 1px solid rgba(var(--np-on-image-rgb), 0.14);
+  background-color: rgba(var(--np-scrim-rgb), 0.66);
   color: var(--np-on-image-soft);
   font-size: 0.8125rem;
   font-weight: 800;
@@ -302,8 +302,8 @@
   /* 해제 버튼은 우측 상단 — 하단 제목·좌측 상단 순위 배지와 겹치지 않는 자리 */
   top: 0.5rem;
   right: 0.5rem;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  background: rgba(10, 11, 14, 0.72);
+  border: 1px solid rgba(var(--np-on-image-rgb), 0.28);
+  background: rgba(var(--np-scrim-rgb), 0.72);
   color: var(--np-on-image);
   cursor: pointer;
   backdrop-filter: blur(2px);
@@ -311,12 +311,12 @@
 }
 
 .novel-cover-mask__reveal:hover {
-  background: rgba(10, 11, 14, 0.9);
-  border-color: rgba(255, 255, 255, 0.45);
+  background: rgba(var(--np-scrim-rgb), 0.9);
+  border-color: rgba(var(--np-on-image-rgb), 0.45);
 }
 
 .novel-cover-mask__reveal:focus-visible {
-  outline: 2px solid rgba(140, 185, 255, 0.95);
+  outline: 2px solid var(--np-focus-ring);
   outline-offset: 2px;
 }
 
