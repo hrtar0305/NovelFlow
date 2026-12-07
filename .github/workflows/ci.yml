@@ -51,6 +51,19 @@ jobs:
             start: .
           - dir: utils
             start: .
+          # 공모전 폴더는 boto3 를 Lambda 런타임에 기대어 requirements 에 적지 않았다.
+          - dir: contests/2026/contest_detail_parser
+            req: requirements.txt
+            extra: boto3
+            start: .
+          - dir: contests/2026/contest_id_collector
+            req: requirements.txt
+            extra: boto3
+            start: .
+          - dir: contests/2025/contest_detail_parser
+            req: requirements.txt
+            extra: boto3
+            start: .
     name: python (${{ matrix.dir }})
     defaults:
       run:
@@ -61,7 +74,7 @@ jobs:
         with:
           python-version: '3.13'   # Lambda 런타임과 같은 판
       - if: matrix.req
-        run: pip install -r ${{ matrix.req }}
+        run: pip install -r ${{ matrix.req }} ${{ matrix.extra }}
       - run: python -m unittest discover -s ${{ matrix.start }} -p 'test_*.py'
         env:
           AWS_DEFAULT_REGION: ap-northeast-2
