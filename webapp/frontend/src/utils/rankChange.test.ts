@@ -9,6 +9,7 @@ describe('describeRankChange', () => {
   it('기록 없음은 변동 없음과 다르다', () => {
     expect(describeRankChange(undefined)).toEqual({ kind: 'none', text: '', label: '비교할 전일 기록 없음' });
     expect(describeRankChange(null).kind).toBe('none');
+    expect(describeRankChange(Number.NaN).kind).toBe('none');
   });
   it('큰 수는 쉼표', () => expect(describeRankChange(1200).text).toBe('▲1,200'));
 });

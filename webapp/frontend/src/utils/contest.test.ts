@@ -44,6 +44,14 @@ describe('phaseRows — 공모전 구간별 표', () => {
     expect(r[2]).toMatchObject({ view: 40, like: 4, best: 7, end: '2026-10-07' });
     expect(r[2].up).toMatchObject({ days: 2, uploaded: 2 });
   });
+  it('last 와 같은 날 시작하는 구간은 넣고, 끝이 last 뒤인 구간은 last 에서 끊는다', () => {
+    const same = phaseRows(points, up, phases, '2026-10-09');
+    expect(same.map(x => x.label)).toEqual(['A', 'B', 'C', 'D']);
+    expect(same[3]).toMatchObject({ start: '2026-10-09', end: '2026-10-09' });
+    const cut = phaseRows(points, up, phases, '2026-10-04');
+    expect(cut.map(x => x.label)).toEqual(['A', 'B']);
+    expect(cut[1]).toMatchObject({ end: '2026-10-04', view: 50, like: 8 });   // 10-05(+60)는 넣지 않는다
+  });
   it('연재 기록을 받는 중이면 up 은 null', () => {
     expect(phaseRows(points, 'loading', phases, '2026-10-07')[0].up).toBeNull();
   });

@@ -16,4 +16,11 @@ describe('loadingSignal (전역 로딩 막대의 재료)', () => {
     expect(seen).toEqual([1, 2, 1, 0]);
     off();
   });
+  it('구독을 끊으면 더는 부르지 않는다', async () => {
+    const seen: number[] = [];
+    const off = subscribePending(n => seen.push(n));
+    off();
+    await trackPending(Promise.resolve());
+    expect(seen).toEqual([]);
+  });
 });
