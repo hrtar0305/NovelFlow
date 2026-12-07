@@ -34,6 +34,11 @@ describe('describeCurrentRank', () => {
     expect(describeCurrentRank({ detailDate: '2026-09-12', detailRank: 45, latestDate: '2026-09-27', series }))
       .toEqual({ kind: 'out', lastDate: '2026-09-12', lastRank: 45 });
   });
+  it('최신 수집일을 아직 모르면(날짜 목록 받는 중) 순위권 밖으로 단정하지 않는다', () => {
+    expect(describeCurrentRank({ detailDate: '2026-09-27', detailRank: 8, latestDate: undefined, series }))
+      .toEqual({ kind: 'ranked', rank: 8, change: -1 });
+    expect(describeCurrentRank({ detailDate: '2026-09-27', detailRank: 8, latestDate: null, series }).kind).toBe('ranked');
+  });
   it('정보가 없으면 unknown', () => {
     expect(describeCurrentRank({ detailDate: null, detailRank: null, latestDate: '2026-09-27', series: [] })).toEqual({ kind: 'unknown' });
   });

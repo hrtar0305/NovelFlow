@@ -7,6 +7,7 @@ describe('contestEntryTags (전체 참여작 태그)', () => {
   it('진입률 = 500위 진입 ÷ 참여작, 참여작 10편 미만은 null', () => {
     expect(entryRate(t('a', 100, 17))).toBeCloseTo(0.17);
     expect(entryRate(t('b', 9, 5))).toBeNull();
+    expect(entryRate(t('c', 10, 3))).toBeCloseTo(0.3);   // 정확히 10편은 낸다
   });
   it('진입률 정렬에서 10편 미만 태그는 끝 — 2편 중 1편(50%)이 맨 위를 차지하지 않게', () => {
     const rows = [t('big', 3034, 258), t('tiny', 2, 1), t('mid', 40, 13)];

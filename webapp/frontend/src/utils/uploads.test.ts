@@ -23,4 +23,8 @@ describe('uploadSummary', () => {
     expect(uploadSummary({ '2026-10-01': 'before', '2026-10-02': 'before', '2026-10-03': 1 })).toEqual({ days: 3, uploaded: 1, episodes: 1, unknown: 0, known: 1 });
     expect(uploadSummary({})).toEqual({ days: 0, uploaded: 0, episodes: 0, unknown: 0, known: 0 });
   });
+  it('episodes 는 올린 날 수가 아니라 화 수 합 — 하루 3화 올린 날은 3', () => {
+    expect(uploadSummary({ '2026-10-01': 3, '2026-10-02': 0, '2026-10-03': 1, '2026-10-04': null }))
+      .toEqual({ days: 4, uploaded: 2, episodes: 4, unknown: 1, known: 3 });
+  });
 });

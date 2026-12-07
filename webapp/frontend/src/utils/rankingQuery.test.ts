@@ -44,6 +44,9 @@ describe('applyRankingFilter', () => {
   it('검색은 제목·작가, 대소문자 무시', () => {
     expect(applyRankingFilter(rows, { ...EMPTY_FILTER, search: '티어표' }).items.map(x => x.ID)).toEqual(['2']);
     expect(applyRankingFilter(rows, { ...EMPTY_FILTER, search: '쉼게' }).items.map(x => x.ID)).toEqual(['3']);
+    const latin = [...rows, n({ ID: '5', Ranking: 5, Title: 'Abc 헌터' })];
+    expect(applyRankingFilter(latin, { ...EMPTY_FILTER, search: 'abc' }).items.map(x => x.ID)).toEqual(['5']);
+    expect(applyRankingFilter(latin, { ...EMPTY_FILTER, search: 'ABC' }).items.map(x => x.ID)).toEqual(['5']);
   });
   it('제목·작가가 없는 행도 검색에서 오류 없이 빠진다', () => {
     const odd = [...rows, { ...n({ ID: '9', Ranking: 9 }), Title: null, AuthorName: null } as unknown as RankingNovel];
@@ -52,6 +55,9 @@ describe('applyRankingFilter', () => {
   it('회차 범위', () => {
     const r = applyRankingFilter(rows, { ...EMPTY_FILTER, minEps: 50, maxEps: 200 });
     expect(r.items.map(x => x.ID)).toEqual(['1', '4']);
+  });
+  it('회차 범위는 경계값을 포함한다', () => {
+    expect(applyRankingFilter(rows, { ...EMPTY_FILTER, minEps: 60, maxEps: 121 }).items.map(x => x.ID)).toEqual(['1', '4']);
   });
 });
 
@@ -63,8 +69,16 @@ describe('sortRankings', () => {
     expect(r.map(x => x.ID)).toEqual(['2', '4', '1', '3', '5']);
   });
   it('값이 없는 행은 방향과 무관하게 맨 아래', () => {
-    const r = sortRankings(rows, { key: 'EarlyRetentionRate', direction: 'ascending' });
-    expect(r.at(-1)?.ID).toBe('4');
+    const mixed = [
+      n({ ID: '1', Ranking: 1, EarlyRetentionRate: 0.5 }),
+      n({ ID: '2', Ranking: 2, EarlyRetentionRate: null }),
+      n({ ID: '3', Ranking: 3, EarlyRetentionRate: 0.3 }),
+      n({ ID: '4', Ranking: 4 }),
+      n({ ID: '5', Ranking: 5, EarlyRetentionRate: 0.7 }),
+    ];
+    const ids = (direction: 'ascending' | 'descending') => sortRankings(mixed, { key: 'EarlyRetentionRate', direction }).map(x => x.ID);
+    expect(ids('ascending')).toEqual(['3', '1', '5', '2', '4']);
+    expect(ids('descending')).toEqual(['5', '1', '3', '2', '4']);
   });
 });
 
@@ -96,6 +110,9 @@ describe('보조 함수', () => {
     const r = tagCounts(rows);
     expect(r.slice(0, 2)).toEqual([{ tag: '판타지', count: 2 }, { tag: '하렘', count: 2 }]);
     expect(r.map(t => t.count)).toEqual([2, 2, 1, 1]);
+  });
+  it('tagCounts는 한 작품에 같은 태그가 두 번 있어도 1로 센다', () => {
+    expect(tagCounts([{ Tags: ['판타지', '판타지'] }, { Tags: ['판타지'] }])).toEqual([{ tag: '판타지', count: 2 }]);
   });
   it('activeFilterCount는 태그 수 + 회차 1', () => {
     expect(activeFilterCount(EMPTY_FILTER)).toBe(0);

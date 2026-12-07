@@ -13,6 +13,7 @@ describe('formatInt', () => {
 describe('formatMan', () => {
   it('1만 미만은 그대로', () => expect(formatMan(9999)).toBe('9,999'));
   it('1만~100만은 소수 한 자리 만', () => {
+    expect(formatMan(10000)).toBe('1만');
     expect(formatMan(433801)).toBe('43.4만');
     expect(formatMan(100000)).toBe('10만');
   });

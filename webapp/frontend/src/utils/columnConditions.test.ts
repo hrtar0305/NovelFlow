@@ -41,6 +41,11 @@ describe('applyColumnConditions (공모전 수치 조건)', () => {
     expect(ids(applyColumnConditions(r, [{ key: 'view_change', op: 'gte', value: 1 }], true))).toEqual(['b']);
   });
 
+  it('2025(누적 순위)는 일간 순위가 없어도 일간 조회로 거른다 — 빼는 건 2026 만', () => {
+    const r = [n('a', { daily_rank: null, view_change: 5000 }), n('b', { daily_rank: null, view_change: 0 })];
+    expect(ids(applyColumnConditions(r, [{ key: 'view_change', op: 'gte', value: 1 }], false))).toEqual(['a']);
+  });
+
   it('순위 이내(≤) · 밖(>) — 경계 순위는 이내에 든다', () => {
     const r = [n('a', { daily_rank: 999 }), n('b', { daily_rank: 1000 }), n('c', { daily_rank: 1001 })];
     expect(ids(applyColumnConditions(r, [{ key: 'daily_rank', op: 'lte', value: 1000 }], true))).toEqual(['a', 'b']);

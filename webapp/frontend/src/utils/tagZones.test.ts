@@ -18,12 +18,13 @@ describe('zoneOf (하루 판정, 데일리 N=500)', () => {
   });
   it('숨은 강자 = 5~29편 · 100위 안 4편 이상 · 30% 이상', () => {
     expect(z(13, 4).zone).toBe('gem');
-    expect(z(16, 3).zone).toBeNull();     // 3편 — 판단 보류
+    expect(z(10, 3).zone).toBeNull();     // 30% 여도 3편 — 판단 보류
     expect(z(20, 5).zone).toBeNull();     // 25%
     expect(z(4, 4).zone).toBeNull();      // 5편 미만
   });
   it('N 이 100 이하면 구역 없음', () => {
     expect(zoneOf({ count: 50, top100: 40, ranked_total: 90 }).zone).toBeNull();
+    expect(zoneOf({ count: 50, top100: 40, ranked_total: 100 }).zone).toBeNull();
   });
   it('100위 안 · N 정보가 없으면 구역 없음', () => {
     expect(zoneOf({ count: 50, top100: null, ranked_total: 500 }).zone).toBeNull();
@@ -101,5 +102,8 @@ describe('formatTopShare (100위 안 비율 열)', () => {
     expect(formatTopShare({ count: 150, top100: 37, ranked_total: 500 })).toBe('25%');
     expect(formatTopShare({ count: 3, top100: 2, ranked_total: 500 })).toBe('–');
     expect(formatTopShare({ count: 10, top100: null, ranked_total: 500 })).toBe('–');
+  });
+  it('평균이 정확히 10%(N=1000)면 정수 %', () => {
+    expect(formatTopShare({ count: 100, top100: 12, ranked_total: 1000 })).toBe('12%');
   });
 });

@@ -126,4 +126,10 @@ describe('변동: 공모전 순위가 처음 생긴 날', () => {
     const p = buildMetricPoints([{ Date: '2026-10-01', Ranking: null, View: null }, rec('2026-10-02', 174, 1500)], 'collection');
     expect(p[1].change).toBe('New');
   });
+  it('직전이 기준 행(신작 등록 전날 = 0)이면 New — 기준 행은 순위 없는 기록이 아니다', () => {
+    const base: MetricRow = { Date: '2026-10-01', Ranking: null, View: 0, Like: 0, Fav: 0, Eps: 0, Alr: 0, Baseline: true };
+    const p = buildMetricPoints([base, rec('2026-10-02', 174, 1500)], 'collection');
+    expect(p.map(x => x.date)).toEqual(['2026-10-02']);
+    expect(p[0].change).toBe('New');
+  });
 });
