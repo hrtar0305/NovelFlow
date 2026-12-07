@@ -46,7 +46,7 @@ class BatchRetry(unittest.TestCase):
     def test_still_unusable_keeps_last_placeholder(self):
         titles, _, sleep = self.run_batch({'1': [(holder('1', 'Inaccessible'), False)] * 3})
         self.assertEqual(titles, {'1': 'N/A (Inaccessible)'})
-        self.assertEqual(sleep.call_count, len(P.PAGE_RETRY_WAITS))
+        self.assertEqual([c.args[0] for c in sleep.call_args_list], [2, 5])   # 묶음 끝에서 두 번 더(데일리와 같은 2·5초)
 
     def test_retention_parse_failure_is_retried(self):
         partial = {**real('1'), 'RetentionFetchError': ['parse']}
@@ -173,6 +173,13 @@ class Gate(unittest.TestCase):
                 [{**real('98'), 'Badges': badge(('b_free',))}, holder('99', 'Inaccessible')]
         _, written = self.consolidate(items, ids)
         self.assertEqual(written['state/gone_ids.json'], ['99'])
+
+    def test_parsing_failed_placeholder_is_gone_too(self):
+        # '지금 보이지 않는 참가작'은 경고창과 파싱 실패 자리표시 둘 다다(받지 못한 FetchFailed 만 뺀다).
+        ids = [str(i) for i in range(100)]
+        items = [real(k) for k in ids[:98]] + [holder('98', 'ParsingFailed: X'), holder('99', 'Inaccessible')]
+        _, written = self.consolidate(items, ids)
+        self.assertEqual(written['state/gone_ids.json'], ['98', '99'])
 
     def test_ledger_counts_values_taken_after_half_past_midnight(self):
         # 늦게 받은 값을 화면에 밝힐지는 운영하며 빈도를 보고 정한다(사용자 2026-10-27) — 장부에 남긴다.

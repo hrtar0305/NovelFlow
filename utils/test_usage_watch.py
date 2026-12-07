@@ -20,6 +20,7 @@ class Judge(unittest.TestCase):
         self.assertEqual(U.level_of(m(8000, 10000, 9000)), 'warn')     # 80%
         self.assertEqual(U.level_of(m(10000, 10000)), 'fail')          # 100%
         self.assertEqual(U.level_of(m(3000, 10000, 12000)), 'warn')    # 지금은 30% 지만 월말 전망 120%
+        self.assertEqual(U.level_of(m(3000, 10000, 10000)), 'warn')    # 전망 정확히 100% — 한도에 닿을 전망도 알린다
         # 프리 티어(넘으면 소액 청구될 뿐 멈추지 않음)는 그것만으로 알리지 않는다 — Step Functions 는 이미 매달 넘는다
         self.assertIsNone(U.level_of(U.Meter('sfn', 4000, 4000, '', projected=6889, soft=True)))
 

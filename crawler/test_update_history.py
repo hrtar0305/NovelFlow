@@ -37,15 +37,19 @@ class T(unittest.TestCase):
         return {'kind': 'episode_list', 'params': {'novel_no': '1', 'sort': 'UP', 'page': page}, 'html': html}
 
     def test_ranked_work_uses_retention_pages_only(self):
-        t = Table({'NovelId': '1', 'Episodes': {'1': ['2026-10-04', None, None]}, 'CheckedAt': '2026-10-04T21:02:00+09:00',
-                   'Complete': True, 'Version': 1})
-        s, s3 = Session([]), S3()
-        raw = [self.up(0, row(2, 'EP.2', '26.10.05') + row(1, 'EP.1', '26.10.04'))]
+        # 잔류율이 받은 최신순 0쪽에서 마지막 확인일(10-04) 앞 날짜(10-03)를 만나 멈춘다 — 끝(EP.1)이 없는 쪽이라
+        # 기존 기록의 CheckedAt 을 봐야만 멈출 수 있다. 기록을 무시하면 다음 쪽을 받고 범위 밖 회차(1)를 사라짐으로 적는다.
+        t = Table({'NovelId': '1', 'Episodes': {'1': ['2026-10-01', None, None], '2': ['2026-10-03', None, None]},
+                   'CheckedAt': '2026-10-04T21:02:00+09:00', 'Complete': True, 'Version': 1})
+        s, s3 = Session(['']), S3()
+        raw = [self.up(0, row(3, 'EP.3', '26.10.05') + row(2, 'EP.2', '26.10.03'))]
         r = app._update_history(s, '1', '2026-10-05', raw, AT, 'x', table=t, s3=s3, conflict=Table.Conflict)
         self.assertEqual(s.calls, [])
         self.assertEqual(s3.objects, {})                     # 추가로 받은 쪽이 없으면 따로 저장하지 않는다
-        self.assertEqual(t.item['Episodes']['2'], ['2026-10-05', '2026-10-05T21:02:00+09:00', None])
-        self.assertEqual(r['new'], 1)
+        self.assertEqual(t.item['Episodes']['3'], ['2026-10-05', '2026-10-05T21:02:00+09:00', None])
+        self.assertIsNone(t.item['Episodes']['1'][2])        # 받은 범위(10-03 뒤) 밖이라 사라짐으로 적지 않는다
+        self.assertTrue(t.item['Complete'])
+        self.assertEqual(r, {'new': 1, 'gone': 0, 'pages': 0, 'complete': True})
 
     def test_reentry_fetches_gap_and_stores_extra_pages_outside_sqs(self):
         t = Table({'NovelId': '1', 'Episodes': {'0': ['2020-01-01', None, None]}, 'CheckedAt': '2026-09-20T21:02:00+09:00', 'Complete': True, 'Version': 3})

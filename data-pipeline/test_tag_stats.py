@@ -18,6 +18,13 @@ class DailyTagStats(unittest.TestCase):
         self.assertEqual((s['ScoreTotal'], s['RankedTotal']), (1150, 3))   # 가지치기와 무관
         self.assertAlmostEqual(s['TagWeightedScoresLogarithmic']['b'], 1 / 0.6931471805599453 + 1 / 5.707110264748875)
 
+    def test_once_tag_inside_top100_is_dropped_from_every_map(self):
+        # 100위 안의 1회 태그도 네 맵 모두에서 빠진다. 100위(경계)는 100위 안이다.
+        s = T.daily_tag_stats([{'Ranking': 100, 'Score': 10, 'Tags': ['a', 'c']}, {'Ranking': 7, 'Score': 5, 'Tags': ['a']}])
+        self.assertEqual(s['TagCountsTop100'], {'a': 2})
+        for k in ('TagCounts', 'TagWeightedScoresLogarithmic', 'TagScoreSum'):
+            self.assertEqual(set(s[k]), {'a'}, k)
+
     def test_missing_score_counts_as_zero(self):
         s = T.daily_tag_stats([{'Ranking': 1, 'Score': None, 'Tags': ['a']}, {'Ranking': 2, 'Tags': ['a']}])
         self.assertEqual((s['TagScoreSum'], s['ScoreTotal']), ({'a': 0}, 0))

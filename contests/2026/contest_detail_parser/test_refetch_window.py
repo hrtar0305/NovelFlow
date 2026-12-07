@@ -15,6 +15,15 @@ class Window(unittest.TestCase):
         with self.assertRaises(A.LateRefetchRefused):
             A.check_refetch_allowed('2026-10-26', kst('2026-10-27T00:30:01'))
 
+    def test_too_early_start_is_refused(self):
+        # 낮에 입력 없이 손으로 돌리면 날짜가 그날(D)이 되어 RUN_LOCK#D 를 먼저 잡고 자정 예약 실행이 건너뛰어진다(2026-10-04).
+        # 자정 5분 전(스케줄러·시계 오차)부터만 그 날짜의 자정 수집으로 본다.
+        with self.assertRaises(A.LateRefetchRefused):
+            A.check_refetch_allowed('2026-10-26', kst('2026-10-26T12:00:00'))
+        with self.assertRaises(A.LateRefetchRefused):
+            A.check_refetch_allowed('2026-10-26', kst('2026-10-26T23:54:59'))
+        A.check_refetch_allowed('2026-10-26', kst('2026-10-26T23:55:00'))
+
     def test_reprocess_and_shadow_runs_are_exempt(self):
         A.check_refetch_allowed('2026-10-26', kst('2026-10-27T09:00:00'), reprocess=True)
         A.check_refetch_allowed('2026-10-26', kst('2026-10-27T09:00:00'), dry_run=True)

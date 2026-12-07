@@ -17,6 +17,14 @@ class T(unittest.TestCase):
         self.assertEqual(slots, 2)
         self.assertEqual(sch[0][0], '9')
 
+    def test_bonus_episode_is_recorded_and_counted(self):
+        # 연재(올린 날)는 BONUS 회차도 센다(CLAUDE.md) — 'EP.N' 꼴만 고르면 그날 올린 BONUS 가 빠진다.
+        at = datetime(2026, 10, 5, 21, 0, tzinfo=KST)
+        eps, _, _ = eh.parse_page(row(12, 'BONUS', '26.10.04') + row(11, 'EP.10', '26.10.04'), at)
+        self.assertEqual([e[:3] for e in eps], [['12', 'BONUS', '2026-10-04'], ['11', 'EP.10', '2026-10-04']])
+        h = eh.merge(None, eps, eh.stamp(at), covered_from=eh.FULL, complete=True, scheduled=[])
+        self.assertEqual(eh.day_counts(h, '2026-10-04', '2026-10-04')['days'], {'2026-10-04': 2})
+
     def test_relative_time_crosses_midnight(self):
         self.assertEqual(eh.to_date('2시간전', datetime(2026, 10, 5, 0, 30, tzinfo=KST)), '2026-10-04')
         self.assertEqual(eh.to_date('41초전', datetime(2026, 10, 5, 0, 0, 20, tzinfo=KST)), '2026-10-04')

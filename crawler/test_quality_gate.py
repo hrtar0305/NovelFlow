@@ -32,8 +32,20 @@ class Gate(unittest.TestCase):
 
     def test_view_decrease_warns_then_fails(self):
         self.assertEqual(self.gate(rows(500), {'1': 101}), ['누적 조회수가 줄어든 작품 1편'])
+        n = C.MAX_VIEW_DECREASE_COUNT                # 상한 '넘으면' 실패 — 딱 상한이면 쓰되 알린다
+        self.assertEqual(self.gate(rows(500), {str(i): 101 for i in range(1, n + 1)}), [f'누적 조회수가 줄어든 작품 {n}편'])
         with self.assertRaises(ValueError):
-            self.gate(rows(500), {str(i): 101 for i in range(1, C.MAX_VIEW_DECREASE_COUNT + 2)})
+            self.gate(rows(500), {str(i): 101 for i in range(1, n + 2)})
+
+    def test_placeholder_is_not_a_view_decrease(self):
+        # 끝내 못 받은 작품은 View 0 placeholder 다 — 전날 값보다 작아도 조회수가 준 게 아니라 값이 없는 것이다.
+        self.assertEqual(self.gate(rows(499, 1), {'p0': 500}), ['다시 받아도 끝내 못 받은 작품 1편'])
+
+    def test_no_adult_work_warns_but_saves(self):
+        # 로그인·성인 모드가 풀리면 성인작이 통째로 빠진다(0편). 적재는 막지 않고 Discord 멘션 경고만(DECISIONS 2026-10-04).
+        no_adult = lambda data: [{**r, 'IsAdult': False} for r in data]
+        self.assertEqual(self.gate(no_adult(rows(500))), ['성인작이 0편 — 로그인 확인 필요'])
+        self.assertEqual(self.gate(no_adult(rows(C.MIN_ADULT_SAMPLE - 1))), [])   # 작은 수동 실행은 표본이 작아 보지 않는다
 
     def test_clean_day_is_silent(self):
         self.assertEqual(self.gate(rows(500), {'1': 100}), [])

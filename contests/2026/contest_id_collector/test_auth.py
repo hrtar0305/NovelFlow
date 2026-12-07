@@ -25,10 +25,13 @@ class AuthSessions(unittest.TestCase):
         self.ssm.stop()
 
     def test_adult_work_on_a_canary_means_logged_in(self):
-        with mock.patch.object(app, 'author_works', side_effect=[pages('0'), pages('15', '19')]):
+        with mock.patch.object(app, 'author_works', side_effect=[pages('0'), pages('15', '19')]) as works:
             s = app.auth_sessions('t')
         self.assertEqual(len(s), app.WORKERS)
         self.assertEqual(s[0].cookies.get('LOGINKEY'), 'x')
+        # 카나리아는 돌려줄 로그인 세션으로 확인한다 — 쿠키 없는 새 세션으로 보면 늘 익명 결과다.
+        self.assertEqual(works.call_count, 2)
+        self.assertTrue(all(c.args[0] is s[0] for c in works.call_args_list))
 
     def test_no_adult_work_anywhere_means_anonymous(self):
         # 만료된 쿠키는 오류 없이 익명 결과를 준다 — 그대로 받으면 19금이 빠진 목록이 굳는다.
