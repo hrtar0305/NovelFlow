@@ -1,0 +1,86 @@
+# PR 과 main 에서 테스트를 돌린다. PR 의 새 커밋이 통과하면 Orca 리뷰 봇이 github.ci_passed 로 다시 본다(저장소 밖 설정).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: webapp/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: webapp/frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # 폴더마다 고정한 의존성 판이 달라(boto3 등) 한 환경에 같이 깔 수 없다.
+          - dir: webapp/backend
+            req: requirements.txt
+            start: tests
+          - dir: crawler
+            req: requirements.txt
+            start: .
+          - dir: data-pipeline
+            req: requirements.txt
+            start: .
+          - dir: scripts
+            start: .
+          - dir: utils
+            start: .
+          # 공모전 폴더는 boto3 를 Lambda 런타임에 기대어 requirements 에 적지 않았다.
+          - dir: contests/2026/contest_detail_parser
+            req: requirements.txt
+            extra: boto3
+            start: .
+          - dir: contests/2026/contest_id_collector
+            req: requirements.txt
+            extra: boto3
+            start: .
+          - dir: contests/2025/contest_detail_parser
+            req: requirements.txt
+            extra: boto3
+            start: .
+    name: python (${{ matrix.dir }})
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'   # Lambda 런타임과 같은 판
+      - if: matrix.req
+        run: pip install -r ${{ matrix.req }} ${{ matrix.extra }}
+      - run: python -m unittest discover -s ${{ matrix.start }} -p 'test_*.py'
+        env:
+          AWS_DEFAULT_REGION: ap-northeast-2
+
+  copies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/check_copies.sh

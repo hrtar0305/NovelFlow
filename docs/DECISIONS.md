@@ -3566,4 +3566,36 @@ GitHub PR 로 합친다. PR 이 열리면 이 PC 의 Orca 리뷰 봇이 깨어�
   끝난 실행을 봇의 Home 채팅에 알려 봇이 결과를 다시 말하게 한다.
 - 봇의 설정(에이전트 · 모델 · 프롬프트 · 자동 실행)과 중계 스크립트는 리포가 아니라 이 PC 의 Orca 쪽에 있다.
 
+**상태:** 일부 대체됨 (→ 2026-12-07 「semi-linear 머지 · PR 마다 CI · 새 커밋이 오면 봇이 다시 본다」: 머지 방식 · 고친 뒤 다시 보기는 새 커밋이 CI 를 통과하면 봇이 다시 봄)
+
+## 2026-12-07 — semi-linear 머지 · PR 마다 CI · 새 커밋이 오면 봇이 다시 본다
+
+**결정(사용자):**
+- 머지는 rebase 머지 대신 **semi-linear** 로 한다. 브랜치를 main 위로 rebase 해 둔 뒤 머지 커밋으로 합친다(`gh pr merge --merge`).
+  main 보다 뒤처졌을 때만 rebase 하고 `--force-with-lease` 로 푸시한다.
+- GitHub Actions CI(`.github/workflows/ci.yml`)가 PR 과 main 에서 프론트(lint · test · build) · 폴더별 파이썬 unittest · 복사본 검사를 돌린다.
+- PR 에 새 커밋이 오고 CI 가 통과하면 Orca 리뷰 봇이 PR 에서 다시 본다. Orca 의 `github.ci_passed` 이벤트를 쓴다(저장소 밖 Orca 설정 —
+  첫 리뷰 뒤 PR 의 머리 커밋이 바뀌면 `~/.orca/bots/relay-review-results` 가 그 PR 의 `ci_passed` 트리거를 봇 자동 실행에 더하고, PR 이 닫히면 뺀다).
+- 리뷰는 첫 리뷰를 포함해 3회까지다. 세 번째에도 고칠 지적이 나오면 더 푸시하지 않고 사용자에게 알린다.
+- 봇 세 개의 결과가 모두 달렸고 지적이 모두 처리됐으며 CI 가 통과하면 에이전트가 머지한다. 배포는 계속 사용자가 한다.
+
+**이유:**
+- rebase 머지는 그래프가 한 줄이라 어느 커밋이 어느 PR 에서 왔는지 보이지 않는다. 나중에 기록으로 다시 읽을 때 PR 단위가 보이는 편이 낫다.
+  squash 머지도 PR 번호는 남지만 PR 안의 커밋이 하나로 합쳐진다. semi-linear 는 커밋과 PR 단위(`Merge pull request #N`)를 모두 남긴다.
+- 테스트를 로컬에서 손으로만 돌려 PR 에서 통과 여부가 보이지 않았다.
+- Orca 는 소유자 자신의 푸시 · 댓글 · 라벨을 이벤트로 받지 않아, 리뷰 지적을 고쳐 푸시해도 봇이 다시 보지 않았다. 봇 자동 실행을 손으로 돌리거나
+  PR 을 지정한 1회 대기(`orca automations watch-pr`)는 PR 스레드 밖에서 돌아 결과가 PR 에 올라가지 않았다(2026-12-07 시험).
+  CI 가 테스트 통과 뒤 `bot-rereview` 라벨을 붙여 깨우는 방법도 이 PR(#5)에서 시험했으나, Orca 는 다른 봇·앱(github-actions)의 행동으로도
+  봇을 깨우지 않는다(라벨이 붙고 6분 동안 실행 없음, Orca 참고서에도 명시). GitHub 가 직접 알리는 CI 결과(`ci_passed`)는 누가 푸시했든 깨우고,
+  PR 스레드에서 돌아 결과가 봇 이름으로 PR 에 남는다. 다만 PR 하나를 지정해야 해서 PR 마다 트리거를 더하고 뺀다.
+
+**영향:**
+- 파이썬 테스트는 폴더별로 따로 돈다. 폴더마다 고정한 의존성 판이 달라(`webapp/backend` boto3 1.37.38, `crawler` 1.38.36) 한 환경에 같이 깔 수 없다.
+  공모전 폴더(`contests/2025/contest_detail_parser` · `contests/2026/contest_detail_parser` · `contests/2026/contest_id_collector`)는
+  boto3 를 Lambda 런타임에 기대어 requirements 에 적지 않았으므로 CI 에서 boto3 를 더 깐다. 새 테스트 폴더가 생기면 matrix 에 더한다.
+- 테스트가 실패한 커밋에는 봇을 부르지 않는다(고칠 코드를 리뷰하는 데 한도를 쓰지 않게). 다시 보기 한 번은 Gemini 5시간 한도의 약 6–10% 다.
+- 머지 직전 rebase 로 푸시하면 그것도 새 커밋이라 테스트와 다시 보기가 한 번 더 돈다. 뒤처지지 않았으면 rebase 하지 않는다.
+- CI 는 필수 검사로 걸지 않는다(강제 게이트를 두지 않는 2026-12-06 결정 그대로).
+- 배포 태그는 main 의 머지 커밋에 건다.
+
 **상태:** 유효

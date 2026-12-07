@@ -92,6 +92,7 @@ cd webapp/frontend && npm install && npm run dev
 cd webapp/frontend && npm run build            # tsc -b && vite build
 cd webapp/frontend && npm run lint             # eslint
 cd webapp/frontend && npm test                 # vitest (src/**/*.test.ts, 순수 로직)
+cd crawler && python -m unittest discover -p 'test_*.py'   # 파이썬 테스트(폴더마다 같은 식, backend 는 -s tests)
 cd webapp/frontend && scripts/shots.sh /tmp/shots /novels/rankings   # 360/768/1200 × 라이트·다크 스크린샷(dev 서버 필요)
 
 # 과거 데이터 소급 (예시 — 전체 옵션은 각 스크립트 docstring)
@@ -99,7 +100,7 @@ python scripts/reparse_raw.py --date 2026-09-05 --novel-id 610 --dry-run --show 
 python scripts/backfill_ranking_snapshots.py --dry-run
 ```
 
-**자동화된 테스트는 프론트 순수 로직(`src/utils/*.test.ts`, vitest)뿐입니다.** 화면은 `npm run build`(타입 체크 포함)·
+**자동화된 테스트는 프론트 순수 로직(`src/utils/*.test.ts`, vitest)과 폴더별 파이썬 unittest(`webapp/backend/tests` · `crawler` · `data-pipeline` · `scripts` · `utils` · `contests/*/contest_*` 의 `test_*.py`)이고, CI(`.github/workflows/ci.yml`)가 PR 과 main 에서 돌립니다.** 화면은 `npm run build`(타입 체크 포함)·
 `npm run lint`·`scripts/shots.sh` 스크린샷으로, 백엔드는 로컬 서버를 띄워 해당 엔드포인트를 직접 호출해 검증합니다. 로컬 백엔드도 실제 DynamoDB를 읽습니다(AWS 자격증명 필요, 리전 `ap-northeast-2`).
 
 배포 절차는 [docs/OPERATIONS.md](docs/OPERATIONS.md).
@@ -132,11 +133,13 @@ python scripts/backfill_ranking_snapshots.py --dry-run
 - **오래 사는 웹 브랜치에 파이프라인 코드(crawler·contests·data-pipeline·scripts)를 섞지 않습니다.** 웹은 사용자가 따로
   배포하므로 거기 들어간 파이프라인 변경은 배포되지 않은 채 남습니다(2026-10-04: 09-30 인생픽·연재 요일 추출이 웹 브랜치에만
   있어 데일리에 한 번도 실리지 않았다). 파이프라인 변경은 main 에서 딴 짧은 브랜치로 따로 합칩니다.
-- **main 에는 PR 로 합칩니다.** 이력은 일직선(rebase 머지):
+- **main 에는 PR 로 합칩니다.** 이력은 semi-linear(main 위로 rebase 한 뒤 머지 커밋 — 그래프에 PR 단위가 남음):
   `git rebase main` → `git push -u origin <branch>` → `gh pr create`(본문 구조는 아래)
-  → Orca 리뷰 봇(목적별: 버그 · 규칙 · 보안)이 결과를 PR 댓글로 남기고, 같은 결과를 봇의 Orca Home 채팅에서도 전함
-  → 지적마다 고쳐서 푸시하거나 근거를 달아 PR 댓글로 답함
-  → 사용자가 머지를 요청하면 `gh pr merge --rebase --delete-branch` → `git switch main && git pull --ff-only`.
+  → CI 가 테스트를 돌리고, Orca 리뷰 봇(목적별: 버그 · 규칙 · 보안)이 결과를 PR 댓글로 남기며 같은 결과를 봇의 Orca Home 채팅에서도 전함
+  → 지적마다 고쳐서 푸시하거나 근거를 달아 PR 댓글로 답함. 새 커밋이 CI 를 통과하면 봇이 다시 봄(Orca `github.ci_passed`)
+  → 봇 세 개의 결과가 모두 달렸고 지적이 모두 처리됐으며(다시 보기에서 새 지적 없음) CI 가 통과하면 에이전트가 머지합니다(2026-12-07 사용자 위임, 배포는 사용자):
+  main 보다 뒤처졌을 때만 `git rebase main` → `git push --force-with-lease`, 그다음 `gh pr merge --merge --delete-branch`
+  → `git switch main && git pull --ff-only`.
 - **PR 은 나중에 사람이나 에이전트가 찾아 읽는 기록입니다.** 그때 diff 와 PR 만 보고도 무엇을 왜 바꿨는지 알 수 있게 씁니다.
   제목은 한 줄 요약. 본문은 ① 첫 문단에 무엇을 왜 + 어디서 나온 일인지(전수 조사 · 사용자 요청 · 장애 날짜 등)
   ② `## 바꾼 것` — 항목마다 `###` 제목 아래 문제(재현할 수 있게 입력과 결과) · 원인(파일 · 함수) · 고친 방법과 그렇게 한 이유,
@@ -146,10 +149,10 @@ python scripts/backfill_ranking_snapshots.py --dry-run
   되돌리는 방법은 적지 않습니다(어느 PR 이든 revert 후 재배포로 같음). 자연스러운 한국어로 — 영어 PR 양식의 'Why · Test' 같은 제목을 옮기지 않습니다.
 - **리뷰 지적은 의견입니다.** 맞으면 고치고, 의도된 설계(이 파일 「변경 전 반드시 확인」 · DECISIONS.md)를 지적한 것이면 고치지 말고
   그 항목을 근거로 답합니다. 답은 `[반영]` · `[오탐]` · `[의도됨]` · `[무관]` 중 하나로 시작합니다(봇의 잡음을 나중에 세기 위해).
-  같은 지적이 되풀이되거나 리뷰가 놓친 것이 있으면, 봇이 무엇을 못 봤는지 따져 이 파일 · DECISIONS.md 에 반영합니다. 필수 검사 · 승인 같은 강제 게이트는 두지 않습니다 — 머지 판단은 사용자. 리뷰는 이 PC 의 Orca 가
+  같은 지적이 되풀이되거나 리뷰가 놓친 것이 있으면, 봇이 무엇을 못 봤는지 따져 이 파일 · DECISIONS.md 에 반영합니다. 필수 검사 · 승인 같은 강제 게이트는 두지 않습니다. 리뷰는 첫 리뷰를 포함해 3회까지입니다 — 세 번째에도 고칠 지적이 나오면 더 푸시하지 않고 사용자에게 알립니다. 리뷰는 이 PC 의 Orca 가
   켜져 있을 때만 돌므로, 머지 전에 봇 세 개의 결과 댓글이 모두 달렸는지 봅니다.
-- rebase 머지는 커밋 해시를 새로 만듭니다. **배포 태그는 머지 뒤 main 커밋에** 겁니다.
+- 머지 커밋은 GitHub 에서 생기므로 **배포 태그는 머지 뒤 main 의 머지 커밋에** 겁니다.
 - **배포에는 태그**(`crawler-v1.6.1` · `contest2026-v1.0.0` 처럼 컴포넌트-버전)를 겁니다. ECR 은 비용 때문에 최신 이미지만 남기므로
   롤백은 태그에서 다시 빌드하는 것입니다. 2026 공모전은 zip·이미지를 `deploy.sh code` 가 한꺼번에 올리므로 스택 하나에 태그 하나이고,
   배포한 버전(`git describe`)이 이미지 태그와 Lambda 설명에 남습니다 — 태그를 먼저 걸고 배포하면 설명에 깔끔한 버전이 찍힙니다.
-- 커밋 메시지는 한국어 한 줄 요약 + 본문에 "왜". 커밋 · 푸시 · PR 생성 · 머지는 사용자가 요청할 때만.
+- 커밋 메시지는 한국어 한 줄 요약 + 본문에 "왜". 커밋 · 푸시 · PR 생성은 사용자가 요청할 때만. 머지는 위 조건을 채우면 에이전트가 합니다.
