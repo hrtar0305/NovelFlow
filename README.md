@@ -15,7 +15,7 @@ NovelFlow는 2024년 12월부터 매일 랭킹을 저장해 그 공백을 채웁
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/tags.webp" alt="태그 랭킹 — 구역 칩과 지형 지도"></td>
+    <td width="50%"><img src="docs/images/tags.webp" alt="태그 랭킹 — 구역 칩과 우연 범위 깔때기를 그린 지형 지도"></td>
     <td width="50%"><img src="docs/images/detail.webp" alt="작품 상세 — 순위 · 조회 · 추천 · 연재 기록 추이"></td>
   </tr>
   <tr>
