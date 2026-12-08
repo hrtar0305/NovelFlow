@@ -91,6 +91,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
   white-space: nowrap;
   font-size: 1.25rem;
   font-weight: 800;
@@ -100,6 +101,8 @@
 }
 
 .app-header-mark { flex: none; fill: currentColor; }
+/* 글자를 키운 휴대폰에서 이름이 메뉴 버튼을 화면 밖으로 밀지 않게, 자리가 모자라면 이름이 말줄임으로 줄어든다. */
+.app-header-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .app-header-mark-top { fill: var(--np-accent); }
 
 /* 이름만으로는 무슨 사이트인지 전해지지 않아(2026-09-28) 넓은 화면에서 설명을 붙인다. 991px 이하에서는 숨는다. */
@@ -187,8 +190,9 @@
 }
 
 @media (max-width: 991.98px) {
+  /* 자식은 브랜드 · 가운데 · 버튼 셋이다. 전에는 빈 넷째 열(auto)이 있어 열 간격 하나만큼 자리를 잃었다. */
   .app-header-inner {
-    grid-template-columns: auto 1fr auto auto;
+    grid-template-columns: auto 1fr auto;
   }
 
   .app-header-nav,
@@ -225,9 +229,9 @@
     padding: 0 0.75rem;
   }
 
-  /* 360px 에서 마크 + 이름 + 오른쪽 버튼 넷이 한 줄에 들어가는 크기(실측 2026-12-08). */
+  /* 360px 에서 마크 + 이름 + 오른쪽 버튼 넷이 한 줄에 여유 있게 들어가는 크기(실측 2026-12-08 — 16px 은 여유 1px 미만). */
   .app-header-brand {
-    font-size: 1rem;
+    font-size: 0.9375rem;
   }
 
   .app-footer {

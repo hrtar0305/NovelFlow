@@ -101,7 +101,7 @@
 
 - [ ] **Step 1:** `git push -u origin feat/readerboard-brand` → `gh pr create`(CLAUDE.md 본문 구조) → `~/.orca/bots/relay-review-results wait hrtar0305/NovelFlow#<번호>` 백그라운드.
 - [ ] **Step 2:** 봇 세 개의 결과 · CI 통과 · 지적 처리 뒤 `gh pr merge <번호> --merge --delete-branch`, main 에서 `git pull --ff-only`.
-- [ ] **Step 3:** 머지 커밋에 `web-v2.3.0` 태그 → push. 프론트만 OPERATIONS 「웹」 절차로 배포(백엔드는 바뀐 것 없음).
+- [ ] **Step 3:** 머지 커밋에 `web-v2.3.0` 태그 → push. 배포는 **Task 4(저장소 이름 변경) 뒤에** — 새 화면의 GitHub 링크가 새 저장소 주소라 먼저 올리면 그 사이 404. 프론트만 OPERATIONS 「웹」 절차로(백엔드는 바뀐 것 없음).
 - [ ] **Step 4:** 운영 사이트에서 헤더 · 파비콘 · 탭 제목 · 하단 링크를 확인(데이터 요청 차단한 Playwright 캡처, 360 · 1200).
 
 ### Task 4: 저장소 이름 변경
