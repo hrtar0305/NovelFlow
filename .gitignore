@@ -84,3 +84,12 @@ Thumbs.db
 # 성인작 차단 목록 판정 캐시 (재실행 시 이어하기용)
 scripts/.blocklist_cache.jsonl
 .design-concepts/
+
+# Terraform
+infra/build/
+infra/**/.terraform/
+*.tfplan
+tfplan
+infra/**/generated*.tf
+infra/bootstrap/terraform.tfstate*
+!infra/data/

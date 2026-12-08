@@ -49,6 +49,9 @@ jobs:
             start: .
           - dir: scripts
             start: .
+          - dir: infra/scripts
+            req: requirements.txt
+            start: .
           - dir: utils
             start: .
           # 공모전 폴더는 boto3 를 Lambda 런타임에 기대어 requirements 에 적지 않았다.

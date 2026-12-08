@@ -18,6 +18,43 @@
 
 ---
 
+## 2026-12-08 — 인프라를 Terraform 으로 정의한다
+
+**결정:** AWS 리소스를 `infra/`의 Terraform 으로 정의한다. 스택은 `bootstrap`(상태 버킷 · GitHub OIDC · CI plan 역할) ·
+`data`(테이블 · 버킷 · ECR, 수명이 긴 것) · `app`(Lambda · 상태 머신 · 알림 · 웹, 평소 배포 대상) 셋이고, 상태는 S3
+(`use_lockfile`, DynamoDB 잠금 없음)에 둔다. 리소스 이름은 전부 `readerboard-` 로 통일한다(WAF `novelflow-web-plan` 하나만 예외 — 아래 「0단계 코드를 마친 뒤 사용자가 정한 것」 ①). 배포는 흐름 B: PR 에서 CI 가
+`terraform plan` 요약을 댓글로 남기고, 머지 뒤 사용자가 `apply` 한다.
+
+**이유:** 데일리 · 웹 · 알림은 콘솔과 CLI 로 손으로 만들어 다시 만들 정의가 없고, 공개 리포에 옛 이름(`np-trend*` ·
+`NovelFlow*` 등)이 섞여 보인다. 흐름 A(로컬 apply)는 변경이 PR 에 안 보이고, C(머지하면 자동 apply)는 GitHub 에 쓰기 권한과
+수집 시간대 머지 방지 장치가 필요해 뺐다. B 는 변경이 PR 에 보이면서 GitHub 에는 읽기 권한만 간다. 스택을 수명으로 둘로 나눈 것은
+평소 배포가 테이블 · 버킷을 건드릴 일을 구조로 막기 위해서다. `bootstrap` 은 Terraform 이 자기 상태 버킷을 스스로 만들 수 없어서 따로 둔다.
+
+**영향:**
+- 콘솔에서 Lambda 설정을 바꾸지 않는다. 다음 `apply` 가 코드 정의대로 되돌린다.
+- 비밀값은 SSM SecureString 이름만 Terraform 에 두고 값은 만들지도 읽지도 않는다. 사람이 넣는 String(이메일 · 멘션 대상 · 수상작 ID)만 데이터 소스로 읽는다.
+- CI 역할 `readerboard-ci-plan` 은 `ReadOnlyAccess` + 상태 읽기이고, 데이터 읽기(S3 객체 · DynamoDB · SQS · 로그 · KMS 등)와 새 이름이 아닌 Lambda 설정 · SSM 값은 명시적으로 거부한다.
+- 설계와 달라진 점(계획하며 정함): ① 수상작 ID 는 SSM 매개변수 하나(`/readerboard/web/award-ids`, JSON). ② ECR 수명 주기는 최신 2개(푸시 뒤 apply 가 밀려도 쓰는 이미지를 안 지움).
+  ③ 옛 알림 규칙은 건드리지 않고 새 규칙 패턴에 새 접두와 옛 이름을 함께 넣음. ④ 첫 실행 실패 때 날짜 복사 스크립트는 만들지 않고 필요하면 손으로 복사 · `reprocess`.
+  ⑤ 파이프라인 연결 단계는 `infra/app/terraform.tfvars` 의 `pipeline_stage` 하나(바꾸는 것도 PR). ⑥ DynamoDB 내보내기는 임시 버킷 `readerboard-migration-<acct>`(전환일 `sync --delete` 에 안 지워지게).
+  ⑦ 일회성 비용 추정은 약 $0.5 가 아니라 약 $1.5. ⑧ 리허설에서 못 타는 경로의 권한은 `aws iam simulate-principal-policy` 로 확인.
+- CI 역할 신뢰는 설계의 "pull_request 와 main" 에서 `pull_request` 하나로 좁혔다(plan 은 PR 에서만 돈다). 이 저장소는 불변 sub 형식이라 조건 값은 `repo:hrtar0305@62719570/Readerboard@1010517103:pull_request` 이다(`gh api repos/hrtar0305/Readerboard/actions/oidc/customization/sub` 로 확인, ID 는 공개값).
+- 0단계 코드를 마친 뒤 사용자가 정한 것(2026-12-08, 계획 Task 4b):
+  ① **WAF `novelflow-web-plan` 은 이름 그대로 둔다**(유일한 이름 예외). 바꿔 달려면 CloudFront Free 요금제를 해지(즉시)했다 다시 가입해야 하는데
+  재가입이 보장되지 않는다(계정당 Free 3개 · 해지분이 그 수에 드는지 문서에 없음 · "과거 사용량이 자격에 영향"이라는 문장). 설명(description) · 태그만 readerboard 로.
+  ② **CloudFront 배포는 그대로**(이름 필드가 없고 도메인은 README · 백엔드 CORS 에 쓰인다). 설명(comment) · 태그만 readerboard 로.
+  ③ **로그 보존**: 수집 · 적재 · 알림 쪽(데일리 Lambda 3 · 적재 · 검색 동기화 · 2026 공모전 Lambda 4 · 알림 · 사용량 감시)은 365일, 웹 API · 워머 · Express 상태 머신
+  실행 로그는 30일. 옛 로그 그룹은 4단계에서 지우지 않고 365일 보존을 건다. 지금 25개 · 약 550MB · 저장비 월 약 2센트라 비용이 아니라 조사에 필요한 기간으로 정했다.
+  ④ **테스트 리소스(`NovelRanksTest` · `ContestStatsTest` · 테스트 버킷 2개)는 1단계에서 지운다** — 코드 참조가 없고, 목록을 사용자에게 보인 뒤 지운다. 시험은 dry-run 과 리허설로 대신한다.
+  ⑤ **plan 리뷰용 봇을 새로 두지 않는다** — 기존 봇 셋이 PR 댓글을 이미 읽는다. 대신 CLAUDE.md 「Git」의 리뷰 · 머지 조건에 "plan 댓글의 바뀌는 목록이 PR 의도와 맞는지,
+  `data` 스택에 교체 · 삭제가 없는지"를 더했다.
+  ⑥ **그림자 운영(옛 · 새 동시 수집)은 하지 않는다** — 전환 뒤 새 파이프라인으로만 돌리고, 결과가 옛 시스템에서 기대하던 형식 · 내용과 맞는지를 E2E 체크리스트
+  (`docs/superpowers/specs/2026-12-08-e2e-checklist.md`)와 `scripts/e2e_shape.py` 로 따로 본다. 라이브 수집 값(조회수 등)은 초 단위로 변해 값 단위로 비교하지 않는다 —
+  형식(필드 · 타입 · 개수)과, 값이 바뀔 수 없는 것(고정한 지난 날짜의 웹 API 응답 sha256)만 같아야 한다. 기준값은 2026-12-08 운영에서 떴다(`docs/superpowers/specs/e2e-baseline/`).
+- 설계: `docs/superpowers/specs/2026-12-08-readerboard-terraform-design.md`, 계획: `docs/superpowers/plans/2026-12-08-readerboard-terraform.md`.
+
+**상태:** 유효
+
 ## 2026-08-25 — 포트폴리오 기간 동안 성인작을 목록에서 아예 제외 (차단 목록)
 
 **결정:** 공개 기간 동안 성인작을 **표시 자체에서 제외**한다. 표지 마스킹만으로는

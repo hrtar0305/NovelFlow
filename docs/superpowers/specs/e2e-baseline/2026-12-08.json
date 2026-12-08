@@ -1,0 +1,2576 @@
+{
+ "contest2026": {
+  "available_dates_has_date": true,
+  "raw": true,
+  "special": {
+   "CONTEST_AVAILABLE_DATES": {
+    "$": [
+     "dict"
+    ],
+    "$.Date": [
+     "str"
+    ],
+    "$.ID": [
+     "str"
+    ],
+    "$.dates": [
+     "list"
+    ],
+    "$.dates[]": [
+     "str"
+    ]
+   },
+   "DAILY_TAG_STATS#": {
+    "$": [
+     "dict"
+    ],
+    "$.DataType": [
+     "str"
+    ],
+    "$.Date": [
+     "str"
+    ],
+    "$.ID": [
+     "str"
+    ],
+    "$.RankedTotal": [
+     "number"
+    ],
+    "$.ScoreTotal": [
+     "number"
+    ],
+    "$.TagCounts": [
+     "dict"
+    ],
+    "$.TagCounts.*": [
+     "number"
+    ],
+    "$.TagCountsTop100": [
+     "dict"
+    ],
+    "$.TagCountsTop100.*": [
+     "number"
+    ],
+    "$.TagScoreSum": [
+     "dict"
+    ],
+    "$.TagScoreSum.*": [
+     "number"
+    ],
+    "$.TagWeightedScoresLogarithmic": [
+     "dict"
+    ],
+    "$.TagWeightedScoresLogarithmic.*": [
+     "number"
+    ]
+   },
+   "RUN_LOCK#": {
+    "$": [
+     "dict"
+    ],
+    "$.Date": [
+     "str"
+    ],
+    "$.ExecutionArn": [
+     "str"
+    ],
+    "$.ID": [
+     "str"
+    ],
+    "$.StartedAt": [
+     "str"
+    ]
+   },
+   "TAG_STATS#": {
+    "$": [
+     "dict"
+    ],
+    "$.DataType": [
+     "str"
+    ],
+    "$.Date": [
+     "str"
+    ],
+    "$.ID": [
+     "str"
+    ],
+    "$.TagCounts": [
+     "dict"
+    ],
+    "$.TagCounts.*": [
+     "number"
+    ],
+    "$.TagWeightedScoresInverseLinear": [
+     "dict"
+    ],
+    "$.TagWeightedScoresInverseLinear.*": [
+     "number"
+    ],
+    "$.TagWeightedScoresInverseRank": [
+     "dict"
+    ],
+    "$.TagWeightedScoresInverseRank.*": [
+     "number"
+    ],
+    "$.TagWeightedScoresLogarithmic": [
+     "dict"
+    ],
+    "$.TagWeightedScoresLogarithmic.*": [
+     "number"
+    ]
+   }
+  },
+  "state_runs": true,
+  "table": {
+   "items": 5439,
+   "shape": {
+    "$": [
+     "dict"
+    ],
+    "$.Alr": [
+     "number"
+    ],
+    "$.AuthorID": [
+     "str"
+    ],
+    "$.AuthorName": [
+     "str"
+    ],
+    "$.AuthorOtherMore": [
+     "bool"
+    ],
+    "$.AuthorOtherNovels": [
+     "list"
+    ],
+    "$.AuthorOtherNovels[]": [
+     "number"
+    ],
+    "$.Badges": [
+     "list"
+    ],
+    "$.Badges[]": [
+     "dict"
+    ],
+    "$.Badges[].class": [
+     "list",
+     "null"
+    ],
+    "$.Badges[].class[]": [
+     "str"
+    ],
+    "$.Badges[].color": [
+     "null",
+     "str"
+    ],
+    "$.Badges[].text": [
+     "str"
+    ],
+    "$.CrawledAt": [
+     "str"
+    ],
+    "$.DailyRank": [
+     "number"
+    ],
+    "$.Date": [
+     "str"
+    ],
+    "$.Ep30Num": [
+     "number"
+    ],
+    "$.Ep30View": [
+     "number"
+    ],
+    "$.Eps": [
+     "number"
+    ],
+    "$.Fav": [
+     "number"
+    ],
+    "$.FirstEpNum": [
+     "number"
+    ],
+    "$.FirstEpView": [
+     "number"
+    ],
+    "$.ID": [
+     "str"
+    ],
+    "$.IsAdult": [
+     "bool"
+    ],
+    "$.LifePick": [
+     "str"
+    ],
+    "$.Like": [
+     "number"
+    ],
+    "$.PrevDate": [
+     "str"
+    ],
+    "$.Rank": [
+     "number"
+    ],
+    "$.RecentBaseNum": [
+     "number"
+    ],
+    "$.RecentBaseView": [
+     "number"
+    ],
+    "$.SerialDays": [
+     "str"
+    ],
+    "$.SerialStatus": [
+     "str"
+    ],
+    "$.Synopsis": [
+     "str"
+    ],
+    "$.Tags": [
+     "list"
+    ],
+    "$.Tags[]": [
+     "str"
+    ],
+    "$.TargetLatestEpNum": [
+     "number"
+    ],
+    "$.TargetLatestEpView": [
+     "number"
+    ],
+    "$.ThumbnailURL": [
+     "str"
+    ],
+    "$.Title": [
+     "str"
+    ],
+    "$.View": [
+     "number"
+    ],
+    "$.ViewDelta": [
+     "number"
+    ]
+   }
+  }
+ },
+ "contest_date": "2026-12-07",
+ "daily": {
+  "available_dates_has_date": true,
+  "episode_history_updated": true,
+  "jsonl": {
+   "lines": 500,
+   "shape": {
+    "$": [
+     "dict"
+    ],
+    "$.Alr": [
+     "number"
+    ],
+    "$.AuthorID": [
+     "str"
+    ],
+    "$.AuthorName": [
+     "str"
+    ],
+    "$.Badges": [
+     "list"
+    ],
+    "$.Badges[]": [
+     "dict"
+    ],
+    "$.Badges[].class": [
+     "list"
+    ],
+    "$.Badges[].class[]": [
+     "str"
+    ],
+    "$.Badges[].color": [
+     "null"
+    ],
+    "$.Badges[].text": [
+     "null",
+     "str"
+    ],
+    "$.Date": [
+     "str"
+    ],
+    "$.Ep30Num": [
+     "number"
+    ],
+    "$.Ep30View": [
+     "number"
+    ],
+    "$.Eps": [
+     "number"
+    ],
+    "$.Fav": [
+     "number"
+    ],
+    "$.FirstEpNum": [
+     "number"
+    ],
+    "$.FirstEpView": [
+     "number"
+    ],
+    "$.ID": [
+     "str"
+    ],
+    "$.IsAdult": [
+     "bool"
+    ],
+    "$.LifePick": [
+     "str"
+    ],
+    "$.Like": [
+     "number"
+    ],
+    "$.Ranking": [
+     "number"
+    ],
+    "$.RecentBaseNum": [
+     "number"
+    ],
+    "$.RecentBaseView": [
+     "number"
+    ],
+    "$.Score": [
+     "number"
+    ],
+    "$.SerialDays": [
+     "str"
+    ],
+    "$.Synopsis": [
+     "str"
+    ],
+    "$.Tags": [
+     "list"
+    ],
+    "$.Tags[]": [
+     "str"
+    ],
+    "$.TargetLatestEpNum": [
+     "number"
+    ],
+    "$.TargetLatestEpView": [
+     "number"
+    ],
+    "$.ThumbnailURL": [
+     "str"
+    ],
+    "$.Title": [
+     "str"
+    ],
+    "$.View": [
+     "number"
+    ]
+   }
+  },
+  "raw_bundle": true,
+  "special": {
+   "ADULT_BLOCKLIST": {
+    "$": [
+     "dict"
+    ],
+    "$.Date": [
+     "str"
+    ],
+    "$.ID": [
+     "str"
+    ],
+    "$.checked_count": [
+     "number"
+    ],
+    "$.novel_ids": [
+     "list"
+    ],
+    "$.novel_ids[]": [
+     "str"
+    ],
+    "$.observed_at": [
+     "str"
+    ],
+    "$.scope": [
+     "str"
+    ]
+   },
+   "AVAILABLE_DATES": {
+    "$": [
+     "dict"
+    ],
+    "$.Date": [
+     "str"
+    ],
+    "$.ID": [
+     "str"
+    ],
+    "$.dates": [
+     "list"
+    ],
+    "$.dates[]": [
+     "str"
+    ]
+   },
+   "RSNAP#": {
+    "$": [
+     "dict"
+    ],
+    "$.Date": [
+     "str"
+    ],
+    "$.ID": [
+     "str"
+    ],
+    "$.adult": [
+     "list"
+    ],
+    "$.adult[]": [
+     "bool"
+    ],
+    "$.eps": [
+     "list"
+    ],
+    "$.eps[]": [
+     "number"
+    ],
+    "$.ids": [
+     "list"
+    ],
+    "$.ids[]": [
+     "str"
+    ],
+    "$.like": [
+     "list"
+    ],
+    "$.like[]": [
+     "number"
+    ],
+    "$.rank": [
+     "list"
+    ],
+    "$.rank[]": [
+     "number"
+    ],
+    "$.view": [
+     "list"
+    ],
+    "$.view[]": [
+     "number"
+    ]
+   },
+   "RUN_LOCK#": {
+    "$": [
+     "dict"
+    ],
+    "$.Date": [
+     "str"
+    ],
+    "$.ExecutionArn": [
+     "str"
+    ],
+    "$.ID": [
+     "str"
+    ],
+    "$.StartedAt": [
+     "str"
+    ]
+   },
+   "STATS#": {
+    "$": [
+     "dict"
+    ],
+    "$.DataType": [
+     "str"
+    ],
+    "$.Date": [
+     "str"
+    ],
+    "$.ID": [
+     "str"
+    ],
+    "$.RankedTotal": [
+     "number"
+    ],
+    "$.ScoreTotal": [
+     "number"
+    ],
+    "$.TagCounts": [
+     "dict"
+    ],
+    "$.TagCounts.*": [
+     "number"
+    ],
+    "$.TagCountsTop100": [
+     "dict"
+    ],
+    "$.TagCountsTop100.*": [
+     "number"
+    ],
+    "$.TagScoreSum": [
+     "dict"
+    ],
+    "$.TagScoreSum.*": [
+     "number"
+    ],
+    "$.TagWeightedScoresLogarithmic": [
+     "dict"
+    ],
+    "$.TagWeightedScoresLogarithmic.*": [
+     "number"
+    ]
+   }
+  },
+  "table": {
+   "items": 500,
+   "shape": {
+    "$": [
+     "dict"
+    ],
+    "$.Alr": [
+     "number"
+    ],
+    "$.AuthorID": [
+     "str"
+    ],
+    "$.AuthorName": [
+     "str"
+    ],
+    "$.Badges": [
+     "list"
+    ],
+    "$.Badges[]": [
+     "dict"
+    ],
+    "$.Badges[].class": [
+     "list"
+    ],
+    "$.Badges[].class[]": [
+     "str"
+    ],
+    "$.Badges[].color": [
+     "null"
+    ],
+    "$.Badges[].text": [
+     "null",
+     "str"
+    ],
+    "$.Date": [
+     "str"
+    ],
+    "$.Ep30Num": [
+     "number"
+    ],
+    "$.Ep30View": [
+     "number"
+    ],
+    "$.Eps": [
+     "number"
+    ],
+    "$.Fav": [
+     "number"
+    ],
+    "$.FirstEpNum": [
+     "number"
+    ],
+    "$.FirstEpView": [
+     "number"
+    ],
+    "$.ID": [
+     "str"
+    ],
+    "$.IsAdult": [
+     "bool"
+    ],
+    "$.LifePick": [
+     "str"
+    ],
+    "$.Like": [
+     "number"
+    ],
+    "$.Ranking": [
+     "number"
+    ],
+    "$.RecentBaseNum": [
+     "number"
+    ],
+    "$.RecentBaseView": [
+     "number"
+    ],
+    "$.Score": [
+     "number"
+    ],
+    "$.SerialDays": [
+     "str"
+    ],
+    "$.Synopsis": [
+     "str"
+    ],
+    "$.Tags": [
+     "list"
+    ],
+    "$.Tags[]": [
+     "str"
+    ],
+    "$.TargetLatestEpNum": [
+     "number"
+    ],
+    "$.TargetLatestEpView": [
+     "number"
+    ],
+    "$.ThumbnailURL": [
+     "str"
+    ],
+    "$.Title": [
+     "str"
+    ],
+    "$.View": [
+     "number"
+    ]
+   }
+  }
+ },
+ "daily_date": "2026-12-08",
+ "past_dates": {
+  "contest2025": "2026-10-01",
+  "contest2026": "2026-12-01",
+  "daily": "2026-12-01"
+ },
+ "resources": {
+  "contest_bucket": "novelflow-contest-2026-<acct>",
+  "contest_table": "NovelFlowContest2026",
+  "daily_bucket": "np-trend-data-ranking",
+  "daily_table": "NovelRanks",
+  "history_table": "NovelFlowEpisodeHistory",
+  "raw_bucket": "novelflow-raw-html-<acct>-ap-northeast-2-an",
+  "web_api": "np-trend-webapp-api"
+ },
+ "target": "old",
+ "web": {
+  "/": {
+   "shape": {
+    "$": [
+     "dict"
+    ],
+    "$.message": [
+     "str"
+    ]
+   },
+   "status": 200
+  },
+  "/api/analysis/report/7": {
+   "shape": {
+    "$": [
+     "dict"
+    ],
+    "$.dates": [
+     "list"
+    ],
+    "$.dates[]": [
+     "str"
+    ],
+    "$.dates_missing": [
+     "number"
+    ],
+    "$.days_requested": [
+     "number"
+    ],
+    "$.diagnose": [
+     "dict"
+    ],
+    "$.diagnose.quartiles": [
+     "list"
+    ],
+    "$.diagnose.quartiles[]": [
+     "dict"
+    ],
+    "$.diagnose.quartiles[].count": [
+     "number"
+    ],
+    "$.diagnose.quartiles[].label": [
+     "str"
+    ],
+    "$.diagnose.quartiles[].max": [
+     "null",
+     "number"
+    ],
+    "$.diagnose.quartiles[].min": [
+     "number"
+    ],
+    "$.diagnose.works": [
+     "list"
+    ],
+    "$.diagnose.works[]": [
+     "dict"
+    ],
+    "$.diagnose.works[].author": [
+     "str"
+    ],
+    "$.diagnose.works[].avg_rank": [
+     "number"
+    ],
+    "$.diagnose.works[].band": [
+     "number"
+    ],
+    "$.diagnose.works[].best_rank": [
+     "number"
+    ],
+    "$.diagnose.works[].delta_view": [
+     "number"
+    ],
+    "$.diagnose.works[].early": [
+     "null",
+     "number"
+    ],
+    "$.diagnose.works[].eps": [
+     "number"
+    ],
+    "$.diagnose.works[].id": [
+     "str"
+    ],
+    "$.diagnose.works[].per_week": [
+     "null",
+     "number"
+    ],
+    "$.diagnose.works[].period_ratio": [
+     "null",
+     "number"
+    ],
+    "$.diagnose.works[].recent": [
+     "null",
+     "number"
+    ],
+    "$.diagnose.works[].score": [
+     "number"
+    ],
+    "$.diagnose.works[].title": [
+     "str"
+    ],
+    "$.end": [
+     "str"
+    ],
+    "$.entrants": [
+     "list"
+    ],
+    "$.entrants[]": [
+     "dict"
+    ],
+    "$.entrants[].added_eps": [
+     "number"
+    ],
+    "$.entrants[].author": [
+     "str"
+    ],
+    "$.entrants[].author_id": [
+     "str"
+    ],
+    "$.entrants[].avg_rank": [
+     "number"
+    ],
+    "$.entrants[].best_rank": [
+     "number"
+    ],
+    "$.entrants[].early": [
+     "null",
+     "number"
+    ],
+    "$.entrants[].eps": [
+     "number"
+    ],
+    "$.entrants[].first": [
+     "bool"
+    ],
+    "$.entrants[].id": [
+     "str"
+    ],
+    "$.entrants[].observations": [
+     "number"
+    ],
+    "$.entrants[].per_week": [
+     "number"
+    ],
+    "$.entrants[].period_ratio": [
+     "null",
+     "number"
+    ],
+    "$.entrants[].rank": [
+     "number"
+    ],
+    "$.entrants[].recent": [
+     "null",
+     "number"
+    ],
+    "$.entrants[].tags": [
+     "list"
+    ],
+    "$.entrants[].tags[]": [
+     "str"
+    ],
+    "$.entrants[].title": [
+     "str"
+    ],
+    "$.entrants_basis": [
+     "dict"
+    ],
+    "$.entrants_basis.checked": [
+     "number"
+    ],
+    "$.entrants_basis.first_collected": [
+     "str"
+    ],
+    "$.entrants_basis.returning": [
+     "number"
+    ],
+    "$.leavers": [
+     "list"
+    ],
+    "$.leavers[]": [
+     "dict"
+    ],
+    "$.leavers[].added_eps": [
+     "number"
+    ],
+    "$.leavers[].author": [
+     "str"
+    ],
+    "$.leavers[].author_id": [
+     "str"
+    ],
+    "$.leavers[].best_rank": [
+     "number"
+    ],
+    "$.leavers[].early": [
+     "null",
+     "number"
+    ],
+    "$.leavers[].eps": [
+     "number"
+    ],
+    "$.leavers[].id": [
+     "str"
+    ],
+    "$.leavers[].last_seen": [
+     "str"
+    ],
+    "$.leavers[].observations": [
+     "number"
+    ],
+    "$.leavers[].rank_at_start": [
+     "number"
+    ],
+    "$.leavers[].recent": [
+     "null",
+     "number"
+    ],
+    "$.leavers[].tags": [
+     "list"
+    ],
+    "$.leavers[].tags[]": [
+     "str"
+    ],
+    "$.leavers[].title": [
+     "str"
+    ],
+    "$.pace": [
+     "dict"
+    ],
+    "$.pace.flat": [
+     "number"
+    ],
+    "$.pace.growing": [
+     "number"
+    ],
+    "$.pace.top": [
+     "list"
+    ],
+    "$.pace.top[]": [
+     "dict"
+    ],
+    "$.pace.top[].added_eps": [
+     "number"
+    ],
+    "$.pace.top[].author": [
+     "str"
+    ],
+    "$.pace.top[].author_id": [
+     "str"
+    ],
+    "$.pace.top[].avg_rank": [
+     "number"
+    ],
+    "$.pace.top[].best_rank": [
+     "number"
+    ],
+    "$.pace.top[].early": [
+     "number"
+    ],
+    "$.pace.top[].eps": [
+     "number"
+    ],
+    "$.pace.top[].id": [
+     "str"
+    ],
+    "$.pace.top[].observations": [
+     "number"
+    ],
+    "$.pace.top[].per_week": [
+     "number"
+    ],
+    "$.pace.top[].period_ratio": [
+     "null",
+     "number"
+    ],
+    "$.pace.top[].rank": [
+     "number"
+    ],
+    "$.pace.top[].recent": [
+     "number"
+    ],
+    "$.pace.top[].tags": [
+     "list"
+    ],
+    "$.pace.top[].tags[]": [
+     "str"
+    ],
+    "$.pace.top[].title": [
+     "str"
+    ],
+    "$.period_ratio": [
+     "dict"
+    ],
+    "$.period_ratio.counted": [
+     "number"
+    ],
+    "$.period_ratio.floor_delta_view": [
+     "number"
+    ],
+    "$.period_ratio.hidden": [
+     "list"
+    ],
+    "$.period_ratio.hidden[]": [
+     "dict"
+    ],
+    "$.period_ratio.hidden[].added_eps": [
+     "number"
+    ],
+    "$.period_ratio.hidden[].author": [
+     "str"
+    ],
+    "$.period_ratio.hidden[].author_id": [
+     "str"
+    ],
+    "$.period_ratio.hidden[].avg_rank": [
+     "number"
+    ],
+    "$.period_ratio.hidden[].best_rank": [
+     "number"
+    ],
+    "$.period_ratio.hidden[].early": [
+     "number"
+    ],
+    "$.period_ratio.hidden[].eps": [
+     "number"
+    ],
+    "$.period_ratio.hidden[].id": [
+     "str"
+    ],
+    "$.period_ratio.hidden[].observations": [
+     "number"
+    ],
+    "$.period_ratio.hidden[].per_week": [
+     "number"
+    ],
+    "$.period_ratio.hidden[].period_ratio": [
+     "number"
+    ],
+    "$.period_ratio.hidden[].rank": [
+     "number"
+    ],
+    "$.period_ratio.hidden[].recent": [
+     "number"
+    ],
+    "$.period_ratio.hidden[].tags": [
+     "list"
+    ],
+    "$.period_ratio.hidden[].tags[]": [
+     "str"
+    ],
+    "$.period_ratio.hidden[].title": [
+     "str"
+    ],
+    "$.rising_tag": [
+     "dict"
+    ],
+    "$.rising_tag.from": [
+     "number"
+    ],
+    "$.rising_tag.tag": [
+     "str"
+    ],
+    "$.rising_tag.to": [
+     "number"
+    ],
+    "$.start": [
+     "str"
+    ],
+    "$.totals": [
+     "dict"
+    ],
+    "$.totals.end_works": [
+     "number"
+    ],
+    "$.totals.entrants": [
+     "number"
+    ],
+    "$.totals.first_entrants": [
+     "number"
+    ],
+    "$.totals.leavers": [
+     "number"
+    ],
+    "$.turnover": [
+     "dict"
+    ],
+    "$.turnover.prev": [
+     "number"
+    ],
+    "$.turnover.prev_start": [
+     "str"
+    ],
+    "$.turnover.rate": [
+     "number"
+    ]
+   },
+   "status": 200
+  },
+  "/api/authors/{aid}": {
+   "shape": {
+    "$": [
+     "list"
+    ],
+    "$[]": [
+     "dict"
+    ],
+    "$[].Alr": [
+     "number"
+    ],
+    "$[].AuthorID": [
+     "str"
+    ],
+    "$[].AuthorName": [
+     "str"
+    ],
+    "$[].Date": [
+     "str"
+    ],
+    "$[].EarlyRetentionRate": [
+     "null"
+    ],
+    "$[].Ep30Num": [
+     "number"
+    ],
+    "$[].Ep30View": [
+     "number"
+    ],
+    "$[].Eps": [
+     "number"
+    ],
+    "$[].Fav": [
+     "number"
+    ],
+    "$[].FirstEpNum": [
+     "number"
+    ],
+    "$[].FirstEpView": [
+     "number"
+    ],
+    "$[].ID": [
+     "str"
+    ],
+    "$[].Like": [
+     "number"
+    ],
+    "$[].Ranking": [
+     "number"
+    ],
+    "$[].RecentBaseNum": [
+     "number"
+    ],
+    "$[].RecentBaseView": [
+     "number"
+    ],
+    "$[].RecentRetentionRate": [
+     "null"
+    ],
+    "$[].Score": [
+     "number"
+    ],
+    "$[].Synopsis": [
+     "str"
+    ],
+    "$[].Tags": [
+     "list"
+    ],
+    "$[].Tags[]": [
+     "str"
+    ],
+    "$[].TargetLatestEpNum": [
+     "number"
+    ],
+    "$[].TargetLatestEpView": [
+     "number"
+    ],
+    "$[].ThumbnailURL": [
+     "str"
+    ],
+    "$[].Title": [
+     "str"
+    ],
+    "$[].View": [
+     "number"
+    ],
+    "$[].age_rating": [
+     "null"
+    ],
+    "$[].badges": [
+     "list"
+    ],
+    "$[].is_adult": [
+     "bool"
+    ],
+    "$[].is_unavailable": [
+     "bool"
+    ],
+    "$[].life_pick_rank": [
+     "null"
+    ],
+    "$[].recent_ranks": [
+     "list"
+    ],
+    "$[].recent_ranks[]": [
+     "dict"
+    ],
+    "$[].recent_ranks[].Date": [
+     "str"
+    ],
+    "$[].recent_ranks[].Ranking": [
+     "number"
+    ],
+    "$[].serial_days": [
+     "null"
+    ],
+    "$[].serial_status": [
+     "null"
+    ],
+    "$[].values_date": [
+     "null"
+    ]
+   },
+   "status": 200
+  },
+  "/api/contests/2025/available-dates": {
+   "sha256": "cad753c40bd40b0b8f962f1095394f2acb689d98e710758fb8e0dda37db8f950",
+   "shape": {
+    "$": [
+     "dict"
+    ],
+    "$.available_dates": [
+     "list"
+    ],
+    "$.available_dates[]": [
+     "str"
+    ]
+   },
+   "status": 200
+  },
+  "/api/contests/2025/ranks/tags/{k}": {
+   "sha256": "6224a02ced70eb125928d8fd6dfb259c65b029226a1372909f31b5d212429f3e",
+   "shape": {
+    "$": [
+     "list"
+    ],
+    "$[]": [
+     "dict"
+    ],
+    "$[].Rank": [
+     "number"
+    ],
+    "$[].count": [
+     "number"
+    ],
+    "$[].score_inverse": [
+     "number"
+    ],
+    "$[].score_linear": [
+     "number"
+    ],
+    "$[].score_log": [
+     "number"
+    ],
+    "$[].tag": [
+     "str"
+    ],
+    "$[].total": [
+     "number"
+    ]
+   },
+   "status": 200
+  },
+  "/api/contests/2025/showcase": {
+   "shape": {
+    "$": [
+     "dict"
+    ],
+    "$.items": [
+     "list"
+    ],
+    "$.items[]": [
+     "dict"
+    ],
+    "$.items[].Alr": [
+     "number"
+    ],
+    "$.items[].AuthorID": [
+     "str"
+    ],
+    "$.items[].AuthorName": [
+     "str"
+    ],
+    "$.items[].Date": [
+     "str"
+    ],
+    "$.items[].EarlyRetentionRate": [
+     "null"
+    ],
+    "$.items[].Ep30Num": [
+     "null"
+    ],
+    "$.items[].Ep30View": [
+     "null"
+    ],
+    "$.items[].Eps": [
+     "number"
+    ],
+    "$.items[].Fav": [
+     "number"
+    ],
+    "$.items[].FirstEpNum": [
+     "null"
+    ],
+    "$.items[].FirstEpView": [
+     "null"
+    ],
+    "$.items[].ID": [
+     "str"
+    ],
+    "$.items[].Like": [
+     "number"
+    ],
+    "$.items[].Rank": [
+     "number"
+    ],
+    "$.items[].RecentBaseNum": [
+     "null"
+    ],
+    "$.items[].RecentBaseView": [
+     "null"
+    ],
+    "$.items[].RecentRetentionRate": [
+     "null"
+    ],
+    "$.items[].Synopsis": [
+     "null"
+    ],
+    "$.items[].Tags": [
+     "list"
+    ],
+    "$.items[].Tags[]": [
+     "str"
+    ],
+    "$.items[].TargetLatestEpNum": [
+     "null"
+    ],
+    "$.items[].TargetLatestEpView": [
+     "null"
+    ],
+    "$.items[].ThumbnailURL": [
+     "str"
+    ],
+    "$.items[].Title": [
+     "str"
+    ],
+    "$.items[].View": [
+     "number"
+    ],
+    "$.items[].age_rating": [
+     "null"
+    ],
+    "$.items[].award": [
+     "str"
+    ],
+    "$.items[].badges": [
+     "list"
+    ],
+    "$.items[].daily_rank": [
+     "null"
+    ],
+    "$.items[].daily_rank_change": [
+     "null"
+    ],
+    "$.items[].is_adult": [
+     "bool"
+    ],
+    "$.items[].is_new": [
+     "bool"
+    ],
+    "$.items[].is_unavailable": [
+     "bool"
+    ],
+    "$.items[].is_veteran": [
+     "null"
+    ],
+    "$.items[].life_pick_rank": [
+     "null"
+    ],
+    "$.items[].like_to_view_ratio": [
+     "number"
+    ],
+    "$.items[].rank_change": [
+     "null"
+    ],
+    "$.items[].serial_days": [
+     "null"
+    ],
+    "$.items[].serial_status": [
+     "null"
+    ],
+    "$.items[].values_date": [
+     "null"
+    ],
+    "$.items[].view_change": [
+     "number"
+    ],
+    "$.latest_date": [
+     "str"
+    ]
+   },
+   "status": 200
+  },
+  "/api/contests/2025/{k}": {
+   "sha256": "2792c4ec7ee871a1d961d5b8937fe4806d43ef679f271222ee00801b7172bdb2",
+   "shape": {
+    "$": [
+     "list"
+    ],
+    "$[]": [
+     "dict"
+    ],
+    "$[].AuthorID": [
+     "str"
+    ],
+    "$[].AuthorName": [
+     "str"
+    ],
+    "$[].Date": [
+     "str"
+    ],
+    "$[].EarlyRetentionRate": [
+     "null"
+    ],
+    "$[].Eps": [
+     "number"
+    ],
+    "$[].ID": [
+     "str"
+    ],
+    "$[].Like": [
+     "number"
+    ],
+    "$[].Rank": [
+     "number"
+    ],
+    "$[].RecentRetentionRate": [
+     "null"
+    ],
+    "$[].Tags": [
+     "list"
+    ],
+    "$[].Tags[]": [
+     "str"
+    ],
+    "$[].ThumbnailURL": [
+     "null",
+     "str"
+    ],
+    "$[].Title": [
+     "str"
+    ],
+    "$[].View": [
+     "number"
+    ],
+    "$[].award": [
+     "null",
+     "str"
+    ],
+    "$[].daily_rank": [
+     "null"
+    ],
+    "$[].daily_rank_change": [
+     "null"
+    ],
+    "$[].is_veteran": [
+     "null"
+    ],
+    "$[].like_to_view_ratio": [
+     "null"
+    ],
+    "$[].rank_change": [
+     "number"
+    ],
+    "$[].serial_status": [
+     "null"
+    ],
+    "$[].view_change": [
+     "number"
+    ]
+   },
+   "status": 200
+  },
+  "/api/contests/2026/available-dates": {
+   "shape": {
+    "$": [
+     "dict"
+    ],
+    "$.available_dates": [
+     "list"
+    ],
+    "$.available_dates[]": [
+     "str"
+    ]
+   },
+   "status": 200
+  },
+  "/api/contests/2026/novels/{cid}/latest": {
+   "shape": {
+    "$": [
+     "dict"
+    ],
+    "$.Alr": [
+     "number"
+    ],
+    "$.AuthorID": [
+     "str"
+    ],
+    "$.AuthorName": [
+     "str"
+    ],
+    "$.Date": [
+     "str"
+    ],
+    "$.EarlyRetentionRate": [
+     "number"
+    ],
+    "$.Ep30Num": [
+     "number"
+    ],
+    "$.Ep30View": [
+     "number"
+    ],
+    "$.Eps": [
+     "number"
+    ],
+    "$.Fav": [
+     "number"
+    ],
+    "$.FirstEpNum": [
+     "number"
+    ],
+    "$.FirstEpView": [
+     "number"
+    ],
+    "$.ID": [
+     "str"
+    ],
+    "$.Like": [
+     "number"
+    ],
+    "$.Rank": [
+     "number"
+    ],
+    "$.RecentBaseNum": [
+     "number"
+    ],
+    "$.RecentBaseView": [
+     "number"
+    ],
+    "$.RecentRetentionRate": [
+     "number"
+    ],
+    "$.Synopsis": [
+     "str"
+    ],
+    "$.Tags": [
+     "list"
+    ],
+    "$.Tags[]": [
+     "str"
+    ],
+    "$.TargetLatestEpNum": [
+     "number"
+    ],
+    "$.TargetLatestEpView": [
+     "number"
+    ],
+    "$.ThumbnailURL": [
+     "str"
+    ],
+    "$.Title": [
+     "str"
+    ],
+    "$.View": [
+     "number"
+    ],
+    "$.age_rating": [
+     "null"
+    ],
+    "$.award": [
+     "str"
+    ],
+    "$.badges": [
+     "list"
+    ],
+    "$.badges[]": [
+     "str"
+    ],
+    "$.daily_rank": [
+     "number"
+    ],
+    "$.daily_rank_change": [
+     "null"
+    ],
+    "$.is_adult": [
+     "bool"
+    ],
+    "$.is_new": [
+     "bool"
+    ],
+    "$.is_unavailable": [
+     "bool"
+    ],
+    "$.is_veteran": [
+     "bool"
+    ],
+    "$.life_pick_rank": [
+     "null"
+    ],
+    "$.like_to_view_ratio": [
+     "null"
+    ],
+    "$.rank_change": [
+     "null"
+    ],
+    "$.serial_days": [
+     "str"
+    ],
+    "$.serial_status": [
+     "str"
+    ],
+    "$.values_date": [
+     "null"
+    ],
+    "$.view_change": [
+     "number"
+    ]
+   },
+   "status": 200
+  },
+  "/api/contests/2026/ranks/daily-tags/{c}": {
+   "sha256": "7cd38e90d859825b097983cad4b9b0e2ec026494affd4cc6f70aa4adc97a7959",
+   "shape": {
+    "$": [
+     "list"
+    ],
+    "$[]": [
+     "dict"
+    ],
+    "$[].Rank": [
+     "number"
+    ],
+    "$[].count": [
+     "number"
+    ],
+    "$[].early_median": [
+     "null",
+     "number"
+    ],
+    "$[].like_median": [
+     "null",
+     "number"
+    ],
+    "$[].local_lift": [
+     "null"
+    ],
+    "$[].perf_all": [
+     "dict"
+    ],
+    "$[].perf_all.early": [
+     "number"
+    ],
+    "$[].perf_all.like": [
+     "number"
+    ],
+    "$[].perf_all.recent": [
+     "number"
+    ],
+    "$[].power_score": [
+     "number"
+    ],
+    "$[].rank_change": [
+     "null"
+    ],
+    "$[].ranked_total": [
+     "number"
+    ],
+    "$[].recent_median": [
+     "null",
+     "number"
+    ],
+    "$[].score_share": [
+     "number"
+    ],
+    "$[].shown_top100": [
+     "number"
+    ],
+    "$[].shown_total": [
+     "number"
+    ],
+    "$[].tag": [
+     "str"
+    ],
+    "$[].top100": [
+     "number"
+    ]
+   },
+   "status": 200
+  },
+  "/api/contests/2026/ranks/entry-tags/{c}": {
+   "sha256": "54d11e64d534e3145d8ae59ad293c808f4a6e7a3fa1abe5cfe9a8cd084ae9324",
+   "shape": {
+    "$": [
+     "list"
+    ],
+    "$[]": [
+     "dict"
+    ],
+    "$[].count": [
+     "number"
+    ],
+    "$[].entered": [
+     "number"
+    ],
+    "$[].entered_total": [
+     "number"
+    ],
+    "$[].entrants": [
+     "number"
+    ],
+    "$[].pool": [
+     "number"
+    ],
+    "$[].tag": [
+     "str"
+    ]
+   },
+   "status": 200
+  },
+  "/api/contests/2026/ranks/tags/{c}": {
+   "sha256": "ae186405d88c02f96b2848f0f79cf4d97426dd25e7150dd8b8962212df4d50b6",
+   "shape": {
+    "$": [
+     "list"
+    ],
+    "$[]": [
+     "dict"
+    ],
+    "$[].Rank": [
+     "number"
+    ],
+    "$[].count": [
+     "number"
+    ],
+    "$[].score_inverse": [
+     "number"
+    ],
+    "$[].score_linear": [
+     "number"
+    ],
+    "$[].score_log": [
+     "number"
+    ],
+    "$[].tag": [
+     "str"
+    ],
+    "$[].total": [
+     "number"
+    ]
+   },
+   "status": 200
+  },
+  "/api/contests/2026/showcase": {
+   "shape": {
+    "$": [
+     "dict"
+    ],
+    "$.items": [
+     "list"
+    ],
+    "$.latest_date": [
+     "str"
+    ]
+   },
+   "status": 200
+  },
+  "/api/contests/2026/{c}": {
+   "sha256": "41792500201fed43b60a1508b2d6ae3edd8b6d076f5e58522051401b047631a9",
+   "shape": {
+    "$": [
+     "list"
+    ],
+    "$[]": [
+     "dict"
+    ],
+    "$[].AuthorID": [
+     "str"
+    ],
+    "$[].AuthorName": [
+     "str"
+    ],
+    "$[].Date": [
+     "str"
+    ],
+    "$[].EarlyRetentionRate": [
+     "null",
+     "number"
+    ],
+    "$[].Eps": [
+     "number"
+    ],
+    "$[].ID": [
+     "str"
+    ],
+    "$[].Like": [
+     "number"
+    ],
+    "$[].Rank": [
+     "number"
+    ],
+    "$[].RecentRetentionRate": [
+     "null",
+     "number"
+    ],
+    "$[].Tags": [
+     "list"
+    ],
+    "$[].Tags[]": [
+     "str"
+    ],
+    "$[].ThumbnailURL": [
+     "null",
+     "str"
+    ],
+    "$[].Title": [
+     "str"
+    ],
+    "$[].View": [
+     "number"
+    ],
+    "$[].award": [
+     "null",
+     "str"
+    ],
+    "$[].daily_rank": [
+     "null",
+     "number"
+    ],
+    "$[].daily_rank_change": [
+     "null",
+     "number"
+    ],
+    "$[].is_veteran": [
+     "bool",
+     "null"
+    ],
+    "$[].like_to_view_ratio": [
+     "null"
+    ],
+    "$[].rank_change": [
+     "number"
+    ],
+    "$[].serial_status": [
+     "null",
+     "str"
+    ],
+    "$[].view_change": [
+     "number"
+    ]
+   },
+   "status": 200
+  },
+  "/api/dates": {
+   "shape": {
+    "$": [
+     "dict"
+    ],
+    "$.available_dates": [
+     "list"
+    ],
+    "$.available_dates[]": [
+     "str"
+    ]
+   },
+   "status": 200
+  },
+  "/api/novels/{nid}/latest": {
+   "shape": {
+    "$": [
+     "dict"
+    ],
+    "$.Alr": [
+     "number"
+    ],
+    "$.AuthorID": [
+     "str"
+    ],
+    "$.AuthorName": [
+     "str"
+    ],
+    "$.Date": [
+     "str"
+    ],
+    "$.EarlyRetentionRate": [
+     "number"
+    ],
+    "$.Ep30Num": [
+     "number"
+    ],
+    "$.Ep30View": [
+     "number"
+    ],
+    "$.Eps": [
+     "number"
+    ],
+    "$.Fav": [
+     "number"
+    ],
+    "$.FirstEpNum": [
+     "number"
+    ],
+    "$.FirstEpView": [
+     "number"
+    ],
+    "$.ID": [
+     "str"
+    ],
+    "$.Like": [
+     "number"
+    ],
+    "$.Ranking": [
+     "number"
+    ],
+    "$.RecentBaseNum": [
+     "number"
+    ],
+    "$.RecentBaseView": [
+     "number"
+    ],
+    "$.RecentRetentionRate": [
+     "number"
+    ],
+    "$.Score": [
+     "number"
+    ],
+    "$.Synopsis": [
+     "str"
+    ],
+    "$.Tags": [
+     "list"
+    ],
+    "$.Tags[]": [
+     "str"
+    ],
+    "$.TargetLatestEpNum": [
+     "number"
+    ],
+    "$.TargetLatestEpView": [
+     "number"
+    ],
+    "$.ThumbnailURL": [
+     "str"
+    ],
+    "$.Title": [
+     "str"
+    ],
+    "$.View": [
+     "number"
+    ],
+    "$.age_rating": [
+     "null"
+    ],
+    "$.badges": [
+     "list"
+    ],
+    "$.badges[]": [
+     "str"
+    ],
+    "$.is_adult": [
+     "bool"
+    ],
+    "$.is_unavailable": [
+     "bool"
+    ],
+    "$.life_pick_rank": [
+     "number"
+    ],
+    "$.recent_ranks": [
+     "null"
+    ],
+    "$.serial_days": [
+     "null"
+    ],
+    "$.serial_status": [
+     "str"
+    ],
+    "$.values_date": [
+     "null"
+    ]
+   },
+   "status": 200
+  },
+  "/api/ranks/novels/{d}": {
+   "sha256": "2ab63f04a47c047bd184c5d16dd591ff8e746fb1267ee7c588f9710ec827c13b",
+   "shape": {
+    "$": [
+     "list"
+    ],
+    "$[]": [
+     "dict"
+    ],
+    "$[].Alr": [
+     "number"
+    ],
+    "$[].AuthorID": [
+     "str"
+    ],
+    "$[].AuthorName": [
+     "str"
+    ],
+    "$[].Date": [
+     "str"
+    ],
+    "$[].EarlyRetentionRate": [
+     "null",
+     "number"
+    ],
+    "$[].Ep30Num": [
+     "null",
+     "number"
+    ],
+    "$[].Ep30View": [
+     "null",
+     "number"
+    ],
+    "$[].Eps": [
+     "number"
+    ],
+    "$[].Fav": [
+     "number"
+    ],
+    "$[].FirstEpNum": [
+     "number"
+    ],
+    "$[].FirstEpView": [
+     "number"
+    ],
+    "$[].ID": [
+     "str"
+    ],
+    "$[].Like": [
+     "number"
+    ],
+    "$[].Ranking": [
+     "number"
+    ],
+    "$[].RecentBaseNum": [
+     "null",
+     "number"
+    ],
+    "$[].RecentBaseView": [
+     "null",
+     "number"
+    ],
+    "$[].RecentRetentionRate": [
+     "null",
+     "number"
+    ],
+    "$[].Score": [
+     "number"
+    ],
+    "$[].Synopsis": [
+     "str"
+    ],
+    "$[].Tags": [
+     "list"
+    ],
+    "$[].Tags[]": [
+     "str"
+    ],
+    "$[].TargetLatestEpNum": [
+     "number"
+    ],
+    "$[].TargetLatestEpView": [
+     "number"
+    ],
+    "$[].ThumbnailURL": [
+     "str"
+    ],
+    "$[].Title": [
+     "str"
+    ],
+    "$[].View": [
+     "number"
+    ],
+    "$[].is_adult": [
+     "bool"
+    ],
+    "$[].like_to_view_ratio": [
+     "null"
+    ],
+    "$[].rank_change": [
+     "number",
+     "str"
+    ],
+    "$[].serial_status": [
+     "str"
+    ]
+   },
+   "status": 200
+  },
+  "/api/ranks/tags/{d}": {
+   "sha256": "5b882e39ced2cfd363bbdfec4fccfc35e45b85dba3e7c07c5e1196c48cbb0902",
+   "shape": {
+    "$": [
+     "list"
+    ],
+    "$[]": [
+     "dict"
+    ],
+    "$[].Rank": [
+     "number"
+    ],
+    "$[].count": [
+     "number"
+    ],
+    "$[].early_median": [
+     "null",
+     "number"
+    ],
+    "$[].like_median": [
+     "null",
+     "number"
+    ],
+    "$[].local_lift": [
+     "null",
+     "number"
+    ],
+    "$[].perf_all": [
+     "dict"
+    ],
+    "$[].perf_all.early": [
+     "number"
+    ],
+    "$[].perf_all.like": [
+     "number"
+    ],
+    "$[].perf_all.recent": [
+     "number"
+    ],
+    "$[].power_score": [
+     "number"
+    ],
+    "$[].rank_change": [
+     "number",
+     "str"
+    ],
+    "$[].ranked_total": [
+     "number"
+    ],
+    "$[].recent_median": [
+     "null",
+     "number"
+    ],
+    "$[].score_share": [
+     "number"
+    ],
+    "$[].shown_top100": [
+     "number"
+    ],
+    "$[].shown_total": [
+     "number"
+    ],
+    "$[].tag": [
+     "str"
+    ],
+    "$[].top100": [
+     "number"
+    ]
+   },
+   "status": 200
+  },
+  "/api/ranks/tags/{d}/pairs": {
+   "sha256": "292ea22ffcb12d00f3f9493aa53807202f2b591deb86e10178db0522ca5fbe46",
+   "shape": {
+    "$": [
+     "dict"
+    ],
+    "$.pairs": [
+     "list"
+    ],
+    "$.pairs[]": [
+     "dict"
+    ],
+    "$.pairs[].count": [
+     "number"
+    ],
+    "$.pairs[].lift": [
+     "number"
+    ],
+    "$.pairs[].tags": [
+     "list"
+    ],
+    "$.pairs[].tags[]": [
+     "str"
+    ],
+    "$.pairs[].top100": [
+     "number"
+    ],
+    "$.shown_top100": [
+     "number"
+    ],
+    "$.shown_total": [
+     "number"
+    ],
+    "$.triples": [
+     "list"
+    ],
+    "$.triples[]": [
+     "dict"
+    ],
+    "$.triples[].count": [
+     "number"
+    ],
+    "$.triples[].lift": [
+     "number"
+    ],
+    "$.triples[].tags": [
+     "list"
+    ],
+    "$.triples[].tags[]": [
+     "str"
+    ],
+    "$.triples[].top100": [
+     "number"
+    ]
+   },
+   "status": 200
+  },
+  "/api/trends/contests/2026/novels/{cid}/available-dates": {
+   "shape": {
+    "$": [
+     "dict"
+    ],
+    "$.available_dates": [
+     "list"
+    ],
+    "$.available_dates[]": [
+     "str"
+    ]
+   },
+   "status": 200
+  },
+  "/api/trends/contests/2026/novels/{cid}/{c0}/{c}": {
+   "sha256": "ba553067fa38d422f87eef6590eea066bd4f1bab886ecf17db7cbc304f677c8b",
+   "shape": {
+    "$": [
+     "list"
+    ],
+    "$[]": [
+     "dict"
+    ],
+    "$[].Alr": [
+     "number"
+    ],
+    "$[].AuthorID": [
+     "str"
+    ],
+    "$[].AuthorName": [
+     "str"
+    ],
+    "$[].AuthorOtherMore": [
+     "bool"
+    ],
+    "$[].AuthorOtherNovels": [
+     "list"
+    ],
+    "$[].AuthorOtherNovels[]": [
+     "number"
+    ],
+    "$[].Badges": [
+     "list"
+    ],
+    "$[].Badges[]": [
+     "dict"
+    ],
+    "$[].Badges[].class": [
+     "list"
+    ],
+    "$[].Badges[].class[]": [
+     "str"
+    ],
+    "$[].Badges[].color": [
+     "null"
+    ],
+    "$[].Badges[].text": [
+     "str"
+    ],
+    "$[].CrawledAt": [
+     "str"
+    ],
+    "$[].DailyRank": [
+     "number"
+    ],
+    "$[].Date": [
+     "str"
+    ],
+    "$[].Ep30Num": [
+     "number"
+    ],
+    "$[].Ep30View": [
+     "number"
+    ],
+    "$[].Eps": [
+     "number"
+    ],
+    "$[].Fav": [
+     "number"
+    ],
+    "$[].FirstEpNum": [
+     "number"
+    ],
+    "$[].FirstEpView": [
+     "number"
+    ],
+    "$[].ID": [
+     "str"
+    ],
+    "$[].IsAdult": [
+     "bool"
+    ],
+    "$[].LifePick": [
+     "str"
+    ],
+    "$[].Like": [
+     "number"
+    ],
+    "$[].PrevDate": [
+     "str"
+    ],
+    "$[].Rank": [
+     "number"
+    ],
+    "$[].RecentBaseNum": [
+     "number"
+    ],
+    "$[].RecentBaseView": [
+     "number"
+    ],
+    "$[].SerialDays": [
+     "str"
+    ],
+    "$[].Synopsis": [
+     "str"
+    ],
+    "$[].Tags": [
+     "list"
+    ],
+    "$[].Tags[]": [
+     "str"
+    ],
+    "$[].TargetLatestEpNum": [
+     "number"
+    ],
+    "$[].TargetLatestEpView": [
+     "number"
+    ],
+    "$[].ThumbnailURL": [
+     "str"
+    ],
+    "$[].Title": [
+     "str"
+    ],
+    "$[].View": [
+     "number"
+    ],
+    "$[].ViewDelta": [
+     "number"
+    ]
+   },
+   "status": 200
+  },
+  "/api/trends/novels/{nid}/available-dates": {
+   "shape": {
+    "$": [
+     "dict"
+    ],
+    "$.available_dates": [
+     "list"
+    ],
+    "$.available_dates[]": [
+     "str"
+    ]
+   },
+   "status": 200
+  },
+  "/api/trends/novels/{nid}/{d0}/{d}": {
+   "sha256": "c1349c0ab203b3214a346f4d471c15b81b27b69e5a33de7b2c397afad002f022",
+   "shape": {
+    "$": [
+     "list"
+    ],
+    "$[]": [
+     "dict"
+    ],
+    "$[].Alr": [
+     "number"
+    ],
+    "$[].AuthorID": [
+     "str"
+    ],
+    "$[].AuthorName": [
+     "str"
+    ],
+    "$[].Badges": [
+     "list"
+    ],
+    "$[].Badges[]": [
+     "dict"
+    ],
+    "$[].Badges[].class": [
+     "list"
+    ],
+    "$[].Badges[].class[]": [
+     "str"
+    ],
+    "$[].Badges[].color": [
+     "null"
+    ],
+    "$[].Badges[].text": [
+     "null",
+     "str"
+    ],
+    "$[].Date": [
+     "str"
+    ],
+    "$[].EarlyRetentionRate": [
+     "null",
+     "number"
+    ],
+    "$[].Ep30Num": [
+     "number"
+    ],
+    "$[].Ep30View": [
+     "number"
+    ],
+    "$[].Eps": [
+     "number"
+    ],
+    "$[].Fav": [
+     "number"
+    ],
+    "$[].FirstEpNum": [
+     "number"
+    ],
+    "$[].FirstEpView": [
+     "number"
+    ],
+    "$[].ID": [
+     "str"
+    ],
+    "$[].IsAdult": [
+     "bool"
+    ],
+    "$[].LifePick": [
+     "str"
+    ],
+    "$[].Like": [
+     "number"
+    ],
+    "$[].Ranking": [
+     "number"
+    ],
+    "$[].RecentBaseNum": [
+     "number"
+    ],
+    "$[].RecentBaseView": [
+     "number"
+    ],
+    "$[].RecentRetentionRate": [
+     "number"
+    ],
+    "$[].Score": [
+     "number"
+    ],
+    "$[].Synopsis": [
+     "str"
+    ],
+    "$[].Tags": [
+     "list"
+    ],
+    "$[].Tags[]": [
+     "str"
+    ],
+    "$[].TargetLatestEpNum": [
+     "number"
+    ],
+    "$[].TargetLatestEpView": [
+     "number"
+    ],
+    "$[].ThumbnailURL": [
+     "str"
+    ],
+    "$[].Title": [
+     "str"
+    ],
+    "$[].View": [
+     "number"
+    ]
+   },
+   "status": 200
+  },
+  "/api/trends/tags/series/{d0}/{d}": {
+   "sha256": "7e5dab43e3b78ae7610ab99f7dfc17add2a58147db130c2d1df43f7d871e1b33",
+   "shape": {
+    "$": [
+     "dict"
+    ],
+    "$.dates": [
+     "list"
+    ],
+    "$.dates[]": [
+     "str"
+    ],
+    "$.ranked_total": [
+     "list"
+    ],
+    "$.ranked_total[]": [
+     "number"
+    ],
+    "$.shown_top100": [
+     "list"
+    ],
+    "$.shown_top100[]": [
+     "number"
+    ],
+    "$.shown_total": [
+     "list"
+    ],
+    "$.shown_total[]": [
+     "number"
+    ],
+    "$.tags": [
+     "dict"
+    ],
+    "$.tags.*": [
+     "dict"
+    ],
+    "$.tags.*.count": [
+     "list"
+    ],
+    "$.tags.*.count[]": [
+     "null",
+     "number"
+    ],
+    "$.tags.*.rank": [
+     "list"
+    ],
+    "$.tags.*.rank[]": [
+     "null",
+     "number"
+    ],
+    "$.tags.*.score": [
+     "list"
+    ],
+    "$.tags.*.score[]": [
+     "null",
+     "number"
+    ],
+    "$.tags.*.top": [
+     "list"
+    ],
+    "$.tags.*.top[]": [
+     "null",
+     "number"
+    ]
+   },
+   "status": 200
+  },
+  "/api/uploads/{nid}/{d0}/{d}": {
+   "shape": {
+    "$": [
+     "dict"
+    ],
+    "$.days": [
+     "dict"
+    ],
+    "$.days.*": [
+     "number"
+    ],
+    "$.first_date": [
+     "str"
+    ],
+    "$.known_from": [
+     "null"
+    ],
+    "$.known_until": [
+     "str"
+    ],
+    "$.tracked": [
+     "bool"
+    ]
+   },
+   "status": 200
+  },
+  "/api/uploads/{nid}/{d0}/{d}/daily/{d}": {
+   "shape": {
+    "$": [
+     "dict"
+    ],
+    "$.days": [
+     "dict"
+    ],
+    "$.days.*": [
+     "number"
+    ],
+    "$.first_date": [
+     "str"
+    ],
+    "$.known_from": [
+     "null"
+    ],
+    "$.known_until": [
+     "str"
+    ],
+    "$.tracked": [
+     "bool"
+    ]
+   },
+   "status": 200
+  }
+ }
+}
