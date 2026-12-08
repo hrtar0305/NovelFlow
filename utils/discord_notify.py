@@ -40,7 +40,7 @@ import urllib.parse
 import urllib.request
 from datetime import date as _date, datetime, timezone, timedelta
 
-CONTEST_2026_TABLE = os.environ.get('CONTEST_2026_TABLE', 'readerboard-contest-2026')   # RUN_LOCK 안내 문구용
+CONTEST_2026_TABLE = os.environ['CONTEST_2026_TABLE']   # RUN_LOCK 안내 문구용
 MENTION_USER_ID = os.environ.get('DISCORD_MENTION_USER_ID', '')
 REGION = os.environ.get('AWS_REGION', 'ap-northeast-2')
 KST = timezone(timedelta(hours=9))

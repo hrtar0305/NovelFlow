@@ -204,8 +204,13 @@ purge 는 Lambda 가 아니라 **상태 머신 첫 단계**(`aws-sdk:sqs:purgeQu
   멘션이 필요한 일에만 `"mention": true`. 채널을 멘션 알림만 받도록 해 두었으므로 멘션을 남발하면
   실패 알림의 신호가 흐려집니다.
 - 멘션은 `allowed_mentions` 로 지정 사용자 한 명만 허용 — 원인 문자열에 `@everyone` 이 섞여도 무시됩니다.
-- 코드 갱신: `cd utils && zip -q /tmp/dn.zip discord_notify.py && aws lambda update-function-code --function-name novelflow-discord-notify --zip-file fileb:///tmp/dn.zip`
-- 웹훅을 새로 만들면 환경변수만 바꾸면 됩니다. 로그(30일 보존)에는 URL 을 남기지 않습니다.
+- **Terraform 이전 중(2단계 이름 변경) 주의: 지금의 `utils/discord_notify.py` 는 새 Lambda `readerboard-notify` 용입니다.**
+  PR 머지 → `make -C infra apply STACK=app` 으로 배포하며, **옛 `novelflow-discord-notify` 에는 올리지 마세요.** 옛 함수는
+  옛 코드·환경변수(`DISCORD_WEBHOOK_URL`)를 4단계 삭제 때까지 그대로 두며(옛 파이프라인이 3단계 전환 전까지 직접 호출),
+  새 코드를 올리면 `DISCORD_WEBHOOK_PARAM`·SSM 권한이 없어 호출마다 KeyError 로 알림이 조용히 사라집니다.
+  웹훅은 SSM `/readerboard/discord/webhook-url` 에서 바꾸고, 컨테이너마다 값을 캐시하므로 함수의 다음 콜드 스타트부터 적용됩니다.
+  (아래 환경변수·코드 갱신 설명은 옛 함수 기준이며 문서 전면 개정(Task 17)에서 고칩니다.)
+- 옛 함수의 웹훅 교체는 환경변수 `DISCORD_WEBHOOK_URL` 만 바꾸면 됩니다. 로그(30일 보존)에는 URL 을 남기지 않습니다.
 
 - 규칙이 토픽에 게시하려면 토픽 정책의 `AllowNovelFlowFailureRule` 문장이 필요합니다(이 규칙 ARN 으로 한정).
 - **실패 이벤트만으로는 부족합니다.** 실행이 시작되지 않으면 실패 이벤트도 없습니다 — 성공 부재 알람이 그 빈틈을 덮습니다.
@@ -282,6 +287,11 @@ purge 는 Lambda 가 아니라 **상태 머신 첫 단계**(`aws-sdk:sqs:purgeQu
 (`contests/2026/deploy.sh` 의 `collector_alarm` 이 그 목록을 가진다). 데일리 성인작 0편 경고는 알람이 아니라 consolidate 가 알림 Lambda 를 직접 부른다.
 
 ## 사용 한도 감시 (`novelflow-usage-watch`, 2026-10-18)
+
+> **Terraform 이전 중(2단계 이름 변경) 주의:** 지금의 `utils/usage_watch.py` 는 새 Lambda `readerboard-usage-watch` 용입니다
+> (식별자를 필수 환경변수로 받아 옛 환경에서는 import 때 죽습니다). PR 머지 → `make -C infra apply STACK=app` 으로 배포하고,
+> **옛 `novelflow-usage-watch` 에는 올리지 마세요**(4단계 삭제 전까지 옛 코드 유지). 웹훅은 SSM `/readerboard/discord/webhook-url`
+> 에서 바꾸며 함수의 다음 콜드 스타트부터 적용됩니다.
 
 매일 09:30 KST 에 이번 달 AWS 지출(예산 계산값 · 월말 예상)과 정해진 한도들의 사용량을 Discord 로 보낸다(`utils/usage_watch.py`,
 스케줄러 `novelflow-usage-watch`). 한도의 50% · 80% · 100% 나 월말 전망이 한도를 넘으면 카드 색이 바뀐다(100% 는 멘션).

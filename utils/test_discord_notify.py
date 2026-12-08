@@ -4,7 +4,7 @@ import sys
 import unittest
 from unittest import mock
 
-os.environ.update({'DISCORD_WEBHOOK_PARAM': '/readerboard/test/webhook', 'CONTEST_2026_TABLE': 'readerboard-contest-2026'})
+os.environ.update({'DISCORD_WEBHOOK_PARAM': '/readerboard/test/webhook', 'CONTEST_2026_TABLE': 'TestContestTable'})
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import discord_notify as D
 
@@ -58,7 +58,7 @@ class Names(unittest.TestCase):
         self.assertIn('np-trend-crawler-dlq-alarm', D.ALARMS)
 
     def test_run_lock_help_uses_table_env(self):
-        self.assertTrue(any('`readerboard-contest-2026` 테이블' in a for *_, a in D.ERROR_CASES))
+        self.assertTrue(any('`TestContestTable` 테이블' in a for *_, a in D.ERROR_CASES))
 
 
 if __name__ == '__main__':
