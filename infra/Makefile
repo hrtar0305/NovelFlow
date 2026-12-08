@@ -17,7 +17,7 @@ apply: $(if $(filter app,$(STACK)),zips)
 
 # CI 는 이 타깃만 부른다 (plan 과 인자가 갈라지지 않게)
 ci-plan:
-	$(TF) -chdir=$(STACK) plan $(VARFILE) -lock=false -input=false -out=tfplan
+	$(TF) -chdir=$(STACK) plan $(VARFILE) -lock=false -input=false -no-color -out=tfplan
 
 hashes zips images:
 	python3 scripts/build.py $@
