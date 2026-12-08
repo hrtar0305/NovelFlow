@@ -3,7 +3,6 @@ name: Terraform plan
 
 on:
   pull_request:
-    paths: ['infra/**', '.github/workflows/terraform.yml']
 
 permissions:
   contents: read
