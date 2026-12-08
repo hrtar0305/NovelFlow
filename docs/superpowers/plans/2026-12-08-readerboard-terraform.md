@@ -236,7 +236,7 @@ def test_summary_never_contains_values(self):  # before/after 에 "SECRET-VALUE"
 - Create: `docs/superpowers/specs/2026-12-08-e2e-checklist.md`, `scripts/e2e_shape.py`, `scripts/test_e2e_shape.py`, 기준값 `docs/superpowers/specs/e2e-baseline/<수집 날짜>.json`.
 
 **Interfaces:**
-- `python scripts/e2e_shape.py snapshot --target old|new [--daily-date D] [--contest-date D] --out FILE` — 읽기 전용으로 "모양"을 기록한다. 날짜를 주지 않으면 가장 최근에 끝난 날.
+- `python scripts/e2e_shape.py snapshot --target old|mixed|new [--daily-date D] [--contest-date D] --out FILE`(`mixed` = 2단계: 테이블 · 버킷은 옛 이름, 웹 API 만 `readerboard-web-api`) — 읽기 전용으로 "모양"을 기록한다. 날짜를 주지 않으면 가장 최근에 끝난 날.
 - `python scripts/e2e_shape.py compare BASE CURRENT` — 다르면 차이를 출력하고 exit 1.
 - 기록 파일에는 **값을 넣지 않는다**: 필드 이름 · 타입 · 개수 · 특수 항목 존재 여부 · 지난 날짜 웹 응답 본문의 sha256 만. 계정 ID 는 `<acct>` 로 가린다.
 
@@ -400,7 +400,7 @@ def test_cookie_tier_preserved(self):              # auth-cookies 의 put_parame
 - [ ] **Step 1: 데이터 스택** — PR 머지 뒤 `make init STACK=data && make apply STACK=data`(버킷만 생성) → `make web` 으로 새 버킷에 프론트 올림.
 - [ ] **Step 2:** `make plan STACK=app` → 생성만(가져온 리소스 변경 0) → `make apply STACK=app`.
 - [ ] **Step 3: 새 API Lambda 직접 확인** — `aws lambda invoke` 로 API Gateway 프록시 이벤트(`/api/novels/rankings?date=<어제>`, `/api/available-dates`, 작품 상세 1개, 태그, 공모전 2026)를 옛 함수 · 새 함수에 똑같이 보내 본문을 정렬 비교(`python -m json.tool --sort-keys`). Expected: 다섯 개 모두 같음. 다르면 10b 로 가지 않는다.
-  E2E(체크리스트 「웹」): `python scripts/e2e_shape.py snapshot --target mixed --out <스크래치>/web-new.json` → `compare docs/superpowers/specs/e2e-baseline/2026-12-08.json <스크래치>/web-new.json` 이 차이 없음(엔드포인트 26개, 지난 날짜 sha256 포함).
+  E2E(체크리스트 「웹」): `python scripts/e2e_shape.py snapshot --target old --out <스크래치>/old-now.json` 과 `snapshot --target mixed --out <스크래치>/mixed-now.json` 을 잇달아 떠서 `compare old-now.json mixed-now.json` 이 차이 없음(같은 테이블을 옛 · 새 함수가 읽으므로 차이는 새 함수 문제)이고, `compare docs/superpowers/specs/e2e-baseline/2026-12-08.json <스크래치>/mixed-now.json` 도 차이 없음(여기만 차이면 기준값 쪽 변화 — 체크리스트 「기준값을 다시 뜨는 경우」).
 
 ### Task 10b: 웹 전환과 이름 변경
 
@@ -409,7 +409,7 @@ def test_cookie_tier_preserved(self):              # auth-cookies 의 put_parame
 
 - [ ] **Step 1: plan** — 통합 URI 2개 → 새 함수(새 배포가 먼저 생기고 옛 배포 삭제), 오리진 → 새 버킷 + 새 OAC(`depends_on` 새 버킷 정책), 기본 동작 Function → 새 Function, 이름 변경(API `readerboard-web-api`, 계획 `readerboard-web` · `readerboard-warmer`, 키 `readerboard-web` · `readerboard-warmer` — provider 에서 키 `name` 은 그 자리 변경이라 값 유지), 새 워머 스케줄 ENABLED, WAF `novelflow-web-plan` 은 이름 그대로 `description` · 태그만 readerboard 로, CloudFront 는 `comment` · 태그만 readerboard 로(Task 4b 결정 1 · 2). Expected: 가져온 리소스는 변경(update in-place)만, 교체 0 — WAF 의 `description` 이 교체로 나오면 `description` 은 지금 값으로 두고 태그만 바꾼다(교체는 요금제에서 ACL 을 떼는 일이다).
 - [ ] **Step 2: PR · 머지 · apply** (수집 시간대 밖). apply 직후 옛 워머 스케줄 `NP-Trend-Warmer-Schedule` DISABLED, `make web` 의 무효화를 한 번 더(새 오리진 기준).
-- [ ] **Step 3: 확인** — 브라우저(ego-browser)로 사이트 첫 화면 한 번, 작품 상세 한 번. CloudWatch 에서 새 함수 오류 0 · 옛 함수 호출이 멈춤, 새 워머 로그 상태 200. 사용량 감시 다음 보고에서 API 사용량이 이어서 오름(같은 계획). E2E 체크리스트 「웹」 · 「보안」(`snapshot --target mixed` → `compare` 차이 없음, 키 없는 호출 403).
+- [ ] **Step 3: 확인** — 브라우저(ego-browser)로 사이트 첫 화면 한 번, 작품 상세 한 번. CloudWatch 에서 새 함수 오류 0 · 옛 함수 호출이 멈춤, 새 워머 로그 상태 200. 사용량 감시 다음 보고에서 API 사용량이 이어서 오름(같은 계획). E2E 체크리스트 「웹」 · 「보안」(10a Step 3 과 같이 `old` · `mixed` 를 잇달아 떠서 서로 · 기준값과 `compare` 차이 없음 — 옛 함수의 직접 호출 26회는 이 확인에서 온다, 키 없는 호출 403).
 - [ ] **Step 4: 요금제 확인** — WAF 는 바꾸지 않는다(결정 1). 대신 `aws cloudfront get-distribution --id E1PP4QRS4HH998 --query 'Distribution.DistributionConfig.WebACLId'` 가 그대로 `novelflow-web-plan` 의 ARN 이고, 콘솔 요금제 화면에서 배포가 Free 요금제에 그대로 붙어 있는지 본다(오리진 · Function 변경이 요금제를 유지한다는 문서 문장이 없다 — 설계 「확인 결과」 1).
 
 ---
@@ -531,12 +531,12 @@ def test_drop_rehearsal_copy(self):                   # 태그 있음 + 보호 �
 **Files:**
 - Modify: `infra/data/main.tf`(테이블 4개 + `import {}` 블록, PITR · 삭제 방지 · 데일리 스트림), `infra/app/terraform.tfvars`(`pipeline_stage = "live"`) — PR `chore/pipeline-live`(가져오기가 끝난 뒤 올려야 CI plan 이 통과한다)
 
-- [ ] **Step 1:** 옛 스케줄 `run-np-trend-crawler-daily` · `NovelFlowContest2026Daily` DISABLED. 00:00 공모전 실행이 SUCCEEDED 로 끝났는지 먼저 본다.
+- [ ] **Step 1:** 00:00 공모전 실행이 SUCCEEDED 로 끝났는지 먼저 본다. 그다음 E2E 용으로 옛 시스템의 마지막 날을 떠 둔다: `python scripts/e2e_shape.py snapshot --target old --out <스크래치>/cut-old.json`(기본 날짜 — 출력 줄의 데일리 · 공모전 날짜를 Step 5 에 쓴다). 그 뒤 옛 스케줄 `run-np-trend-crawler-daily` · `NovelFlowContest2026Daily` DISABLED.
 - [ ] **Step 2:** `drop-rehearsal` 3개 → `export` 3개 → `import` 3개(태그 없음) → `wait`.
 - [ ] **Step 3:** `aws s3 sync --delete` 옛 → 새 3개(리허설이 쓴 파일을 지우고 어젯밤 공식 파일을 들임 — 데일리 알림이 어제 파일을 한 번 적재해도 같은 값). 원본 버킷은 `--exclude 'archive/*'` — 없으면 Task 15 Step 3 에서 옮긴 2025 공모전 목록이 지워지고 4단계에 출처 버킷까지 지워져 영구 유실된다. 끝나면 `aws s3 ls s3://readerboard-raw-html-<acct>/archive/contest-2025/ --recursive | wc -l` 이 출처 객체 수와 같은지 본다.
 - [ ] **Step 4:** PR `chore/pipeline-live` → CI plan: data 는 "가져오기 4 · 변경 4(PITR · 보호 · 스트림)" 외 0, app 은 ESM 교체(새 스트림 ARN) · 스케줄 2개 ENABLED · 웹 API 환경 변수 변경. 머지 → `make apply STACK=data` → `make apply STACK=app`.
 - [ ] **Step 5: 확인** — `count` 4개 같음, 웹 API 직접 호출 다섯 개가 Task 10a Step 3 결과와 같음, 사이트 한 번.
-  E2E(체크리스트 「전환일」): Step 1 전에 `snapshot --target old --out <스크래치>/cut-old.json`(옛 시스템의 마지막 날 — 기본 날짜), 여기서 같은 날짜로 `snapshot --target new --daily-date <그 데일리 날짜> --contest-date <그 공모전 날짜> --out <스크래치>/cut-new.json` → `compare cut-old.json cut-new.json` 이 **차이 없음**(같은 데이터를 옮겼으므로 최신 엔드포인트까지 같아야 한다)이고 `compare` 기준값도 차이 없음.
+  E2E(체크리스트 「전환일」): Step 1 에서 뜬 cut-old 와 같은 날짜로 `snapshot --target new --daily-date <그 데일리 날짜> --contest-date <그 공모전 날짜> --out <스크래치>/cut-new.json` → `compare cut-old.json cut-new.json` 이 **차이 없음**(같은 데이터를 옮겼으므로 최신 엔드포인트까지 같아야 한다)이고 `compare` 기준값도 차이 없음.
 - [ ] **Step 6: 첫 실행 지켜보기** — 21:00 `readerboard-daily`, 00:00 `readerboard-contest-2026` SUCCEEDED. 실패해 자동 재실행도 실패하면 마감(21:15 · D+1 00:30) 전에 옛 상태 머신을 손으로 돌리고(옛 스케줄은 켜지 않는다), 원인을 고친 뒤 「설계와 달라진 점」 4 대로 그 날짜 파일을 새 버킷으로 복사한다. 공모전은 원본 `contest/2026/<날짜>/` 와 함께 옛 상태 버킷의 `runs/<날짜>/`(자정 실행의 기대 목록 `expected.json` — 없으면 `reprocess_index` 가 `ReprocessIncomplete` 로 거절)도 새 상태 버킷으로 복사한 뒤 새 `reprocess`.
 - [ ] **Step 7: 전환 뒤 7일 매일 E2E** — 그림자 운영은 하지 않는다(Task 4b 결정 6). 매일 아침(공모전 01:00 이후) `snapshot --target new --out <스크래치>/<날짜>.json`(기본 날짜 = 새 파이프라인이 쓴 마지막 날) → `compare` 기준값이 차이 없음. 차이가 나면 체크리스트 「차이 읽는 법」대로 가른다. 7일 동안 차이 없으면 4단계로 간다.
 

@@ -1214,7 +1214,6 @@
    "status": 200
   },
   "/api/contests/2025/showcase": {
-   "sha256": "01b726dd24ae56daf6a8ef68c876e486a1cc50ff3cf4379003e608399408277e",
    "shape": {
     "$": [
      "dict"

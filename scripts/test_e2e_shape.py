@@ -108,6 +108,20 @@ class T(unittest.TestCase):
         self.assertIn('sha256', snap['web']['/api/ranks/novels/{d}'])
         self.assertNotIn('sha256', snap['web']['/api/dates'])
 
+    def test_missing_date_list_exits_with_hint(self):
+        class NoDates(FakeTable):
+            def get_item(self, Key):
+                return {}
+
+        class Empty(Aws):
+            class ddb(FakeDdb):
+                def Table(self, name):
+                    return NoDates(name)
+            ddb = ddb()
+        with self.assertRaises(SystemExit) as e:
+            E.snapshot('new', aws=Empty())
+        self.assertIn('--daily-date', str(e.exception))
+
 
 if __name__ == '__main__':
     unittest.main()

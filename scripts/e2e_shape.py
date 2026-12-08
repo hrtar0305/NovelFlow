@@ -73,9 +73,9 @@ WEB = [
     ('/api/contests/2026/novels/{cid}/latest', False),
     ('/api/trends/contests/2026/novels/{cid}/available-dates', False),
     ('/api/trends/contests/2026/novels/{cid}/{c0}/{c}', True),
-    ('/api/contests/2025/{k}', True),                     # 2025 는 수집이 끝나 날짜 목록 · 쇼케이스도 바뀌지 않는다
+    ('/api/contests/2025/{k}', True),                     # 2025 는 수집이 끝나 날짜 목록도 바뀌지 않는다
     ('/api/contests/2025/available-dates', True),
-    ('/api/contests/2025/showcase', True),
+    ('/api/contests/2025/showcase', False),               # 표지가 없으면 데일리 최신 행의 표지로 채운다(_apply_daily_thumbnail_fallback_to_contest_item)
     ('/api/contests/2025/ranks/tags/{k}', True),
 ]
 
@@ -284,6 +284,8 @@ def snapshot(target, daily_date=None, contest_date=None, aws=None):
     n = {k: v.format(acct=aws.acct) for k, v in TARGETS[target].items()}
     d = daily_date or max((_get(aws.ddb.Table(n['daily_table']), 'AVAILABLE_DATES', 'ALL_DATES') or {}).get('dates') or [''])
     c = contest_date or max((_get(aws.ddb.Table(n['contest_table']), 'CONTEST_AVAILABLE_DATES', 'METADATA') or {}).get('dates') or [''])
+    if not d or not c:
+        raise SystemExit(f"{target}: 날짜 목록 항목(AVAILABLE_DATES · CONTEST_AVAILABLE_DATES)이 비어 있어 날짜를 고를 수 없습니다 — --daily-date · --contest-date 를 주세요.")
     return {
         'target': target,
         'resources': {k: v.replace(aws.acct, '<acct>') for k, v in n.items()},
