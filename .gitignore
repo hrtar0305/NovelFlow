@@ -89,6 +89,7 @@ scripts/.blocklist_cache.jsonl
 infra/build/
 infra/**/.terraform/
 *.tfplan
+tfplan
 infra/**/generated*.tf
 infra/bootstrap/terraform.tfstate*
 !infra/data/

@@ -34,6 +34,11 @@
 - 콘솔에서 Lambda 설정을 바꾸지 않는다. 다음 `apply` 가 코드 정의대로 되돌린다.
 - 비밀값은 SSM SecureString 이름만 Terraform 에 두고 값은 만들지도 읽지도 않는다. 사람이 넣는 String(이메일 · 멘션 대상 · 수상작 ID)만 데이터 소스로 읽는다.
 - CI 역할 `readerboard-ci-plan` 은 `ReadOnlyAccess` + 상태 읽기이고, 데이터 읽기(S3 객체 · DynamoDB · SQS · 로그 · KMS 등)와 새 이름이 아닌 Lambda 설정 · SSM 값은 명시적으로 거부한다.
+- 설계와 달라진 점(계획하며 정함): ① 수상작 ID 는 SSM 매개변수 하나(`/readerboard/web/award-ids`, JSON). ② ECR 수명 주기는 최신 2개(푸시 뒤 apply 가 밀려도 쓰는 이미지를 안 지움).
+  ③ 옛 알림 규칙은 건드리지 않고 새 규칙 패턴에 새 접두와 옛 이름을 함께 넣음. ④ 첫 실행 실패 때 날짜 복사 스크립트는 만들지 않고 필요하면 손으로 복사 · `reprocess`.
+  ⑤ 파이프라인 연결 단계는 `infra/app/terraform.tfvars` 의 `pipeline_stage` 하나(바꾸는 것도 PR). ⑥ DynamoDB 내보내기는 임시 버킷 `readerboard-migration-<acct>`(전환일 `sync --delete` 에 안 지워지게).
+  ⑦ 일회성 비용 추정은 약 $0.5 가 아니라 약 $1.5. ⑧ 리허설에서 못 타는 경로의 권한은 `aws iam simulate-principal-policy` 로 확인.
+- CI 역할 신뢰는 설계의 "pull_request 와 main" 에서 `pull_request` 하나로 좁혔다(plan 은 PR 에서만 돈다).
 - 설계: `docs/superpowers/specs/2026-12-08-readerboard-terraform-design.md`, 계획: `docs/superpowers/plans/2026-12-08-readerboard-terraform.md`.
 
 **상태:** 유효

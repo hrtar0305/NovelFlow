@@ -177,6 +177,7 @@ data "aws_iam_policy_document" "ci_inline" {
     actions = [
       "lambda:GetFunction",
       "lambda:GetFunctionConfiguration",
+      "lambda:ListVersionsByFunction", # 환경 변수를 평문으로 돌려준다
     ]
     not_resources = ["arn:aws:lambda:*:${local.acct}:function:readerboard-*"]
   }
@@ -202,8 +203,13 @@ data "aws_iam_policy_document" "ci_inline" {
       "dynamodb:Scan",
       "dynamodb:GetRecords",
       "dynamodb:GetShardIterator",
+      "dynamodb:PartiQLSelect",
+      "lambda:ListFunctions",       # 환경 변수를 평문으로 돌려준다
+      "ecs:DescribeTaskDefinition", # 컨테이너 환경 변수를 평문으로 돌려준다
       "sqs:ReceiveMessage",
       "logs:GetLogEvents",
+      "logs:GetLogRecord",
+      "logs:StartLiveTail",
       "logs:FilterLogEvents",
       "logs:StartQuery",
       "logs:GetQueryResults",

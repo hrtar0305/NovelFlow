@@ -6,7 +6,7 @@ VARFILE = $(if $(filter app,$(STACK)),-var-file=../build/packages.tfvars.json)
 .PHONY: init plan apply ci-plan hashes zips images web
 
 init:
-	$(TF) -chdir=$(STACK) init -backend-config=bucket=readerboard-tfstate-$(ACCOUNT) $(INIT_ARGS)
+	@$(TF) -chdir=$(STACK) init -backend-config=bucket=readerboard-tfstate-$(ACCOUNT) $(INIT_ARGS)
 
 plan:
 	$(TF) -chdir=$(STACK) plan $(VARFILE)
