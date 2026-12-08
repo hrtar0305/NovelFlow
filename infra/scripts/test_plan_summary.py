@@ -52,6 +52,12 @@ class SummarizeTest(unittest.TestCase):
         plan = {"resource_changes": [rc("a.x", ["update"]), rc("a.i", ["no-op"], importing=True)]}
         self.assertNotIn("SECRET-VALUE", summarize(plan, "app"))
 
+    def test_account_id_in_address_masked(self):
+        plan = {"resource_changes": [rc('aws_s3_bucket.b["readerboard-daily-123456789012"]', ["create"])]}
+        out = summarize(plan, "data")
+        self.assertIn("<acct>", out)
+        self.assertNotIn("123456789012", out)
+
 
 if __name__ == "__main__":
     unittest.main()

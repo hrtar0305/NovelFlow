@@ -143,7 +143,7 @@ AWS 문서(UpdateRestApi · UpdateUsagePlan · UpdateApiKey 의 `/name` patch)�
 
 - [ ] **Step 1: 상태 버킷** — 버전 관리 켬, SSE-S3, 공개 차단 4종, 버킷 정책으로 TLS 아닌 요청 거부, 이전 버전 90일 뒤 만료.
 - [ ] **Step 2: CI plan 역할**
-  - 신뢰: `token.actions.githubusercontent.com:aud = sts.amazonaws.com`, `:sub = repo:hrtar0305/Readerboard:pull_request`(이것 하나).
+  - 신뢰: `token.actions.githubusercontent.com:aud = sts.amazonaws.com`, `:sub = repo:hrtar0305@62719570/Readerboard@1010517103:pull_request`(이것 하나; 이 저장소는 불변 sub 형식이라 소유자 · 저장소 ID 가 들어간다 — `gh api repos/hrtar0305/Readerboard/actions/oidc/customization/sub` 로 확인).
   - 허용: 관리형 `ReadOnlyAccess` + 상태 버킷 `s3:GetObject`(`arn:aws:s3:::readerboard-tfstate-<acct>/*`) · `s3:ListBucket`.
   - 명시적 거부(인라인) — 계정 전체(옛 리소스 · `kei-health-*` 포함)의 데이터를 막는다:
     - `s3:GetObject*`, NotResource = `arn:aws:s3:::readerboard-tfstate-<acct>/*`(객체 ARN — 버킷 ARN 만 쓰면 상태 읽기까지 막힌다).
@@ -157,7 +157,7 @@ AWS 문서(UpdateRestApi · UpdateUsagePlan · UpdateApiKey 의 `/name` patch)�
 Run: `terraform -chdir=infra/bootstrap init && terraform -chdir=infra/bootstrap apply` → backend 블록 추가 → `make init STACK=bootstrap` 에 `-migrate-state`.
 Expected: `aws s3 ls s3://readerboard-tfstate-<acct>/bootstrap/` 에 상태 파일, 로컬 `terraform.tfstate` 삭제됨.
 
-- [ ] **Step 5: GitHub 비밀 등록** — `gh secret set AWS_PLAN_ROLE_ARN`(역할 ARN 은 계정 ID 를 담으므로 변수가 아니라 비밀).
+- [ ] **Step 5: GitHub 비밀 등록** — `terraform -chdir=infra/bootstrap output -raw ci_plan_role_arn | gh secret set AWS_PLAN_ROLE_ARN`(ARN 이 화면에 찍히지 않게 파이프로. 역할 ARN 은 계정 ID 를 담으므로 변수가 아니라 비밀).
 - [ ] **Step 6: Commit**
 
 ### Task 3: 빌드 스크립트 (입력 해시 · zip · 이미지)
@@ -520,7 +520,7 @@ def test_drop_rehearsal_copy(self):                   # 태그 있음 + 보호 �
 - [ ] **Step 2~4:** FAIL → 구현 → PASS
 - [ ] **Step 5:** 코드 · Terraform 의 옛 이름 제거 PR → 머지 → apply(plan: 규칙 패턴 · 역할 정책 변경과 `moved` 만, 생성 · 삭제 0).
 - [ ] **Step 6:** `python infra/scripts/retire_legacy.py` 목록을 사용자에게 보인다 → 승인 → `--execute`.
-- [ ] **Step 7:** 관리자 사용자 이름 변경 `aws iam update-user --user-name NP-Trend --new-user-name readerboard-admin`(사용자 승인, 키 유지 — 바로 `aws sts get-caller-identity` 로 확인).
+- [ ] **Step 7:** 관리자 IAM 사용자 이름 변경 `aws iam update-user --user-name <현재 이름> --new-user-name readerboard-admin`(사용자 승인, 키 유지 — 바로 `aws sts get-caller-identity` 로 확인).
 - [ ] **Step 8: 최종 확인** — `retire_legacy.py` 다시 → 남은 것 0. 30일 뒤 지울 `final-*` 백업을 메모리에 남긴다(보관 비용 월 약 $0.12).
 
 ---

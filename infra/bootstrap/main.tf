@@ -133,7 +133,8 @@ data "aws_iam_policy_document" "ci_trust" {
     condition {
       test     = "StringEquals"
       variable = "${local.oidc_host}:sub"
-      values   = ["repo:hrtar0305/Readerboard:pull_request"]
+      # 이 저장소는 불변 sub 형식이다(소유자 · 저장소 ID 는 공개값). 확인: gh api repos/hrtar0305/Readerboard/actions/oidc/customization/sub
+      values = ["repo:hrtar0305@62719570/Readerboard@1010517103:pull_request"]
     }
   }
 }
@@ -204,6 +205,8 @@ data "aws_iam_policy_document" "ci_inline" {
       "dynamodb:GetRecords",
       "dynamodb:GetShardIterator",
       "dynamodb:PartiQLSelect",
+      "dynamodb:SearchVectors",
+      "dynamodb:ReadDataForReplication",
       "lambda:ListFunctions",       # 환경 변수를 평문으로 돌려준다
       "ecs:DescribeTaskDefinition", # 컨테이너 환경 변수를 평문으로 돌려준다
       "sqs:ReceiveMessage",
@@ -231,9 +234,11 @@ resource "aws_iam_role_policy" "ci_inline" {
 }
 
 output "state_bucket" {
-  value = aws_s3_bucket.state.bucket
+  value     = aws_s3_bucket.state.bucket
+  sensitive = true
 }
 
 output "ci_plan_role_arn" {
-  value = aws_iam_role.ci_plan.arn
+  value     = aws_iam_role.ci_plan.arn
+  sensitive = true
 }

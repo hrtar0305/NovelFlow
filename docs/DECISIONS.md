@@ -38,7 +38,7 @@
   ③ 옛 알림 규칙은 건드리지 않고 새 규칙 패턴에 새 접두와 옛 이름을 함께 넣음. ④ 첫 실행 실패 때 날짜 복사 스크립트는 만들지 않고 필요하면 손으로 복사 · `reprocess`.
   ⑤ 파이프라인 연결 단계는 `infra/app/terraform.tfvars` 의 `pipeline_stage` 하나(바꾸는 것도 PR). ⑥ DynamoDB 내보내기는 임시 버킷 `readerboard-migration-<acct>`(전환일 `sync --delete` 에 안 지워지게).
   ⑦ 일회성 비용 추정은 약 $0.5 가 아니라 약 $1.5. ⑧ 리허설에서 못 타는 경로의 권한은 `aws iam simulate-principal-policy` 로 확인.
-- CI 역할 신뢰는 설계의 "pull_request 와 main" 에서 `pull_request` 하나로 좁혔다(plan 은 PR 에서만 돈다).
+- CI 역할 신뢰는 설계의 "pull_request 와 main" 에서 `pull_request` 하나로 좁혔다(plan 은 PR 에서만 돈다). 이 저장소는 불변 sub 형식이라 조건 값은 `repo:hrtar0305@62719570/Readerboard@1010517103:pull_request` 이다(`gh api repos/hrtar0305/Readerboard/actions/oidc/customization/sub` 로 확인, ID 는 공개값).
 - 설계: `docs/superpowers/specs/2026-12-08-readerboard-terraform-design.md`, 계획: `docs/superpowers/plans/2026-12-08-readerboard-terraform.md`.
 
 **상태:** 유효

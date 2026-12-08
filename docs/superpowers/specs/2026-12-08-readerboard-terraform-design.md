@@ -154,7 +154,7 @@ infra/
 
 ## CI (`terraform plan`)
 
-- GitHub OIDC → 역할 `readerboard-ci-plan`. 신뢰 조건은 이 저장소의 `pull_request` 와 `main` 으로 한정. 포크 PR 에는 OIDC 토큰이 없으므로 plan 을 건너뛴다.
+- GitHub OIDC → 역할 `readerboard-ci-plan`. 신뢰 조건은 이 저장소의 `pull_request` 와 `main` 으로 한정(이 저장소는 불변 sub 형식이라 `repo:hrtar0305@62719570/Readerboard@1010517103:pull_request` 처럼 소유자 · 저장소 ID 가 들어간다). 포크 PR 에는 OIDC 토큰이 없으므로 plan 을 건너뛴다.
 - 권한: 제어면 읽기(describe/list/get) + 상태 버킷 읽기. **데이터 읽기는 막는다** — S3 객체(상태 버킷 제외) · DynamoDB 항목 · SSM 복호화 · 비밀값.
 - PR 댓글에는 **바뀌는 리소스 주소와 동작(생성 · 변경 · 교체 · 삭제) 목록과 개수만** 싣는다. 전체 plan 은 CI 로그에도 출력하지 않는다(공개 리포라 Actions 로그를 누구나 본다).
   교체 · 삭제가 하나라도 있으면 댓글 맨 위에 눈에 띄게 적는다(특히 `data` 스택).
@@ -260,7 +260,7 @@ API Gateway 연결을 새 Lambda 로, CloudFront 오리진을 새 버킷으로 �
 4. **API Gateway 이름 변경: ID 유지, 키 값 · 사용량 계획 연결에는 영향 없음(문서 기준).**
    - 문서의 패치 표에서 `UpdateRestApi` · `UpdateUsagePlan` · `UpdateApiKey` 모두 `/name` 은 `op:replace` 지원이다. `UpdateRestApi` 예제는 `replace /name` 요청 뒤 응답의 `id` 가 요청한 API 의 ID(`fugvjdxtri`)와 같다.
    - 사용량 계획은 `/apiStages`(API ID:스테이지)로 API 와 이어지고, 이름은 별도 속성이라 이름 변경이 연결을 바꾼다는 문장은 없다. API 키 값은 `UpdateApiKey` 패치 대상에 없다(`/customerId` · `/description` · `/enabled` · `/labels` · `/name` · `/stages`).
-   - 한계: "이름 변경이 키 값을 유지한다"를 직접 서술한 문장은 없어 위는 패치 표와 예제에서 읽어낸 것이다. Task 9 에서 이름 변경 직후 `get-api-keys --include-values` 를 쓰지 않고(값 노출), 키 ID · 사용량 계획 `apiStages` · API ID 가 그대로인지만 확인한다.
+   - 한계: "이름 변경이 키 값을 유지한다"를 직접 서술한 문장은 없어 위는 패치 표와 예제에서 읽어낸 것이다. Task 10b 에서 이름 변경 직후 `get-api-keys --include-values` 를 쓰지 않고(값 노출), 키 ID · 사용량 계획 `apiStages` · API ID 가 그대로인지만 확인한다.
    - 출처: https://docs.aws.amazon.com/apigateway/latest/api/patch-operations.html · https://docs.aws.amazon.com/apigateway/latest/api/API_UpdateRestApi.html
 
 **비용 확인용 단가(서울, 2026-11-25 가격 목록)**: DynamoDB 내보내기 $0.1083/GB, 가져오기 $0.16245/GB. 가져오기는 압축 크기가 아니라 압축을 푼 크기 기준이다 — 문서: "Data import pricing is based on the uncompressed file size in S3." 출처: https://aws.amazon.com/dynamodb/pricing/on-demand/ · 단가는 https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonDynamoDB/current/ap-northeast-2/index.json (`APN2-ExportDataSize-Bytes` · `APN2-ImportDataSize-Bytes`).

@@ -4,6 +4,7 @@
 before/after 등 값은 읽지 않는다 — 공개 PR 댓글에 올라간다.
 """
 import json
+import re
 import sys
 
 ORDER = ["생성", "변경", "교체", "삭제", "가져오기"]
@@ -14,6 +15,10 @@ LABELS = {
     ("create", "delete"): "교체",
     ("delete",): "삭제",
 }
+
+
+# PR 댓글에는 GitHub 의 계정 ID 가림이 적용되지 않는다.
+ACCT = re.compile(r"(?<!\d)\d{12}(?!\d)")
 
 
 def _labels(change):
@@ -48,7 +53,7 @@ def summarize(plan, stack):
         lines.append(f"**주의: 교체 · 삭제 {risky}건**")
     lines.append(head)
     lines.append("")
-    lines += [f"- `{addr}` — {text}" for addr, text, _ in items]
+    lines += [f"- `{ACCT.sub('<acct>', addr)}` — {text}" for addr, text, _ in items]
     return "\n".join(lines) + "\n"
 
 

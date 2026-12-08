@@ -8,6 +8,9 @@ VARFILE = $(if $(filter app,$(STACK)),-var-file=../build/packages.tfvars.json)
 init:
 	@$(TF) -chdir=$(STACK) init -backend-config=bucket=readerboard-tfstate-$(ACCOUNT) $(INIT_ARGS)
 
+# app 은 입력 해시를 먼저 다시 만든다(apply 가 zips 에 기대는 것과 같다)
+plan ci-plan: $(if $(filter app,$(STACK)),hashes)
+
 plan:
 	$(TF) -chdir=$(STACK) plan $(VARFILE)
 
