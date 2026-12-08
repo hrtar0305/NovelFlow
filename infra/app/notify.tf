@@ -1,0 +1,354 @@
+# 알림(SNS · Discord Lambda · 규칙) · 사용량 감시 · 예산
+
+# 사람이 넣는 String — 리포 · plan 에 값이 보이지 않게 sensitive 로 감싼다.
+data "aws_ssm_parameter" "alert_email" {
+  name = "/readerboard/alerts/email"
+}
+
+data "aws_ssm_parameter" "mention_user_id" {
+  name = "/readerboard/discord/mention-user-id"
+}
+
+locals {
+  alert_email = sensitive(data.aws_ssm_parameter.alert_email.value)
+
+  # SecureString 은 Terraform 이 읽지 않는다 — 이름만 알고 함수가 실행 때 읽는다.
+  webhook_param     = "/readerboard/discord/webhook-url"
+  algolia_key_param = "/readerboard/algolia/usage-key"
+  ssm_arn           = "arn:aws:ssm:${local.region}:${local.acct}:parameter"
+}
+
+# ---------------------------------------------------------------- SNS (이메일)
+
+resource "aws_sns_topic" "alerts" {
+  name = "readerboard-alerts"
+}
+
+resource "aws_sns_topic_subscription" "alert_email" {
+  topic_arn = aws_sns_topic.alerts.arn
+  protocol  = "email"
+  endpoint  = local.alert_email
+}
+
+data "aws_iam_policy_document" "alerts_topic" {
+  statement {
+    sid       = "PipelineFailureRule"
+    actions   = ["sns:Publish"]
+    resources = [aws_sns_topic.alerts.arn]
+
+    principals {
+      type        = "Service"
+      identifiers = ["events.amazonaws.com"]
+    }
+
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:SourceArn"
+      values   = [aws_cloudwatch_event_rule.pipeline_failure.arn]
+    }
+  }
+
+  statement {
+    sid       = "Alarms"
+    actions   = ["sns:Publish"]
+    resources = [aws_sns_topic.alerts.arn]
+
+    principals {
+      type        = "Service"
+      identifiers = ["cloudwatch.amazonaws.com"]
+    }
+
+    condition {
+      test     = "ArnLike"
+      variable = "aws:SourceArn"
+      values   = ["arn:aws:cloudwatch:${local.region}:${local.acct}:alarm:readerboard-*"]
+    }
+  }
+}
+
+resource "aws_sns_topic_policy" "alerts" {
+  arn    = aws_sns_topic.alerts.arn
+  policy = data.aws_iam_policy_document.alerts_topic.json
+}
+
+# ---------------------------------------------------------------- 알림 Lambda (Discord)
+
+data "aws_iam_policy_document" "notify" {
+  statement {
+    actions   = ["ssm:GetParameter"]
+    resources = ["${local.ssm_arn}${local.webhook_param}"]
+  }
+
+  statement {
+    actions   = ["kms:Decrypt"]
+    resources = ["arn:aws:kms:${local.region}:${local.acct}:key/*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+      values   = ["ssm.${local.region}.amazonaws.com"]
+    }
+  }
+}
+
+module "notify" {
+  source = "../modules/lambda"
+
+  name               = "readerboard-notify"
+  package            = var.packages["notify"]
+  handler            = "discord_notify.handler"
+  architecture       = "arm64"
+  timeout            = 10
+  memory_size        = 128
+  policy_json        = data.aws_iam_policy_document.notify.json
+  log_retention_days = 365
+
+  environment = {
+    DISCORD_WEBHOOK_PARAM   = local.webhook_param
+    DISCORD_MENTION_USER_ID = sensitive(data.aws_ssm_parameter.mention_user_id.value)
+    # RUN_LOCK 안내 문구가 가리키는 테이블. 지금 잠금이 있는 옛 테이블 — 3단계 전환 때 readerboard-contest-2026 으로 바꾼다.
+    CONTEST_2026_TABLE = "NovelFlowContest2026"
+  }
+}
+
+# ---------------------------------------------------------------- 규칙 → Discord (+ 실패는 이메일)
+
+resource "aws_cloudwatch_event_rule" "pipeline_failure" {
+  name = "readerboard-pipeline-failure"
+
+  event_pattern = jsonencode({
+    source      = ["aws.states"]
+    detail-type = ["Step Functions Execution Status Change"]
+    detail = {
+      status = ["FAILED", "TIMED_OUT", "ABORTED"]
+      stateMachineArn = concat(
+        [{ prefix = "arn:aws:states:${local.region}:${local.acct}:stateMachine:readerboard-" }],
+        [for n in local.legacy_state_machines : "arn:aws:states:${local.region}:${local.acct}:stateMachine:${n}"],
+      )
+    }
+  })
+}
+
+resource "aws_cloudwatch_event_rule" "alarm_state" {
+  name = "readerboard-alarm-state"
+
+  event_pattern = jsonencode({
+    source      = ["aws.cloudwatch"]
+    detail-type = ["CloudWatch Alarm State Change"]
+    resources = concat(
+      [{ prefix = "arn:aws:cloudwatch:${local.region}:${local.acct}:alarm:readerboard-" }],
+      [for n in local.legacy_alarms : "arn:aws:cloudwatch:${local.region}:${local.acct}:alarm:${n}"],
+    )
+  })
+}
+
+locals {
+  notify_rules = {
+    pipeline-failure = aws_cloudwatch_event_rule.pipeline_failure
+    alarm-state      = aws_cloudwatch_event_rule.alarm_state
+  }
+}
+
+resource "aws_cloudwatch_event_target" "notify" {
+  for_each = local.notify_rules
+
+  rule      = each.value.name
+  target_id = "discord"
+  arn       = module.notify.arn
+}
+
+resource "aws_lambda_permission" "notify" {
+  for_each = local.notify_rules
+
+  statement_id  = "events-${each.key}"
+  action        = "lambda:InvokeFunction"
+  function_name = module.notify.function_name
+  principal     = "events.amazonaws.com"
+  source_arn    = each.value.arn
+}
+
+# 옛 규칙과 같은 이메일 기록 (InputTransformer 모양 그대로, 이름만 Readerboard)
+resource "aws_cloudwatch_event_target" "pipeline_failure_email" {
+  rule      = aws_cloudwatch_event_rule.pipeline_failure.name
+  target_id = "email"
+  arn       = aws_sns_topic.alerts.arn
+
+  input_transformer {
+    input_paths = {
+      cause  = "$.detail.cause"
+      error  = "$.detail.error"
+      exec   = "$.detail.executionArn"
+      name   = "$.detail.name"
+      sm     = "$.detail.stateMachineArn"
+      status = "$.detail.status"
+      time   = "$.time"
+    }
+    input_template = "{\"alert\":\"Readerboard pipeline <status>\",\"stateMachine\":<sm>,\"status\":<status>,\"time\":<time>,\"execution\":<name>,\"error\":<error>,\"cause\":<cause>,\"console\":\"https://${local.region}.console.aws.amazon.com/states/home?region=${local.region}#/v2/executions/details/<exec>\"}"
+  }
+}
+
+# ---------------------------------------------------------------- 사용량 감시
+
+# 옛 novelflow-usage-watch-role 과 같은 범위, 새 이름으로
+data "aws_iam_policy_document" "usage_watch" {
+  statement {
+    actions = ["apigateway:GET"]
+    resources = [
+      "arn:aws:apigateway:${local.region}::/usageplans/0gtgam",
+      "arn:aws:apigateway:${local.region}::/usageplans/0gtgam/usage",
+    ]
+  }
+
+  # 두 API 모두 리소스 수준 권한이 없다.
+  statement {
+    actions   = ["cloudwatch:GetMetricStatistics", "freetier:GetFreeTierUsage"]
+    resources = ["*"]
+  }
+
+  statement {
+    actions   = ["budgets:ViewBudget"]
+    resources = ["arn:aws:budgets::${local.acct}:budget/${aws_budgets_budget.monthly.name}"]
+  }
+
+  statement {
+    actions   = ["ssm:GetParameter"]
+    resources = ["${local.ssm_arn}${local.algolia_key_param}"]
+  }
+
+  statement {
+    actions   = ["kms:Decrypt"]
+    resources = ["arn:aws:kms:${local.region}:${local.acct}:key/*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+      values   = ["ssm.${local.region}.amazonaws.com"]
+    }
+  }
+
+  statement {
+    actions   = ["lambda:InvokeFunction"]
+    resources = [module.notify.arn]
+  }
+}
+
+module "usage_watch" {
+  source = "../modules/lambda"
+
+  name               = "readerboard-usage-watch"
+  package            = var.packages["usage-watch"]
+  handler            = "usage_watch.handler"
+  architecture       = "arm64"
+  timeout            = 60
+  memory_size        = 256
+  policy_json        = data.aws_iam_policy_document.usage_watch.json
+  log_retention_days = 365
+
+  environment = {
+    NOTIFY_FUNCTION         = module.notify.function_name
+    API_USAGE_PLAN_ID       = "0gtgam"
+    CF_DISTRIBUTION_ID      = "E1PP4QRS4HH998"
+    ALGOLIA_APP_ID          = var.algolia_app_id
+    ALGOLIA_USAGE_KEY_PARAM = local.algolia_key_param
+    BUDGET_NAME             = aws_budgets_budget.monthly.name
+  }
+}
+
+resource "aws_scheduler_schedule_group" "readerboard" {
+  name = "readerboard"
+}
+
+data "aws_iam_policy_document" "scheduler_assume" {
+  statement {
+    actions = ["sts:AssumeRole"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["scheduler.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [local.acct]
+    }
+  }
+}
+
+resource "aws_iam_role" "usage_watch_scheduler" {
+  name               = "readerboard-usage-watch-scheduler"
+  assume_role_policy = data.aws_iam_policy_document.scheduler_assume.json
+}
+
+resource "aws_iam_role_policy" "usage_watch_scheduler" {
+  name = "invoke"
+  role = aws_iam_role.usage_watch_scheduler.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = "lambda:InvokeFunction"
+      Resource = module.usage_watch.arn
+    }]
+  })
+}
+
+# 옛 novelflow-usage-watch 와 같은 시각 (재시도는 기본값 185회 · 24시간으로 옛 것과 같다)
+resource "aws_scheduler_schedule" "usage_watch" {
+  name                         = "usage-watch"
+  group_name                   = aws_scheduler_schedule_group.readerboard.name
+  schedule_expression          = "cron(30 9 * * ? *)"
+  schedule_expression_timezone = "Asia/Seoul"
+
+  flexible_time_window {
+    mode = "OFF"
+  }
+
+  target {
+    arn      = module.usage_watch.arn
+    role_arn = aws_iam_role.usage_watch_scheduler.arn
+    input    = "{}"
+  }
+}
+
+# ---------------------------------------------------------------- 예산
+
+resource "aws_budgets_budget" "monthly" {
+  name         = "readerboard-monthly"
+  budget_type  = "COST"
+  limit_amount = "5.0"
+  limit_unit   = "USD"
+  time_unit    = "MONTHLY"
+
+  dynamic "notification" {
+    for_each = [
+      { type = "ACTUAL", threshold = 80 },
+      { type = "ACTUAL", threshold = 100 },
+      { type = "ACTUAL", threshold = 400 },
+      { type = "FORECASTED", threshold = 80 },
+    ]
+    content {
+      notification_type          = notification.value.type
+      comparison_operator        = "GREATER_THAN"
+      threshold                  = notification.value.threshold
+      threshold_type             = "PERCENTAGE"
+      subscriber_email_addresses = [local.alert_email]
+    }
+  }
+}
+
+# ---------------------------------------------------------------- 출력 (ARN 은 계정 ID 를 담아 가린다)
+
+output "notify_function_arn" {
+  value     = module.notify.arn
+  sensitive = true
+}
+
+output "alerts_topic_arn" {
+  value     = aws_sns_topic.alerts.arn
+  sensitive = true
+}
+
+output "schedule_group_name" {
+  value = aws_scheduler_schedule_group.readerboard.name
+}

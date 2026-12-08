@@ -38,3 +38,42 @@ variable "images" {
   type    = any
   default = {}
 }
+
+# 파이프라인 연결 단계: built(만들기만) → rehearsal → live. 값을 바꾸는 것도 PR 이다.
+variable "pipeline_stage" {
+  type = string
+
+  validation {
+    condition     = contains(["built", "rehearsal", "live"], var.pipeline_stage)
+    error_message = "pipeline_stage 는 built · rehearsal · live 중 하나입니다."
+  }
+}
+
+# 공개값(사이트 JS 번들에 실림), terraform.tfvars 에 둔다.
+variable "algolia_app_id" {
+  type = string
+}
+
+# 계정 ID · 리전은 실행 때만 안다 — 코드에 박지 않는다(공개 리포).
+data "aws_caller_identity" "current" {}
+
+data "aws_region" "current" {}
+
+locals {
+  acct   = data.aws_caller_identity.current.account_id
+  region = data.aws_region.current.region
+
+  # 전환 기간에 새 알림 규칙이 옛 리소스도 잡게 한다. 4단계에서 지운다.
+  legacy_state_machines = [
+    "NpTrendCrawlerWorkflow",
+    "NpTrendContestDataPipelineMainWorkflow",
+    "NovelFlowContest2026DMapWorkflow",
+  ]
+  legacy_alarms = [
+    "novelflow-daily-no-success-26h",
+    "novelflow-contest-2026-no-success-26h",
+    "novelflow-daily-ingestion-errors",
+    "novelflow-contest-2026-collector-errors",
+    "np-trend-crawler-dlq-alarm",
+  ]
+}
