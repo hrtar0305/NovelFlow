@@ -18,6 +18,26 @@
 
 ---
 
+## 2026-12-08 — 인프라를 Terraform 으로 정의한다
+
+**결정:** AWS 리소스를 `infra/`의 Terraform 으로 정의한다. 스택은 `bootstrap`(상태 버킷 · GitHub OIDC · CI plan 역할) ·
+`data`(테이블 · 버킷 · ECR, 수명이 긴 것) · `app`(Lambda · 상태 머신 · 알림 · 웹, 평소 배포 대상) 셋이고, 상태는 S3
+(`use_lockfile`, DynamoDB 잠금 없음)에 둔다. 리소스 이름은 전부 `readerboard-` 로 통일한다. 배포는 흐름 B: PR 에서 CI 가
+`terraform plan` 요약을 댓글로 남기고, 머지 뒤 사용자가 `apply` 한다.
+
+**이유:** 데일리 · 웹 · 알림은 콘솔과 CLI 로 손으로 만들어 다시 만들 정의가 없고, 공개 리포에 옛 이름(`np-trend*` ·
+`NovelFlow*` 등)이 섞여 보인다. 흐름 A(로컬 apply)는 변경이 PR 에 안 보이고, C(머지하면 자동 apply)는 GitHub 에 쓰기 권한과
+수집 시간대 머지 방지 장치가 필요해 뺐다. B 는 변경이 PR 에 보이면서 GitHub 에는 읽기 권한만 간다. 스택을 수명으로 둘로 나눈 것은
+평소 배포가 테이블 · 버킷을 건드릴 일을 구조로 막기 위해서다. `bootstrap` 은 Terraform 이 자기 상태 버킷을 스스로 만들 수 없어서 따로 둔다.
+
+**영향:**
+- 콘솔에서 Lambda 설정을 바꾸지 않는다. 다음 `apply` 가 코드 정의대로 되돌린다.
+- 비밀값은 SSM SecureString 이름만 Terraform 에 두고 값은 만들지도 읽지도 않는다. 사람이 넣는 String(이메일 · 멘션 대상 · 수상작 ID)만 데이터 소스로 읽는다.
+- CI 역할 `readerboard-ci-plan` 은 `ReadOnlyAccess` + 상태 읽기이고, 데이터 읽기(S3 객체 · DynamoDB · SQS · 로그 · KMS 등)와 새 이름이 아닌 Lambda 설정 · SSM 값은 명시적으로 거부한다.
+- 설계: `docs/superpowers/specs/2026-12-08-readerboard-terraform-design.md`, 계획: `docs/superpowers/plans/2026-12-08-readerboard-terraform.md`.
+
+**상태:** 유효
+
 ## 2026-08-25 — 포트폴리오 기간 동안 성인작을 목록에서 아예 제외 (차단 목록)
 
 **결정:** 공개 기간 동안 성인작을 **표시 자체에서 제외**한다. 표지 마스킹만으로는
