@@ -234,3 +234,33 @@ API Gateway 연결을 새 Lambda 로, CloudFront 오리진을 새 버킷으로 �
 2. **리포의 상태 머신 정의가 배포된 것과 같은지**: `crawler/NovelFlowCrawler*.json` · 2026 정의를 배포본과 비교. 다르면 배포본을 기준으로 리포를 먼저 맞춘다.
 3. **S3 가져오기 시간**: `ContestStats2025`(174만 항목)가 전환일 창 안에 끝나는지. 이 테이블은 쓰기가 없으므로 전환일 전에 따로 옮겨도 된다(웹 환경 변수만 그날 바꿈).
 4. **API Gateway 가져오기 뒤 이름 변경**이 키 값 · 사용량 계획 연결을 유지하는지.
+
+### 확인 결과 (2026-12-08)
+
+읽기 전용 호출과 AWS 공식 문서로 확인했다. 인벤토리는 [2026-12-08-aws-inventory.md](2026-12-08-aws-inventory.md).
+
+1. **WAF: 교체 불가 — `novelflow-web-plan` 을 이름 그대로 가져온다.**
+   - 배포 `E1PP4QRS4HH998` 에 붙은 web ACL 은 us-east-1 의 `novelflow-web-plan` 이다(`get-distribution --query` 로 WebACLId · 오리진 도메인만 확인).
+   - 문서: "You must have an AWS WAF Web ACL associated with your distribution if you're using a pricing plan. This resource cannot be removed or disassociated from your distribution unless you switch to pay-as-you-go pricing for that distribution."
+   - 다른 web ACL 로 바꿔 달 수 있다는 문장은 없다. 그래서 기본값(교체 불가)을 따른다. 또 "Resources that are associated to a distribution that is subscribed to a pricing plan can only be used for that distribution." 라 ACL 은 이 배포 전용이다.
+   - 요금제에 딸리지 않은 ACL 은 표준 요금이라 시도하지 않는다. 오리진 · Function 변경이 요금제를 유지하는지에 대한 명시 문장도 없다 — Task 10b 에서 plan 이 "변경 없음"일 때까지 맞춘 뒤 요금제 상태를 `get-distribution` 으로 다시 확인한다.
+   - 출처: https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/flat-rate-pricing-plan.html (Unsupported features · Unsupported associations).
+
+2. **상태 머신 정의: 차이 없음.**
+   - `NpTrendCrawlerWorkflow` ↔ `crawler/NovelFlowCrawlerWorkflow.json`, `NpTrendCrawlerExpressWorkflow` ↔ `crawler/NovelFlowCrawlerExpressWorkflow.json`, `NovelFlowContest2026DMapWorkflow` ↔ `contests/2026/contest_detail_parser/NovelFlowContest2026DMapWorkflow.json`.
+   - 배포본(`describe-state-machine --query definition`)과 리포 JSON 의 자리표시자(`YOUR_AWS_REGION` · `YOUR_AWS_ACCOUNT_ID` · `YOUR_*_LAMBDA_FUNCTION_NAME` 3개)를 실제 값으로 바꾸고 키 정렬 후 `diff` 한 결과 세 쌍 모두 출력 없음.
+   - `NpTrendContestDataPipelineMainWorkflow`(2025)는 정리 대상이라 비교하지 않았다. 리포 정의를 먼저 맞추는 PR 은 필요 없다.
+
+3. **S3 가져오기 시간: 문서에 처리 속도가 없다 — 전환일 창 제약 밖으로 둔다.**
+   - 문서에 ImportTable 의 처리량 · 소요 시간 수치는 없다. 한도만 있다: "In all other regions, up to 50 concurrent import tasks with a total size of 1TB is supported. Each import job can take up to 50,000 Amazon S3 objects in all regions."(서울은 "all other regions")
+   - `ContestStats2025` 686MB · 나머지 3개 합 약 0.5GB 는 서울 한도 1TB 에 한참 못 미친다. 소요 시간은 추정하지 않고 Task 15 「미리」에서 `ContestStats2025` 를 옮기며 `describe-import` 의 StartTime · EndTime 으로 실측한다. 나머지 3개는 리허설 전날 같은 방식으로 실측해 전환일 창에 넣을 수 있는지 판단한다.
+   - GSI 가 있는 테이블은 가져오기가 GSI 도 만든다(`TableCreationParameters` 에 GSI 정의 필요).
+   - 출처: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/S3DataImport.Validation.html
+
+4. **API Gateway 이름 변경: ID 유지, 키 값 · 사용량 계획 연결에는 영향 없음(문서 기준).**
+   - 문서의 패치 표에서 `UpdateRestApi` · `UpdateUsagePlan` · `UpdateApiKey` 모두 `/name` 은 `op:replace` 지원이다. `UpdateRestApi` 예제는 `replace /name` 요청 뒤 응답의 `id` 가 요청한 API 의 ID(`fugvjdxtri`)와 같다.
+   - 사용량 계획은 `/apiStages`(API ID:스테이지)로 API 와 이어지고, 이름은 별도 속성이라 이름 변경이 연결을 바꾼다는 문장은 없다. API 키 값은 `UpdateApiKey` 패치 대상에 없다(`/customerId` · `/description` · `/enabled` · `/labels` · `/name` · `/stages`).
+   - 한계: "이름 변경이 키 값을 유지한다"를 직접 서술한 문장은 없어 위는 패치 표와 예제에서 읽어낸 것이다. Task 9 에서 이름 변경 직후 `get-api-keys --include-values` 를 쓰지 않고(값 노출), 키 ID · 사용량 계획 `apiStages` · API ID 가 그대로인지만 확인한다.
+   - 출처: https://docs.aws.amazon.com/apigateway/latest/api/patch-operations.html · https://docs.aws.amazon.com/apigateway/latest/api/API_UpdateRestApi.html
+
+**비용 확인용 단가(서울, 2026-11-25 가격 목록)**: DynamoDB 내보내기 $0.1083/GB, 가져오기 $0.16245/GB. 가져오기는 압축 크기가 아니라 압축을 푼 크기 기준이다 — 문서: "Data import pricing is based on the uncompressed file size in S3." 출처: https://aws.amazon.com/dynamodb/pricing/on-demand/ · 단가는 https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonDynamoDB/current/ap-northeast-2/index.json (`APN2-ExportDataSize-Bytes` · `APN2-ImportDataSize-Bytes`).
