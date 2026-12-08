@@ -91,6 +91,8 @@ data "aws_iam_policy_document" "notify" {
   }
 }
 
+# 메모리 256MB: 콜드 스타트마다 웹훅을 SSM 에서 읽는데(boto3 import · 클라이언트 생성이 CPU 에 묶임) 128MB 에선
+# 첫 호출이 6.4초(2026-12-09 실측)라 10초 제한에 여유가 없다. 알람은 드물어 거의 매번 콜드다.
 module "notify" {
   source = "../modules/lambda"
 
@@ -99,7 +101,7 @@ module "notify" {
   handler            = "discord_notify.handler"
   architecture       = "arm64"
   timeout            = 10
-  memory_size        = 128
+  memory_size        = 256
   policy_json        = data.aws_iam_policy_document.notify.json
   log_retention_days = 365
 
