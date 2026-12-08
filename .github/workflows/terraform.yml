@@ -1,0 +1,66 @@
+# PR 에서 읽기 전용 역할로 terraform plan 을 돌려 값 없는 요약(주소와 동작)만 댓글로 남긴다.
+name: Terraform plan
+
+on:
+  pull_request:
+    paths: ['infra/**', '.github/workflows/terraform.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    # 포크 PR 에는 비밀과 OIDC 가 없다.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: [data, app]
+    concurrency:
+      group: tf-plan-${{ github.event.pull_request.number }}-${{ matrix.stack }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_PLAN_ROLE_ARN }}
+          aws-region: ap-northeast-2
+          mask-aws-account-id: true
+      - name: 입력 해시
+        run: make -C infra hashes
+      - name: init
+        run: make -C infra init STACK=${{ matrix.stack }}
+      - name: plan
+        run: |
+          # 진단 본문에는 설정 · 값 조각이 들어갈 수 있어 요약 줄만 남긴다(자세한 원인은 로컬 make plan).
+          if ! make -C infra ci-plan STACK=${{ matrix.stack }} > /dev/null 2> plan.err; then
+            grep '^Error:' plan.err || true
+            exit 1
+          fi
+          terraform -chdir=infra/${{ matrix.stack }} show -json tfplan \
+            | python infra/scripts/plan_summary.py ${{ matrix.stack }} > summary.md
+      - name: PR 댓글
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          MARK: '<!-- tf-plan:${{ matrix.stack }} -->'
+        run: |
+          id=$(gh api --paginate "repos/${{ github.repository }}/issues/$PR/comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"$MARK\"))) | .id" | head -n1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$id" -F body=@summary.md > /dev/null
+          else
+            gh api "repos/${{ github.repository }}/issues/$PR/comments" -F body=@summary.md > /dev/null
+          fi
