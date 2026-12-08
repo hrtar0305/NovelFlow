@@ -1,9 +1,11 @@
 # Readerboard AWS 인벤토리 (Terraform 이전용)
 
+보안 설정 상세는 공개 리포라 줄였다 — 전체 조사본은 로컬 작업 공간에만 있다.
+
 - 조사일: 2026-12-08, 리전 ap-northeast-2 (전역: IAM · CloudFront · Budgets, us-east-1: CloudFront용 WAF · Cost Explorer)
 - 방법: `aws` CLI 읽기 전용 호출(describe/list/get)만 사용. 생성 · 수정 · 삭제 · 호출 없음.
 - 계정 ID는 `<ACCT>`로 가렸습니다(버킷 이름에 들어 있음). 환경 변수 · SecureString · API 키 · 웹훅 · 이메일 값은 싣지 않았습니다.
-- 다른 프로젝트(제외 대상, 조사 안 함): `kei-health-ingest`(Lambda), `kei-health-ingest-role`, `kei-health-samples`(DDB), `kei-health-raw-<ACCT>`(S3), `/aws/lambda/kei-health-ingest`, IAM 사용자 `kei-health-operator` · `kei-health-reader`, 정책 `kei-health-boundary` · `kei-health-operator` · `kei-health-operator-guards`, CFN 스택 `kei-health` · `kei-health-access`.
+- 다른 프로젝트 리소스(`kei-health-*`) 제외.
 
 이름 계열 표기: **np** = `np-trend*`, **NP** = `NP-Trend*`, **NpT** = `NpTrend*`, **NF** = `NovelFlow*`, **nf** = `novelflow*`, **기타** = 그 밖.
 
@@ -58,7 +60,7 @@
 | NovelRanksTest | 기타 | ID, Date | - | 꺼짐 | 꺼짐 | 꺼짐 | 1MB · 1,504 | Project |
 
 - 온디맨드 백업 없음. 크기는 DynamoDB가 약 6시간마다 갱신하는 근사치이고 GSI 크기는 별도입니다.
-- 운영 데이터가 있는 테이블 중 **NovelRanks와 ContestStats2025는 PITR · 삭제 방지가 모두 꺼져 있습니다.**
+- NovelRanks · ContestStats2025는 PITR · 삭제 방지가 꺼져 있습니다(이전 때 `data` 스택에서 켭니다).
 
 ---
 
@@ -157,10 +159,10 @@
 
 ## 9. API Gateway
 
-- REST API `NP-Trend-Webapp-API-Gateway`(NP, id `33jdh3age1`, REGIONAL, API 키 출처 HEADER, 리소스 정책 없음, 기본 execute-api 엔드포인트 켜짐, 2025-09-03 생성)
+- REST API `NP-Trend-Webapp-API-Gateway`(NP, id `33jdh3age1`, REGIONAL, API 키 출처 HEADER, 리소스 정책 없음, 2025-09-03 생성)
   - 리소스: `/` GET, `/{proxy+}` ANY — 둘 다 인증 NONE, **API 키 필수**, AWS_PROXY → Lambda `np-trend-webapp-api`
-  - 스테이지 `prod`(배포 5회 이력): 캐시 · X-Ray · 액세스 로그 · 상세 지표 꺼짐, 스로틀 */* burst 20 · rate 10, WAF 없음
-  - 사용량 계획: `Webapp-Usage-Plan`(기타, id 0gtgam, prod, 20/10, **월 10,000건**) ← 키 `NP-Trend-Webapp-API-Key`; `WarmerOnly`(기타, id 1kpnm5, prod, 1/1, 일 300건) ← 키 `NP-Trend-Warmer-API-Key`
+  - 스테이지 `prod`(배포 5회 이력): 캐시 · X-Ray · 액세스 로그 · 상세 지표 꺼짐
+  - 사용량 계획: `Webapp-Usage-Plan`(기타, id 0gtgam, prod, **월 10,000건**) ← 키 `NP-Trend-Webapp-API-Key`; `WarmerOnly`(기타, id 1kpnm5, prod, 일 300건) ← 키 `NP-Trend-Warmer-API-Key`
   - 권한 부여자 없음. 계정 수준 CloudWatch 로그 역할 미설정.
 - HTTP API(v2) 없음. 사용자 지정 도메인(REST · v2) 없음.
 
@@ -168,10 +170,10 @@
 
 ## 10. CloudFront
 
-- 배포 `E1PP4QRS4HH998` (`d2ti06wylez2yq.cloudfront.net`, Enabled, Deployed, 마지막 수정 2026-10-18)
+- 배포 `E1PP4QRS4HH998` (Enabled, Deployed, 마지막 수정 2026-10-18)
   - 별칭 없음, 인증서 CloudFront 기본, PriceClass_All, HTTP/2, IPv6 켬, 기본 루트 index.html, 로깅 꺼짐, 사용자 지정 오류 응답 없음, 주석 없음
   - 오리진 1: S3 `np-trend-frontend-assets` REST 엔드포인트 + OAC `E211ZG90E92H0L`(이름 `oac-np-trend-frontend-assets.s3.ap-northeast-2.amazo-mf3r96usiy6`, 항상 서명)
-  - 오리진 2: `33jdh3age1.execute-api.ap-northeast-2.amazonaws.com`, 경로 `/prod`, https-only, **사용자 지정 헤더 `x-api-key`(값은 API 키)**
+  - 오리진 2: API `33jdh3age1`의 REGIONAL 엔드포인트, 경로 `/prod`, https-only, 사용자 지정 헤더 있음(값은 싣지 않음)
   - 기본 동작 → S3, redirect-to-https, GET/HEAD, Managed-CachingOptimized, CloudFront Function `novelflow-spa-rewrite`(viewer-request)
   - `/api/*` → API Gateway, 모든 메서드, Managed-CachingOptimized + Managed-CORS-CustomOrigin(쿼리 문자열 전달 none)
   - Web ACL `novelflow-web-plan` 연결
@@ -193,9 +195,9 @@
 ### 사용 중인 역할
 | 역할 | 계열 | 신뢰 | 관리형 정책 | 인라인 정책 → 권한 요약 |
 |---|---|---|---|---|
-| NpTrendCrawlerLambdaExecutionRole | NpT | lambda | AWSLambdaBasicExecutionRole, AmazonS3FullAccess, AmazonSQSFullAccess, AmazonDynamoDBFullAccess_v2, AmazonSSMReadOnlyAccess | NovelFlowCrawlerAuthCookies → ssm:PutParameter `/NP-Trend/AUTH_COOKIES`; NovelFlowEpisodeHistoryRW → ddb Get/Put `NovelFlowEpisodeHistory`; NovelFlowNotify → lambda:Invoke `novelflow-discord-notify`; NpTrendContestParameter2025Access → ssm Get/Put `/NP-Trend/Contest2025/{LastCheckedID,RecheckIDs}` |
-| NpTrendCrawlerStepFunctionExecutionRole | NpT | states | AWSLambdaRole, AWSStepFunctionsFullAccess, AmazonEventBridgeFullAccess, CloudWatchLogsFullAccess | NovelFlowContest2026DMapS3 → s3 Get/Put/List/멀티파트 `novelflow-contest-2026-<ACCT>`; NovelFlowContest2026RawRead → s3 List(조건) · Get `novelflow-raw-html-…/contest/2026/*`; NovelFlowContest2026RunLock → ddb PutItem `NovelFlowContest2026`; NovelFlowDailyRunLock → ddb PutItem `NovelRanks`; PurgePipelineQueues → sqs:PurgeQueue 큐 3개 |
-| NpTrendWebappAPIRole (/service-role/) | NpT | lambda | AWSLambdaBasicExecutionRole, AmazonDynamoDBReadOnlyAccess | NovelFlowEpisodeHistoryRead → ddb GetItem `NovelFlowEpisodeHistory` |
+| NpTrendCrawlerLambdaExecutionRole | NpT | lambda | 기본 실행 역할 외 넓은 관리형 정책 — Terraform 에서 최소 권한으로 교체 | NovelFlowCrawlerAuthCookies → ssm:PutParameter `/NP-Trend/AUTH_COOKIES`; NovelFlowEpisodeHistoryRW → ddb Get/Put `NovelFlowEpisodeHistory`; NovelFlowNotify → lambda:Invoke `novelflow-discord-notify`; NpTrendContestParameter2025Access → ssm Get/Put `/NP-Trend/Contest2025/{LastCheckedID,RecheckIDs}` |
+| NpTrendCrawlerStepFunctionExecutionRole | NpT | states | 기본 실행 역할 외 넓은 관리형 정책 — Terraform 에서 최소 권한으로 교체 | NovelFlowContest2026DMapS3 → s3 Get/Put/List/멀티파트 `novelflow-contest-2026-<ACCT>`; NovelFlowContest2026RawRead → s3 List(조건) · Get `novelflow-raw-html-…/contest/2026/*`; NovelFlowContest2026RunLock → ddb PutItem `NovelFlowContest2026`; NovelFlowDailyRunLock → ddb PutItem `NovelRanks`; PurgePipelineQueues → sqs:PurgeQueue 큐 3개 |
+| NpTrendWebappAPIRole (/service-role/) | NpT | lambda | 기본 실행 역할 외 넓은 관리형 정책 — Terraform 에서 최소 권한으로 교체 | NovelFlowEpisodeHistoryRead → ddb GetItem `NovelFlowEpisodeHistory` |
 | novelflow-discord-notify-role | nf | lambda | AWSLambdaBasicExecutionRole | - |
 | novelflow-usage-watch-role | nf | lambda | AWSLambdaBasicExecutionRole | usage-watch → apigateway GET 사용량 계획 0gtgam, cloudwatch:GetMetricStatistics · freetier:GetFreeTierUsage(*), budgets:ViewBudget `NP-Trend-Monthly-Cost`, ssm:GetParameter `/NovelFlow/ALGOLIA_USAGE_API_KEY`, lambda:Invoke `novelflow-discord-notify` |
 | novelflow-usage-watch-scheduler | nf | scheduler | - | invoke → lambda:Invoke `novelflow-usage-watch` |
@@ -208,7 +210,7 @@
 - `Amazon_EventBridge_Scheduler_LAMBDA_75b27cdb87`(2025-10-31) — 2025 공모전 id-collector 스케줄용, 해당 스케줄 없음
 - `StepFunctions-NpTrendContestDataParserExpressWork-role-{7t1v7jr0e,hj79docok,n5tppzi2m}` — 사용 기록 없음, 존재하지 않는 Lambda(`parse-contest-novel-details-batch`) 참조
 - `StepFunctions-NpTrendContestDataPipelineMainWorkf-role-exgs611p9`(2025-10-01) — 상태 머신은 지금 다른 역할 사용, 없는 Lambda `consolidate-contest-data` · 상태 머신 `ContestDataParserExpressWorkflow` 참조
-- 연결 없는 고객 관리형 정책 6개: `CloudWatchLogsDeliveryFullAccessPolicy-f9e604dd…`, `XRayAccessPolicy-7998631b…`, `XRayAccessPolicy-2ae4feb1…`, `AWSLambdaBasicExecutionRole-f9aae117…`, `LambdaInvokeScopedAccessPolicy-46243b6d…`, `LambdaInvokeScopedAccessPolicy-85804d81…`
+- 연결 없는 고객 관리형 정책 6개: `CloudWatchLogsDelivery…Policy-f9e604dd…`, `XRayAccessPolicy-7998631b…`, `XRayAccessPolicy-2ae4feb1…`, `AWSLambdaBasicExecutionRole-f9aae117…`, `LambdaInvokeScopedAccessPolicy-46243b6d…`, `LambdaInvokeScopedAccessPolicy-85804d81…`
 - ECS 작업 정의가 참조하는 `NpTrendCrawlerTaskRole` · `ecsTaskExecutionRole`은 IAM에 없음
 
 ### 사용자
@@ -233,7 +235,6 @@
 - **옛 ECS 잔재**: 클러스터 `np-trend-cluster`(서비스 · 작업 0, CFN 스택 `Infra-ECS-Cluster-np-trend-cluster-d4113946`이 생성), 작업 정의 `np-trend-crawler-task:2,3,4`(ACTIVE, Fargate 1vCPU/2GB, 이미지 `crawler:latest` — 지금 ECR에 그 태그 없음)
 - **Lambda 없는 로그 그룹**: `/aws/lambda/np-trend-crawler-purge-sqs`, `/aws/lambda/np-trend-crawler-save-to-s3`, `/aws/vendedlogs/states/MyStateMachine-Logs`, `/aws/vendedlogs/states/NpTrendContestDataParserExpressWorkflow-Logs`, `/ecs/np-trend-crawler-task`, `/aws/ecs/containerinsights/np-trend-cluster/performance`
 - 기본값만 있는 것(무시): Athena `primary`, X-Ray `Default` 그룹, 기본 VPC
-- 없음: CloudTrail 추적, Config, GuardDuty, Cognito, Kinesis/Firehose, Glue, RDS, SES, AppSync, Lambda Layer, us-east-1 Lambda, S3 Access Point
 - 외부 의존: Algolia(앱 · 색인 — 환경 변수로만 연결), Discord 웹훅
 
 ---
@@ -284,7 +285,7 @@ DDB NovelRanks Stream --ESM--> Lambda np-trend-algolia-updater --> Algolia(외�
 웹:
 CloudFront E1PP4QRS4HH998 (WAF novelflow-web-plan, CFF novelflow-spa-rewrite)
   default -> S3 np-trend-frontend-assets (OAC E211ZG90E92H0L; 버킷 정책이 배포 ARN을 조건으로 참조)
-  /api/*  -> API GW 33jdh3age1 /prod (x-api-key 헤더 = NP-Trend-Webapp-API-Key, 사용량 계획 Webapp-Usage-Plan)
+  /api/*  -> API GW 33jdh3age1 /prod (API 키 NP-Trend-Webapp-API-Key, 사용량 계획 Webapp-Usage-Plan)
 API GW 33jdh3age1 (/, /{proxy+}) -> Lambda np-trend-webapp-api --(코드)--> DDB NovelRanks · ContestStats2025 · NovelFlowContest2026 · NovelFlowEpisodeHistory
 [Scheduler NP-Trend-Warmer-Schedule */5] --> Lambda np-trend-utils-lambda-warmer --API_ENDPOINT--> API GW 33jdh3age1 (NP-Trend-Warmer-API-Key, WarmerOnly 계획)
 
@@ -332,6 +333,6 @@ SFN 3개 실패 --(rule novelflow-pipeline-failure)--> Lambda novelflow-discord-
 
 ### Terraform state에 비밀값이 들어가는 곳
 - Lambda 환경 변수 `DISCORD_WEBHOOK_URL`, `ALGOLIA_ADMIN_API_KEY`, `API_KEY`(워머)
-- CloudFront 오리진 사용자 지정 헤더 `x-api-key`
+- CloudFront 오리진 사용자 지정 헤더
 - API Gateway API 키 리소스(값이 state에 기록)
 - SSM SecureString을 리소스로 관리할 경우
