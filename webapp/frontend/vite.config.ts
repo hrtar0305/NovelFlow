@@ -24,7 +24,7 @@ const ROUTE_PAGES: [string, string][] = [
 
 function routePreload(): Plugin {
   return {
-    name: 'novelflow-route-preload',
+    name: 'readerboard-route-preload',
     apply: 'build',
     transformIndexHtml: {
       order: 'post',
