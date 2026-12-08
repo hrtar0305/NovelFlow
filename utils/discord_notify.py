@@ -1,4 +1,4 @@
-"""NovelFlow 알림을 Discord 채널로 보내는 단일 입구.
+"""Readerboard 알림을 Discord 채널로 보내는 단일 입구.
 
 알림은 **카드(embed) 하나**로 보낸다 — 색 띠(빨강 실패 · 주황 확인 필요 · 파랑 참고 · 초록 해제 · 회색 시험),
 제목 한 줄(무엇이·언제·어떻게 됐나), 쉬운 말 설명 몇 줄, 필요하면 '해야 할 일'과 원문 오류.
@@ -31,6 +31,7 @@ Discord 전송이 실패하면 예외를 올린다 — EventBridge 가 비동기
 카드가 형식 오류(400)로 거절되면 같은 내용을 텍스트로 한 번 더 보낸다(알림이 사라지지 않게).
 """
 
+import functools
 import json
 import os
 import re
@@ -39,7 +40,7 @@ import urllib.parse
 import urllib.request
 from datetime import date as _date, datetime, timezone, timedelta
 
-WEBHOOK_URL = os.environ.get('DISCORD_WEBHOOK_URL')
+CONTEST_2026_TABLE = os.environ.get('CONTEST_2026_TABLE', 'readerboard-contest-2026')   # RUN_LOCK 안내 문구용
 MENTION_USER_ID = os.environ.get('DISCORD_MENTION_USER_ID', '')
 REGION = os.environ.get('AWS_REGION', 'ap-northeast-2')
 KST = timezone(timedelta(hours=9))
@@ -47,9 +48,11 @@ KST = timezone(timedelta(hours=9))
 # 배포된 이름은 옛 프로젝트명(NpTrend*)이라 화면에는 뜻으로 보여 준다.
 # (이름, 기록 날짜 = 실행 시작 KST 에서 몇 시간 전의 날짜인가)
 PIPELINES = {
+    'readerboard-daily': ('데일리 랭킹', 0),
+    'readerboard-contest-2026': ('2026 공모전', 12),
     'NpTrendCrawlerWorkflow': ('데일리 랭킹', 0),                 # 21:00 실행, 그날 날짜
     'NpTrendContestDataPipelineMainWorkflow': ('2025 공모전', 0),
-    'NovelFlowContest2026DMapWorkflow': ('2026 공모전', 12),     # 00:00 실행, 방금 끝난 날
+    'NovelFlowContest2026DMapWorkflow': ('2026 공모전', 12),     # 00:00 실행, 방금 끝난 날 (옛 이름 셋은 4단계까지)
 }
 
 LEVELS = {   # 색, 제목 앞 기호
@@ -94,7 +97,7 @@ ERROR_CASES = [
     ('LateRefetchRefused', '이릅니다',
      "자정 수집 시간(23:55 ~ 00:30)보다 일찍 시작해 노벨피아에서 받기 전에 거절했습니다. 입력 없이 돌린 실행이면 거절 전에 그 날짜의 "
      "날짜 잠금을 이미 잡았으므로, **다음 자정 예약 실행이 '중복'으로 건너뛰어집니다.**",
-     "자정 전에 잠금 항목을 지우세요: `NovelFlowContest2026` 테이블 ID=`RUN_LOCK#{date}`, Date=`LOCK`. "
+     "자정 전에 잠금 항목을 지우세요: `" + CONTEST_2026_TABLE + "` 테이블 ID=`RUN_LOCK#{date}`, Date=`LOCK`. "
      "시험이었다면 다음부터 `\"dry_run\": true` 로 돌리세요."),
     ('ReprocessIncomplete', '읽을 수 없어',
      "저장된 원본 묶음 일부를 읽지 못해, 그 안의 작품을 몰라 다시 계산한 값을 저장하지 않았습니다.",
@@ -136,6 +139,19 @@ ALARMS = {   # 알람 이름 → (짧은 제목, 무슨 일인지, 해야 할 �
                                                 "한 번이면 다음 실행이 이어받습니다. 반복되면 로그 `/aws/lambda/novelflow-contest-2026-id-collector` 를 확인하세요."),
     'novelflow-daily-ingestion-errors': ('데일리 DB 적재 오류', "데일리 결과를 DB 에 넣는 단계(적재)가 오류를 냈습니다. 수집은 성공했어도 그날 랭킹이 사이트에 안 보일 수 있습니다.",
                                          "사이트에서 그날 랭킹이 보이는지 확인하세요. 로그 `/aws/lambda/np-trend-data-ingestion`."),
+    # 새 이름(readerboard-*). 위의 옛 이름은 옛 리소스가 있는 4단계까지 남긴다.
+    'readerboard-daily-no-success-26h': ('데일리 수집이 하루 넘게 성공 없음', "데일리 랭킹 수집이 26시간 넘게 한 번도 성공하지 않았습니다(실행 자체가 없었을 수도 있습니다).",
+                                         "스케줄 `readerboard/daily` 가 켜져 있는지, 최근 실행이 실패했는지 확인하세요."),
+    'readerboard-daily-schedule-dlq': ('데일리 예약 실행이 시작되지 못함', "스케줄 `readerboard/daily` 가 데일리 상태 머신을 시작하지 못해 "
+                                       "실패 보관함(DLQ)에 남겼습니다. 그날 데일리 수집이 아예 돌지 않았을 수 있습니다.",
+                                       "DLQ `readerboard-daily-schedule-dlq` 메시지의 오류(권한·대상 없음 등)를 확인하고, 21:15 전이면 입력에서 `scheduled` 를 빼고 수동 실행하세요."),
+    'readerboard-daily-ingest-errors': ('데일리 DB 적재 오류', "데일리 결과를 DB 에 넣는 단계(적재)가 오류를 냈습니다. 수집은 성공했어도 그날 랭킹이 사이트에 안 보일 수 있습니다.",
+                                        "사이트에서 그날 랭킹이 보이는지 확인하세요. 로그 `/aws/lambda/readerboard-daily-ingest`."),
+    'readerboard-contest-2026-no-success-26h': ('2026 공모전 자정 수집이 하루 넘게 성공 없음', "2026 공모전 자정 수집이 26시간 넘게 한 번도 성공하지 않았습니다(실행 자체가 없었을 수도 있습니다).",
+                                                "스케줄 `readerboard/contest-2026-daily` 가 켜져 있는지, 최근 자정 실행이 실패·거절됐는지 확인하세요. "
+                                                "받기가 끝난 날이면 원본 재계산으로 살릴 수 있습니다."),
+    'readerboard-contest-2026-collector-errors': ('2026 공모전 번호 수집기 오류', "2026 공모전 참가작 번호 수집기(11:30·23:30 준비 실행 또는 자정)가 오류를 냈습니다.",
+                                                  "한 번이면 다음 실행이 이어받습니다. 반복되면 로그 `/aws/lambda/readerboard-contest-2026-id-collector` 를 확인하세요."),
 }
 
 
@@ -353,21 +369,27 @@ def build_message(event):
 
 # ---------------------------------------------------------------- 보내기
 
+@functools.cache
+def webhook_url():
+    """웹훅 주소를 Parameter Store(SecureString)에서 한 번만 읽는다. 실패하면 예외 그대로 — 조용히 성공하지 않는다."""
+    import boto3   # 함수 안에서 만든다(테스트가 가짜로 바꿀 수 있게, Lambda 런타임에 있음)
+    ssm = boto3.client('ssm', region_name=REGION)
+    return ssm.get_parameter(Name=os.environ['DISCORD_WEBHOOK_PARAM'], WithDecryption=True)['Parameter']['Value']
+
+
 def _send(payload):
     req = urllib.request.Request(
-        WEBHOOK_URL, data=json.dumps(payload).encode('utf-8'), method='POST',
+        webhook_url(), data=json.dumps(payload).encode('utf-8'), method='POST',
         # 기본 UA(Python-urllib)는 Discord 앞단에서 거절될 수 있다.
-        headers={'Content-Type': 'application/json', 'User-Agent': 'NovelFlow-Notify/1.1'},
+        headers={'Content-Type': 'application/json', 'User-Agent': 'Readerboard-Notify/2.0'},
     )
     with urllib.request.urlopen(req, timeout=5) as resp:
         return resp.status
 
 
 def post(message, mention):
-    if not WEBHOOK_URL:
-        raise RuntimeError("DISCORD_WEBHOOK_URL is not set")
     ping = f"<@{MENTION_USER_ID}>" if mention and MENTION_USER_ID else ''
-    base = {'username': 'NovelFlow',
+    base = {'username': 'Readerboard',
             'allowed_mentions': {'parse': [], 'users': [MENTION_USER_ID] if ping else []}}
     embed = None
     if isinstance(message, dict):

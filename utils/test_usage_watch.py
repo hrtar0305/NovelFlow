@@ -6,6 +6,10 @@ from datetime import date
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+_ENV = {k: 'x' for k in ('NOTIFY_FUNCTION', 'API_USAGE_PLAN_ID', 'CF_DISTRIBUTION_ID', 'ALGOLIA_APP_ID',
+                         'ALGOLIA_USAGE_KEY_PARAM', 'BUDGET_NAME')}
+os.environ.update(_ENV)   # usage_watch 는 import 때 필수 환경 변수를 읽는다
 import usage_watch as U
 
 

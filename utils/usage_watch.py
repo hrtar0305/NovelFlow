@@ -22,17 +22,18 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 
 KST = timezone(timedelta(hours=9))
-NOTIFY_FUNCTION = os.environ.get('NOTIFY_FUNCTION', 'novelflow-discord-notify')
-API_USAGE_PLAN_ID = os.environ.get('API_USAGE_PLAN_ID', '0gtgam')
-CF_DISTRIBUTION_ID = os.environ.get('CF_DISTRIBUTION_ID', 'E1PP4QRS4HH998')
+NOTIFY_FUNCTION = os.environ['NOTIFY_FUNCTION']
+API_USAGE_PLAN_ID = os.environ['API_USAGE_PLAN_ID']
+CF_DISTRIBUTION_ID = os.environ['CF_DISTRIBUTION_ID']
 CF_PLAN_REQUESTS = int(os.environ.get('CF_PLAN_REQUESTS', '1000000'))
 CF_PLAN_BYTES = int(os.environ.get('CF_PLAN_BYTES', str(100 * 10**9)))
-ALGOLIA_APP_ID = os.environ.get('ALGOLIA_APP_ID', '')
-ALGOLIA_USAGE_KEY_PARAM = os.environ.get('ALGOLIA_USAGE_KEY_PARAM', '/NovelFlow/ALGOLIA_USAGE_API_KEY')
+ALGOLIA_APP_ID = os.environ['ALGOLIA_APP_ID']
+ALGOLIA_USAGE_KEY_PARAM = os.environ['ALGOLIA_USAGE_KEY_PARAM']
 ALGOLIA_SEARCH_LIMIT = int(os.environ.get('ALGOLIA_SEARCH_LIMIT', '10000'))
 ALGOLIA_RECORD_LIMIT = int(os.environ.get('ALGOLIA_RECORD_LIMIT', '50000'))
 FREE_TIER_WARN = 0.8
-BUDGET_NAME = os.environ.get('BUDGET_NAME', 'NP-Trend-Monthly-Cost')
+BUDGET_NAME = os.environ['BUDGET_NAME']
+# 위 식별자는 필수 — Terraform 이 Lambda 환경 변수로 채운다(옛 리소스 ID 를 코드에 남기지 않는다).
 ACCOUNT_ID = os.environ.get('ACCOUNT_ID')   # 없으면 실행 때 STS 로 조회한다 — 공개 리포라 박지 않는다(contests/2026/deploy.sh 와 같은 원칙)
 
 
@@ -139,7 +140,7 @@ def algolia(today: date) -> list[Meter]:
                f'&startDate={_month_start(today).isoformat()}T00:00:00Z&endDate={today.isoformat()}T23:59:59Z')
         # User-Agent 를 붙인다 — 파이썬 기본값(Python-urllib)은 403 으로 막혔다.
         req = urllib.request.Request(url, headers={'X-Algolia-Application-Id': ALGOLIA_APP_ID, 'X-Algolia-API-Key': key,
-                                                   'User-Agent': 'novelflow-usage-watch/1'})
+                                                   'User-Agent': 'readerboard-usage-watch/1'})
         with urllib.request.urlopen(req, timeout=20) as resp:
             return json.loads(resp.read()).get(name, [])
 
