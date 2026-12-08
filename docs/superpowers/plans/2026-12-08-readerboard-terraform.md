@@ -4,7 +4,7 @@
 
 **Goal:** 이 프로젝트의 AWS 리소스를 `readerboard` 이름으로 Terraform 이 정의하게 옮기고, 수집을 하루도 놓치지 않은 채 옛 리소스를 지운다.
 
-**Architecture:** 스택 셋(`bootstrap` · `data` · `app`)을 S3 상태 하나에 키로 나눠 둔다. 이름을 바꿀 수 없는 리소스는 새 이름으로 옆에 만들고 수집이 없는 시간에 전환하며, CloudFront · API Gateway · WAF 만 가져와서 이름을 고친다. 배포는 "PR(CI 가 plan 요약을 댓글로) → 머지 → 사용자가 `make apply`" 한 길이다.
+**Architecture:** 스택 셋(`bootstrap` · `data` · `app`)을 S3 상태 하나에 키로 나눠 둔다. 이름을 바꿀 수 없는 리소스는 새 이름으로 옆에 만들고 수집이 없는 시간에 전환하며, CloudFront · API Gateway · WAF 만 가져온다(API Gateway 는 이름을 고치고, 이름 필드가 없는 CloudFront 와 Free 요금제에 딸린 WAF `novelflow-web-plan` 은 설명 · 태그만 고친다). 배포는 "PR(CI 가 plan 요약을 댓글로) → 머지 → 사용자가 `make apply`" 한 길이다.
 
 **Tech Stack:** Terraform(AWS provider 6.x), Python 3.13(빌드 · 이전 · 요약 스크립트, unittest), GitHub Actions + OIDC, AWS CLI.
 
@@ -19,7 +19,7 @@
 - 상태: 버킷 `readerboard-tfstate-<acct>`, 키 `bootstrap/terraform.tfstate` · `data/terraform.tfstate` · `app/terraform.tfstate`, `use_lockfile = true`. 버킷 이름은 `-backend-config` 로 넘긴다(코드에 계정 ID 없음).
 - 비밀값(SecureString)은 Terraform 리소스로 만들지도 데이터 소스로 읽지도 않는다. Lambda 환경 변수에는 매개변수 **이름**만 둔다.
 - 사람이 넣는 SSM String(이메일 · 멘션 대상 · 수상작 ID)은 데이터 소스로 읽고 `sensitive()` 로 감싼다.
-- Lambda 로그 그룹은 Terraform 이 함수보다 먼저 만든다. 보존 30일, Express 상태 머신 실행 로그 14일.
+- Lambda 로그 그룹은 Terraform 이 함수보다 먼저 만든다. 보존(Task 4b 결정 3): 수집 · 적재 · 알림 쪽(데일리 Lambda 3 · 적재 · 검색 동기화 · 2026 공모전 Lambda 4 · 알림 · 사용량 감시)은 **365일**, 웹 API · 워머 · Express 상태 머신 실행 로그는 **30일**. 옛 로그 그룹은 4단계에서 지우지 않고 365일 보존을 건다.
 - IAM: 구성 요소별 역할, 리소스는 `readerboard-*` 이름으로 좁힌다. `*FullAccess` 관리형 정책 금지. 전환 기간에만 옛 리소스 이름을 허용하고 4단계에서 뺀다. 예외: Express 상태 머신 로그 전달 액션(`logs:CreateLogDelivery` · `GetLogDelivery` · `UpdateLogDelivery` · `DeleteLogDelivery` · `ListLogDeliveries` · `PutResourcePolicy` · `DescribeResourcePolicies` · `DescribeLogGroups`)은 AWS 제약으로 `Resource = "*"`.
 - `app` 스택은 `data` 스택 리소스(버킷 · ECR · 테이블)를 데이터 소스로 조회하지 않고 이름 규칙으로 조합한다. 유일한 예외는 데일리 테이블 스트림 ARN(`pipeline_stage != "built"` 일 때만). 그래야 `data` 를 바꾸는 같은 PR 의 `app` plan 이 CI 에서 깨지지 않는다.
 - `data` 스택의 모든 리소스에 `lifecycle { prevent_destroy = true }`. 테이블은 PITR · 삭제 방지 켬.
@@ -85,8 +85,8 @@ contests/2026/contest_detail_parser/contest-2026.asl.json         (이름 변경
 
 | 단계 | PR | Task | apply |
 |---|---|---|---|
-| 0 | `chore/terraform-bootstrap` | 1, 2, 3, 4 | bootstrap |
-| 1 | `feat/terraform-notify` | 5, 6, 7 | app |
+| 0 | `chore/terraform-bootstrap` | 1, 2, 3, 4, 4b | bootstrap |
+| 1 | `feat/terraform-notify` | 5, 6, 7 | app (+ 테스트 리소스 정리) |
 | 2 | `chore/terraform-web-import` | 8 | app (가져오기만, 변경 0) |
 | 2 | `feat/terraform-web-new` | 9, 10a | data → web 배포 → app (새 것 생성, 전환 없음) |
 | 2 | `feat/terraform-web-switch` | 10b | app (API · CloudFront 전환, 이름 변경) |
@@ -218,7 +218,46 @@ def test_summary_never_contains_values(self):  # before/after 에 "SECRET-VALUE"
   - plan 파일 · JSON 은 아티팩트로 올리지 않는다.
 - [ ] **Step 6: 포크 · 비밀 없음 확인** — `act` 없이 확인하기 어렵다. `if` 조건이 job 수준에 있는지 리뷰하고, 첫 PR 에서 job 이 실행 · 댓글 2개(data · app)가 달리는지 본다.
 - [ ] **Step 7:** zip 없이 plan 이 되는지 — app 스택에 zip Lambda 가 처음 생기는 Task 7 PR 에서 CI plan 이 성공하는지 본다. 실패하면 CI 에서 `build.py zips` 를 돌린다(이미지 빌드는 하지 않는다).
-- [ ] **Step 8: Commit** → PR `chore/terraform-bootstrap`(Task 1~4) → 머지 → 이미 apply 된 bootstrap 확인.
+- [ ] **Step 8: Commit** → PR `chore/terraform-bootstrap`(Task 1~4b) → 머지 → 이미 apply 된 bootstrap 확인.
+
+### Task 4b: 사용자 결정 반영과 E2E 체크리스트 (2026-12-08 추가)
+
+0단계 코드가 끝난 뒤 사용자가 정한 것(2026-12-08):
+
+1. **WAF `novelflow-web-plan` 은 이름 그대로 둔다**(유일한 이름 예외 확정). 바꿔 달려면 Free 요금제를 해지(즉시)했다 다시 가입해야 하는데, 재가입이 보장되지 않는다(계정당 Free 3개 · 해지분 포함 여부 문서에 없음 · "과거 사용량이 자격에 영향" 문장). 설명(description) · 태그만 readerboard 로.
+2. **CloudFront 배포는 그대로**(이름 필드 없음, 도메인은 README · 백엔드 CORS 에 쓰임). 설명(comment) · 태그만 readerboard 로.
+3. **로그 보존**: 수집 · 적재 · 알림 쪽(데일리 Lambda 셋 · 적재 · 검색 동기화 · 2026 공모전 Lambda 넷 · 알림 · 사용량 감시)은 365일, 웹 API · 워머 · Express 상태 머신 실행 로그는 30일. 옛 로그 그룹은 4단계에서 지우지 않고 365일 보존을 걸어 자연히 사라지게 한다. 근거: 지금 25개 · 550MB · 저장비 월 약 2센트라 비용이 아니라 조사 필요 기간으로 정한다.
+4. **테스트 리소스는 1단계에서 지운다**: `NovelRanksTest` · `ContestStatsTest`(코드 참조 없음 확인) · 테스트 버킷 2개를, 목록을 사용자에게 보인 뒤 지운다(4단계를 기다리지 않음). 시험은 dry-run 과 리허설로 대신한다.
+5. **plan 리뷰에 새 봇을 두지 않는다**: 기존 봇 셋은 PR 댓글을 이미 읽는다. CLAUDE.md 리뷰 규칙에 "Terraform PR 은 plan 댓글의 목록이 PR 의도와 맞는지, data 스택 교체 · 삭제가 없는지"를, 머지 조건에 같은 확인을 더한다.
+6. **그림자 운영은 하지 않는다**: 전환 뒤 새 파이프라인으로 돌리고, 그 결과가 옛 시스템에서 기대하던 형식 · 내용과 맞는지를 E2E 체크리스트로 따로 본다. 라이브 수집 값(조회수 등)은 초 단위로 변해 값 단위 비교는 하지 않는다 — 형식(필드 · 타입 · 개수)과, 값이 바뀔 수 없는 것(지난 날짜의 웹 API 응답)만 같아야 한다.
+
+**Files:**
+- Modify: 이 계획(Global Constraints 로그 보존 줄, PR 지도 0단계, Task 7 에 테스트 리소스 정리 단계, Task 8 · 10b 에 WAF · CloudFront 설명 · 태그, Task 15 · 16 에 E2E 확인, Task 18 옛 로그 그룹 처리), 설계(로그 보존 · WAF 문구 — 위 1 · 3), `docs/DECISIONS.md` 의 2026-12-08 Terraform 항목(위 1~6), `CLAUDE.md` Git 절(위 5).
+- Create: `docs/superpowers/specs/2026-12-08-e2e-checklist.md`, `scripts/e2e_shape.py`, `scripts/test_e2e_shape.py`, 기준값 `docs/superpowers/specs/e2e-baseline/<수집 날짜>.json`.
+
+**Interfaces:**
+- `python scripts/e2e_shape.py snapshot --target old|new [--daily-date D] [--contest-date D] --out FILE` — 읽기 전용으로 "모양"을 기록한다. 날짜를 주지 않으면 가장 최근에 끝난 날.
+- `python scripts/e2e_shape.py compare BASE CURRENT` — 다르면 차이를 출력하고 exit 1.
+- 기록 파일에는 **값을 넣지 않는다**: 필드 이름 · 타입 · 개수 · 특수 항목 존재 여부 · 지난 날짜 웹 응답 본문의 sha256 만. 계정 ID 는 `<acct>` 로 가린다.
+
+- [ ] **Step 1: 결정 1~6 을 문서에 반영** — 위 Files 의 Modify 목록. DECISIONS 는 이 브랜치에서 새로 쓴 항목을 고친다(append-only 는 머지된 항목 기준).
+- [ ] **Step 2: 실패하는 테스트**
+
+```python
+def test_shape_of_nested_json(self):        # {"a":1,"b":[{"c":"x"}]} → {"a":["int"],"b[]":["list"],"b[].c":["str"]} 꼴, 값 없음
+def test_shape_merges_types_across_items(self):  # 항목마다 다른 타입은 합집합
+def test_compare_reports_missing_extra_and_type_change(self):
+def test_compare_past_date_hash_mismatch_fails(self):
+def test_snapshot_never_contains_values(self):    # 입력에 "SECRET-VALUE" 를 넣어도 기록에 없음
+```
+
+- [ ] **Step 3:** FAIL → 구현 → PASS. 대상 이름은 `--target` 별 표 하나(old = 지금 배포 이름, new = 설계 「이름 규칙」 표). 보는 것:
+  - 데일리: 그날 `{date}.jsonl` 줄 수와 줄의 모양, 원본 묶음 존재, 테이블의 그날 항목 수와 모양(날짜 인덱스 Query — 전체 Scan 금지), `STATS#` · `RSNAP#` · `RUN_LOCK#` 존재, `AVAILABLE_DATES` 에 그날 포함, 연재 기록 테이블에 그날 갱신.
+  - 2026 공모전: 그날 항목 수와 모양, `DAILY_TAG_STATS#` · `TAG_STATS#` 존재, 상태 버킷 `runs/<날짜>/` 존재.
+  - 웹: 웹 API Lambda 를 `aws lambda invoke`(API Gateway 이벤트 모양, GET 만)로 직접 불러 엔드포인트마다 상태 코드 · 응답 모양을 기록하고, **고정한 지난 날짜**의 응답은 본문 sha256 도 기록(데이터를 그대로 옮기므로 전환 뒤에도 같아야 한다). 운영 API(CloudFront · API Gateway) 사용량을 쓰지 않는다. 성인작 차단 목록이 다시 만들어지면 지난 날짜 응답도 바뀌므로 기준값을 다시 뜬다(체크리스트에 적음).
+- [ ] **Step 4: 체크리스트** `2026-12-08-e2e-checklist.md` — 데일리 · 공모전 · 웹 · 알림/감시 · 보안 절마다 항목(무엇 · 어떻게 · 기대 · 언제). 언제 = 기준값(지금) · 각 단계 apply 뒤(해당 절) · 전환일 · 전환 뒤 7일 매일. 스크립트로 못 보는 것(실패 알림이 Discord 로 오는지, 늦은 재실행 거절, 키 없는 호출 403, 사용량 보고 도착)은 수동 확인 방법을 적는다.
+- [ ] **Step 5: 기준값 기록** — 지금 운영(old)으로 `snapshot` 을 떠서 `e2e-baseline/` 에 커밋. 같은 날짜로 한 번 더 떠서 `compare` 가 차이 0 인지(스크립트 자체의 결정성) 확인.
+- [ ] **Step 6: Commit**
 
 ---
 
@@ -287,7 +326,7 @@ def test_cookie_tier_preserved(self):              # auth-cookies 의 put_parame
 
 **Interfaces:**
 - Consumes: Task 3 `var.packages` · `var.images`, Task 5 환경 변수 이름, Task 6 매개변수 이름.
-- Produces: `module "lambda"` 입력 — `name`, `package`(`{zip, hash}`) 또는 `image_uri` + `image_command`, `handler`, `runtime = "python3.13"`, `architecture`, `timeout`, `memory_size`, `environment`(map), `policy_json`, `log_retention_days = 30`; 출력 `function_name`, `arn`, `invoke_arn`, `role_name`. 함수 설명은 `package.hash`(또는 이미지 태그) 앞 12자. 역할에는 자기 로그 그룹 쓰기만 기본으로 붙인다.
+- Produces: `module "lambda"` 입력 — `name`, `package`(`{zip, hash}`) 또는 `image_uri` + `image_command`, `handler`, `runtime = "python3.13"`, `architecture`, `timeout`, `memory_size`, `environment`(map), `policy_json`, `log_retention_days`(기본값 없음 — Global Constraints 대로 365 또는 30, 이 Task 의 알림 · 사용량 감시는 365); 출력 `function_name`, `arn`, `invoke_arn`, `role_name`. 함수 설명은 `package.hash`(또는 이미지 태그) 앞 12자. 역할에는 자기 로그 그룹 쓰기만 기본으로 붙인다.
 - `locals.legacy_state_machines`(옛 상태 머신 이름 3개), `locals.legacy_alarms`(옛 알람 이름 5개) — 4단계에서 지운다.
 - 출력: `notify_function_arn`, `alerts_topic_arn`, `schedule_group_name = "readerboard"`.
 
@@ -307,7 +346,9 @@ def test_cookie_tier_preserved(self):              # auth-cookies 의 put_parame
 - [ ] **Step 5: 확인**
   - `ALARM → OK` 가짜 알람 이벤트(`{"source":"aws.cloudwatch","detail-type":"CloudWatch Alarm State Change","time":"<지금>","detail":{"alarmName":"readerboard-test","state":{"value":"OK"},"previousState":{"value":"ALARM"}}}`)로 `aws lambda invoke --function-name readerboard-notify` → Discord 에 멘션 없는 한 건(`INSUFFICIENT_DATA → OK` 는 코드가 일부러 보내지 않으므로 SSM 읽기 · 전송을 검증하지 못한다).
   - `aws lambda invoke --function-name readerboard-usage-watch` → Discord 보고 한 건(새 예산은 계산값이 최대 하루 늦게 채워지므로 지출 칸은 다음 날 확인).
+  - E2E 체크리스트 「알림 · 감시」 절(`docs/superpowers/specs/2026-12-08-e2e-checklist.md`).
 - [ ] **Step 6: 옛 것 끄기** — `aws events disable-rule --name novelflow-pipeline-failure`, `... novelflow-alarm-state`, `aws scheduler update-schedule`(옛 `novelflow-usage-watch` 를 DISABLED 로, 다른 필드 그대로). 다음 날 새 사용량 보고의 지출이 옛 보고와 같은 것을 본 뒤 옛 예산 `NP-Trend-Monthly-Cost` 삭제.
+- [ ] **Step 7: 테스트 리소스 지우기**(Task 4b 결정 4 — 4단계를 기다리지 않음) — 대상은 테이블 `NovelRanksTest` · `ContestStatsTest`, 버킷 `np-trend-data-test` · `novelflow-raw-html-test-<acct>-ap-northeast-2-an`. 먼저 `grep -rnE 'NovelRanksTest|ContestStatsTest|np-trend-data-test|raw-html-test' --exclude-dir=docs .` 가 출력 없음(코드 참조 없음, 2026-12-08 확인)과 네 개의 현재 상태(`describe-table` 항목 수 · 삭제 방지 꺼짐, 버킷 객체 수)를 사용자에게 보이고 승인받는다. 테이블은 백업 없이 `aws dynamodb delete-table`. 버킷은 버전 관리가 켜져 있어 `aws s3 rb --force` 로는 이전 버전이 남으므로 boto3 `s3.Bucket(name).object_versions.delete()` 뒤 `bucket.delete()`. 끝나면 네 이름의 `describe-table` · `head-bucket` 이 없음(NotFound). 시험은 dry-run 과 리허설(Task 15)로 대신한다.
 
 ---
 
@@ -320,6 +361,7 @@ def test_cookie_tier_preserved(self):              # auth-cookies 의 put_parame
 
 **Interfaces:**
 - Produces: `aws_api_gateway_rest_api.web`(id `33jdh3age1`), `aws_api_gateway_stage.prod`, 사용량 계획 `web`(0gtgam) · `warmer`(1kpnm5), 키 `web` · `warmer` 와 계획 연결, `aws_cloudfront_distribution.web`(E1PP4QRS4HH998), `aws_wafv2_web_acl.web`(us-east-1), 리소스 `/{proxy+}` · 메서드 `GET /` · `ANY /{proxy+}` · 통합 2개. 이름 · 설정은 이번 PR 에서 **지금 값 그대로**.
+- WAF `novelflow-web-plan` 은 이 이름으로 끝까지 둔다(Task 4b 결정 1 — 바꿔 달려면 Free 요금제를 해지했다 다시 가입해야 하고 재가입이 보장되지 않는다). CloudFront 배포는 이름 필드가 없다(결정 2). 둘 다 10b 에서 설명 · 태그만 바꾼다.
 
 - [ ] **Step 1:** `import {}` 블록을 쓰고 `terraform plan -generate-config-out=<스크래치패드>/web-generated.tf` 로 **리포 밖에** 초안을 만든다(API 키 · 오리진 헤더 값과 계정 ID 가 평문으로 들어간다). 그 초안을 보고 `web.tf` 를 손으로 쓴다(읽기 전용 속성 · 기본값 · 값 제거). 배포(deployment)는 가져오지 않고 `aws_api_gateway_deployment` 를 새로 두며 `triggers` 는 메서드 · 통합 정의의 해시, `lifecycle { create_before_destroy = true }`. CloudFront 오리진 헤더 `x-api-key` 값은 `aws_api_gateway_api_key.web.value`. 끝나면 초안 파일을 지운다.
 - [ ] **Step 2:** `make plan STACK=app` → `N to import, 0 to add, 0 to change, 0 to destroy`. 배포 리소스만 예외로 "생성 1"이 나오면 스테이지의 `deployment_id` 변경과 함께 허용한다(같은 정의로 새 배포 — 무해).
@@ -358,16 +400,17 @@ def test_cookie_tier_preserved(self):              # auth-cookies 의 put_parame
 - [ ] **Step 1: 데이터 스택** — PR 머지 뒤 `make init STACK=data && make apply STACK=data`(버킷만 생성) → `make web` 으로 새 버킷에 프론트 올림.
 - [ ] **Step 2:** `make plan STACK=app` → 생성만(가져온 리소스 변경 0) → `make apply STACK=app`.
 - [ ] **Step 3: 새 API Lambda 직접 확인** — `aws lambda invoke` 로 API Gateway 프록시 이벤트(`/api/novels/rankings?date=<어제>`, `/api/available-dates`, 작품 상세 1개, 태그, 공모전 2026)를 옛 함수 · 새 함수에 똑같이 보내 본문을 정렬 비교(`python -m json.tool --sort-keys`). Expected: 다섯 개 모두 같음. 다르면 10b 로 가지 않는다.
+  E2E(체크리스트 「웹」): `python scripts/e2e_shape.py snapshot --target mixed --out <스크래치>/web-new.json` → `compare docs/superpowers/specs/e2e-baseline/2026-12-08.json <스크래치>/web-new.json` 이 차이 없음(엔드포인트 26개, 지난 날짜 sha256 포함).
 
 ### Task 10b: 웹 전환과 이름 변경
 
 **Files:**
 - Modify: `infra/app/web.tf`
 
-- [ ] **Step 1: plan** — 통합 URI 2개 → 새 함수(새 배포가 먼저 생기고 옛 배포 삭제), 오리진 → 새 버킷 + 새 OAC(`depends_on` 새 버킷 정책), 기본 동작 Function → 새 Function, 이름 변경(API `readerboard-web-api`, 계획 `readerboard-web` · `readerboard-warmer`, 키 `readerboard-web` · `readerboard-warmer` — provider 에서 키 `name` 은 그 자리 변경이라 값 유지), 새 워머 스케줄 ENABLED, WAF 는 Task 1 결과대로. Expected: 가져온 리소스는 변경(update in-place)만, 교체 0.
+- [ ] **Step 1: plan** — 통합 URI 2개 → 새 함수(새 배포가 먼저 생기고 옛 배포 삭제), 오리진 → 새 버킷 + 새 OAC(`depends_on` 새 버킷 정책), 기본 동작 Function → 새 Function, 이름 변경(API `readerboard-web-api`, 계획 `readerboard-web` · `readerboard-warmer`, 키 `readerboard-web` · `readerboard-warmer` — provider 에서 키 `name` 은 그 자리 변경이라 값 유지), 새 워머 스케줄 ENABLED, WAF `novelflow-web-plan` 은 이름 그대로 `description` · 태그만 readerboard 로, CloudFront 는 `comment` · 태그만 readerboard 로(Task 4b 결정 1 · 2). Expected: 가져온 리소스는 변경(update in-place)만, 교체 0 — WAF 의 `description` 이 교체로 나오면 `description` 은 지금 값으로 두고 태그만 바꾼다(교체는 요금제에서 ACL 을 떼는 일이다).
 - [ ] **Step 2: PR · 머지 · apply** (수집 시간대 밖). apply 직후 옛 워머 스케줄 `NP-Trend-Warmer-Schedule` DISABLED, `make web` 의 무효화를 한 번 더(새 오리진 기준).
-- [ ] **Step 3: 확인** — 브라우저(ego-browser)로 사이트 첫 화면 한 번, 작품 상세 한 번. CloudWatch 에서 새 함수 오류 0 · 옛 함수 호출이 멈춤, 새 워머 로그 상태 200. 사용량 감시 다음 보고에서 API 사용량이 이어서 오름(같은 계획).
-- [ ] **Step 4:** WAF 를 새 ACL 로 바꿨다면 옛 ACL `novelflow-web-plan` 을 이날 지운다(Task 1 Step 2).
+- [ ] **Step 3: 확인** — 브라우저(ego-browser)로 사이트 첫 화면 한 번, 작품 상세 한 번. CloudWatch 에서 새 함수 오류 0 · 옛 함수 호출이 멈춤, 새 워머 로그 상태 200. 사용량 감시 다음 보고에서 API 사용량이 이어서 오름(같은 계획). E2E 체크리스트 「웹」 · 「보안」(`snapshot --target mixed` → `compare` 차이 없음, 키 없는 호출 403).
+- [ ] **Step 4: 요금제 확인** — WAF 는 바꾸지 않는다(결정 1). 대신 `aws cloudfront get-distribution --id E1PP4QRS4HH998 --query 'Distribution.DistributionConfig.WebACLId'` 가 그대로 `novelflow-web-plan` 의 ARN 이고, 콘솔 요금제 화면에서 배포가 Free 요금제에 그대로 붙어 있는지 본다(오리진 · Function 변경이 요금제를 유지한다는 문서 문장이 없다 — 설계 「확인 결과」 1).
 
 ---
 
@@ -414,7 +457,7 @@ def test_cookie_tier_preserved(self):              # auth-cookies 의 put_parame
 - Consumes: Task 7 모듈 · 알림 출력, Task 11 템플릿 변수 · 환경 변수, Task 12 버킷 · ECR 이름, Task 3 `var.images`.
 - Produces (설정 값은 인벤토리 §1 · §4 · §5 · §7 · §8 그대로, 이름만 새것):
   - Lambda: `readerboard-daily-get-ranking`(이미지, 1024MB 300초), `-get-novel-data`(이미지, 256MB 300초), `-consolidate`(zip, 1769MB 300초), `readerboard-daily-ingest`(128MB 30초), `readerboard-search-sync`(128MB 30초), `readerboard-contest-2026-id-collector`(900초 256MB, 비동기 재시도 0, `START_ID=455000`, `CONTEST_FIRST_ID=455325`), `-resolve-date`(120초 256MB), `-parser`(이미지, 명령 `parser.parse_dmap_batch`, 290초 512MB), `-consolidate`(600초 512MB, 핸들러 `consolidate_contest_data.handler_dmap`). 크롤러 두 함수의 이미지 명령(CMD) 차이는 `aws lambda get-function-configuration --query ImageConfigResponse` 로 확인해 그대로.
-  - 상태 머신: `readerboard-daily`(STANDARD), `readerboard-daily-details`(EXPRESS, 로그 ALL + 실행 데이터, 14일), `readerboard-contest-2026`(STANDARD). 정의는 `templatefile()` 후 `jsonencode(jsondecode(...))`(잘못된 JSON 이면 plan 이 실패).
+  - 상태 머신: `readerboard-daily`(STANDARD), `readerboard-daily-details`(EXPRESS, 로그 ALL + 실행 데이터, 30일), `readerboard-contest-2026`(STANDARD). 정의는 `templatefile()` 후 `jsonencode(jsondecode(...))`(잘못된 JSON 이면 plan 이 실패).
   - 상태 머신 역할(머신별): 해당 Lambda 호출, 데일리는 `sqs:PurgeQueue` · RUN_LOCK `dynamodb:PutItem` · Express `states:StartExecution`/`DescribeExecution`/`StopExecution` · 관리형 규칙 `events:PutTargets`/`PutRule`/`DescribeRule`; Express 는 로그 전달 권한; 2026 은 `deploy.sh` 의 인라인 정책 4개와 같은 범위(버킷 이름만 새것) + Distributed Map 자식 실행 권한.
   - 큐: `readerboard-daily-details`, `readerboard-daily-schedule-dlq`, `readerboard-search-sync-dlq`(인벤토리 §4 설정).
   - 스케줄(그룹 `readerboard`): `daily`(cron 21:00, 재시도 185 · 900초, DLQ, 입력 `{"scheduled": true}` — 지금 입력 확인), `contest-2026-daily`(00:00, 1800초 · 185, `{"skip_discovery":true}`), `contest-2026-prep`(항상 DISABLED). `state = var.pipeline_stage == "live" ? "ENABLED" : "DISABLED"`(prep 제외).
@@ -481,6 +524,7 @@ def test_drop_rehearsal_copy(self):                   # 태그 있음 + 보호 �
   - 공모전 수집기 역할 → auth-cookies `ssm:GetParameter`, 상태 버킷 읽기 · 쓰기.
   - 스케줄러 역할 → `states:StartExecution` on `readerboard-contest-2026`, `sqs:SendMessage` on `readerboard-daily-schedule-dlq`.
 - [ ] **Step 7: 확인** — 실행 둘 다 SUCCEEDED, 새 Lambda 로그 오류 0, 사본 `readerboard-daily-ranks` 에 오늘 날짜 항목 · `STATS#<오늘>` · `RSNAP#<오늘>` · `RUN_LOCK#<오늘>`, `readerboard-episode-history` 갱신 시각 오늘, 적재 · 검색 동기화 Lambda 호출 성공(DLQ 0), 공모전 사본에 어제 날짜 값이 옛 테이블과 같음(작품 3개 표본 비교). 문제가 있으면 고친 뒤 같은 날 다시 하거나 전환일을 미룬다.
+- [ ] **Step 8: E2E(체크리스트 「리허설」)** — 먼저 `python scripts/e2e_shape.py snapshot --target old --out <스크래치>/old-now.json` → `compare` 기준값(`docs/superpowers/specs/e2e-baseline/2026-12-08.json`) 차이 없음(기준값이 아직 유효한지 — 지난 날짜 sha256 이 다르면 체크리스트 「기준값을 다시 뜨는 경우」). 그다음 `snapshot --target new --daily-date <오늘> --contest-date <어제> --out <스크래치>/rehearsal.json` → `compare` 기준값: 데일리 · 공모전 절의 형식 · 개수 · 특수 항목이 같음(웹 절은 새 함수가 아직 옛 테이블을 읽는다).
 
 ### Task 16: 전환일 (01:00 이후, 데일리 전)
 
@@ -492,7 +536,9 @@ def test_drop_rehearsal_copy(self):                   # 태그 있음 + 보호 �
 - [ ] **Step 3:** `aws s3 sync --delete` 옛 → 새 3개(리허설이 쓴 파일을 지우고 어젯밤 공식 파일을 들임 — 데일리 알림이 어제 파일을 한 번 적재해도 같은 값). 원본 버킷은 `--exclude 'archive/*'` — 없으면 Task 15 Step 3 에서 옮긴 2025 공모전 목록이 지워지고 4단계에 출처 버킷까지 지워져 영구 유실된다. 끝나면 `aws s3 ls s3://readerboard-raw-html-<acct>/archive/contest-2025/ --recursive | wc -l` 이 출처 객체 수와 같은지 본다.
 - [ ] **Step 4:** PR `chore/pipeline-live` → CI plan: data 는 "가져오기 4 · 변경 4(PITR · 보호 · 스트림)" 외 0, app 은 ESM 교체(새 스트림 ARN) · 스케줄 2개 ENABLED · 웹 API 환경 변수 변경. 머지 → `make apply STACK=data` → `make apply STACK=app`.
 - [ ] **Step 5: 확인** — `count` 4개 같음, 웹 API 직접 호출 다섯 개가 Task 10a Step 3 결과와 같음, 사이트 한 번.
+  E2E(체크리스트 「전환일」): Step 1 전에 `snapshot --target old --out <스크래치>/cut-old.json`(옛 시스템의 마지막 날 — 기본 날짜), 여기서 같은 날짜로 `snapshot --target new --daily-date <그 데일리 날짜> --contest-date <그 공모전 날짜> --out <스크래치>/cut-new.json` → `compare cut-old.json cut-new.json` 이 **차이 없음**(같은 데이터를 옮겼으므로 최신 엔드포인트까지 같아야 한다)이고 `compare` 기준값도 차이 없음.
 - [ ] **Step 6: 첫 실행 지켜보기** — 21:00 `readerboard-daily`, 00:00 `readerboard-contest-2026` SUCCEEDED. 실패해 자동 재실행도 실패하면 마감(21:15 · D+1 00:30) 전에 옛 상태 머신을 손으로 돌리고(옛 스케줄은 켜지 않는다), 원인을 고친 뒤 「설계와 달라진 점」 4 대로 그 날짜 파일을 새 버킷으로 복사한다. 공모전은 원본 `contest/2026/<날짜>/` 와 함께 옛 상태 버킷의 `runs/<날짜>/`(자정 실행의 기대 목록 `expected.json` — 없으면 `reprocess_index` 가 `ReprocessIncomplete` 로 거절)도 새 상태 버킷으로 복사한 뒤 새 `reprocess`.
+- [ ] **Step 7: 전환 뒤 7일 매일 E2E** — 그림자 운영은 하지 않는다(Task 4b 결정 6). 매일 아침(공모전 01:00 이후) `snapshot --target new --out <스크래치>/<날짜>.json`(기본 날짜 = 새 파이프라인이 쓴 마지막 날) → `compare` 기준값이 차이 없음. 차이가 나면 체크리스트 「차이 읽는 법」대로 가른다. 7일 동안 차이 없으면 4단계로 간다.
 
 ### Task 17: 문서와 옛 배포 스크립트 정리
 
@@ -514,14 +560,15 @@ def test_drop_rehearsal_copy(self):                   # 태그 있음 + 보호 �
 - Modify: `utils/discord_notify.py`(옛 키 제거), `infra/app/notify.tf`(`legacy_*` 제거), `infra/app/web.tf`(웹 API 역할에서 옛 테이블 제거), `infra/app/main.tf` · `terraform.tfvars`(`pipeline_stage` 제거 — 항상 live 로 고정. `count` 를 없애면 주소가 `[0]` 에서 바뀌므로 S3 알림 · 적재 권한 · ESM · 스트림 데이터 소스마다 `moved { from = X[0]  to = X }` 를 함께 넣는다 — 없으면 알림 · ESM 이 지워졌다 다시 생긴다)
 
 **Interfaces:**
-- Produces: `LEGACY` — 서비스별 옛 이름 목록(Lambda 18, 상태 머신 4, 큐 5, 스케줄 6, 규칙 2, 알람 5, SNS 1, ECR 3, 테이블 6, 버킷 7(프론트 포함), SSM 4 + `/NP-Trend/Contest2025/*`, 로그 그룹, IAM 역할 · 정책, ECS 클러스터 · 작업 정의 · CFN 스택, 옛 CloudFront Function · OAC, WAF(교체했을 때만)), 임시 버킷 `readerboard-migration-<acct>`. `plan(clients) -> list[tuple[str, str, bool]]`(종류, 이름, 있음). `--execute` 없으면 목록만. 운영 테이블 4개는 지우기 전 온디맨드 백업 `final-<날짜>` → 백업 `AVAILABLE` 대기 → 삭제 방지 끄기 → 삭제(테스트 테이블 2개는 백업 없이). `final-*` 이 생기면 `pre-migration-*` 백업을 지운다. 버전 관리 버킷은 모든 버전을 지운 뒤 버킷 삭제. 이름이 `kei-health` 로 시작하면 어떤 경우에도 대상에서 뺀다.
+- Produces: `LEGACY` — 서비스별 옛 이름 목록(Lambda 18, 상태 머신 4, 큐 5, 스케줄 6, 규칙 2, 알람 5, SNS 1, ECR 3, 테이블 4, 버킷 5(프론트 포함 — 테스트 테이블 · 버킷 2개씩은 Task 7 Step 7 에서 이미 지움), SSM 4 + `/NP-Trend/Contest2025/*`, IAM 역할 · 정책, ECS 클러스터 · 작업 정의 · CFN 스택, 옛 CloudFront Function · OAC), 임시 버킷 `readerboard-migration-<acct>`. `plan(clients) -> list[tuple[str, str, bool]]`(종류, 이름, 있음). `--execute` 없으면 목록만. 운영 테이블 4개는 지우기 전 온디맨드 백업 `final-<날짜>` → 백업 `AVAILABLE` 대기 → 삭제 방지 끄기 → 삭제. `final-*` 이 생기면 `pre-migration-*` 백업을 지운다. 버전 관리 버킷은 모든 버전을 지운 뒤 버킷 삭제. 이름이 `kei-health` 로 시작하면 어떤 경우에도 대상에서 뺀다. WAF `novelflow-web-plan` 은 목록에 넣지 않는다(이름 그대로 운영 — Task 4b 결정 1).
+- 옛 로그 그룹(옛 Lambda · 상태 머신 · Lambda 없는 것 · 2025 파이프라인)은 **지우지 않고** `put_retention_policy(retentionInDays=365)` 만 건다(Task 4b 결정 3 — 조사에 쓸 수 있게 두고 기록은 1년 뒤 저절로 사라진다. 빈 그룹은 비용 0). 목록에는 `log-retention` 종류로 나온다.
 
-- [ ] **Step 1: 실패하는 테스트** — `test_dry_run_deletes_nothing`, `test_never_touches_kei_health`(목록에 섞어 넣어도 제외), `test_table_delete_order`(호출 순서: create_backup → describe_backup 이 AVAILABLE → update_table(DeletionProtectionEnabled=False) → delete_table), `test_pre_migration_backups_removed`(final 백업 뒤 pre-migration 백업 delete_backup).
+- [ ] **Step 1: 실패하는 테스트** — `test_dry_run_deletes_nothing`, `test_never_touches_kei_health`(목록에 섞어 넣어도 제외), `test_old_log_groups_get_retention_not_deleted`(`delete_log_group` 0회, `put_retention_policy(365)` 1회씩), `test_waf_never_listed`, `test_table_delete_order`(호출 순서: create_backup → describe_backup 이 AVAILABLE → update_table(DeletionProtectionEnabled=False) → delete_table), `test_pre_migration_backups_removed`(final 백업 뒤 pre-migration 백업 delete_backup).
 - [ ] **Step 2~4:** FAIL → 구현 → PASS
 - [ ] **Step 5:** 코드 · Terraform 의 옛 이름 제거 PR → 머지 → apply(plan: 규칙 패턴 · 역할 정책 변경과 `moved` 만, 생성 · 삭제 0).
 - [ ] **Step 6:** `python infra/scripts/retire_legacy.py` 목록을 사용자에게 보인다 → 승인 → `--execute`.
 - [ ] **Step 7:** 관리자 IAM 사용자 이름 변경 `aws iam update-user --user-name <현재 이름> --new-user-name readerboard-admin`(사용자 승인, 키 유지 — 바로 `aws sts get-caller-identity` 로 확인).
-- [ ] **Step 8: 최종 확인** — `retire_legacy.py` 다시 → 남은 것 0. 30일 뒤 지울 `final-*` 백업을 메모리에 남긴다(보관 비용 월 약 $0.12).
+- [ ] **Step 8: 최종 확인** — `retire_legacy.py` 다시 → 남은 것 0(남는 옛 이름은 WAF `novelflow-web-plan` 과 보존 365일을 건 옛 로그 그룹뿐). 30일 뒤 지울 `final-*` 백업을 메모리에 남긴다(보관 비용 월 약 $0.12).
 
 ---
 
@@ -540,8 +587,8 @@ def test_drop_rehearsal_copy(self):                   # 태그 있음 + 보호 �
 | 리허설 실행 1회(상태 전이 · Lambda) | 몇 센트 |
 | **일회성 합계** | **약 $1.3** — 3단계 전에 그달 지출 + $1.5 가 예산 $5 안인지 확인 |
 | 계속: 새 PITR(데일리 · 2025 테이블 약 0.9GB) | 월 약 $0.2 |
-| WAF: 옛 ACL 을 가져오면 0. 새 ACL 로 바꾸면 옛 ACL 이 남아 있는 동안 표준 요금(월 $6 일할) — 그날 지운다 | 0 ~ 하루치 |
+| WAF: 옛 ACL `novelflow-web-plan` 을 이름 그대로 가져온다(Task 4b 결정 1) — Free 요금제 안 | 0 |
 | 알람: 전환 기간 옛 5 + 새 5 | 무료 10개 안(다른 프로젝트 알람이 있으면 개당 월 $0.10) |
 | SSM SecureString(기본 키 `aws/ssm`) 읽기 — 콜드 스타트마다 1회 캐시 | 0 |
 | ECR 최신 2개 | 계층 공유로 거의 0 |
-| 로그 보존 30일 · Express 14일 | 지금보다 줄어듦 |
+| 로그 보존 365일(수집 · 적재 · 알림) · 30일(웹 · 워머 · Express), 옛 로그 그룹 365일 | 지금(무기한 · 25개 · 약 550MB · 월 약 2센트)보다 줄어듦 |
