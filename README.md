@@ -1,4 +1,4 @@
-# NovelFlow
+# Readerboard
 
 **웹소설 플랫폼 노벨피아의 랭킹을 매일 수집해 쌓고, 작품·태그·공모전의 흐름을 보여 주는 서버리스 데이터 파이프라인 + 웹 서비스**
 
@@ -9,7 +9,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey)](LICENSE.md)
 
 노벨피아는 실시간 랭킹은 보여 주지만 **어제와 비교한 변화, 한 작품의 추이, 태그의 유행**은 남기지 않습니다.
-NovelFlow는 2024년 12월부터 매일 랭킹을 저장해 그 공백을 채웁니다.
+Readerboard는 2024년 12월부터 매일 랭킹을 저장해 그 공백을 채웁니다.
 
 <p align="center"><img src="docs/images/ranking.webp" alt="일간 랭킹 — 상위 · 급상승 쇼케이스와 500편 순위표" width="100%"></p>
 
@@ -157,7 +157,7 @@ flowchart LR
 ## 저장소 구조
 
 ```
-NovelFlow/
+Readerboard/
 ├── crawler/                 일간 랭킹 크롤러(랭킹·상세 Lambda, consolidate) + 상태 머신 정의
 ├── contests/
 │   ├── 2025/                2025 공모전: 참가작 ID 수집기, SQS 기반 파서·적재

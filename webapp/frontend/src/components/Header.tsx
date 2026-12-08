@@ -27,7 +27,17 @@ const Header = () => {
   return (
     <header className="app-header">
       <div className="app-header-inner">
-        <NavLink to="/" className="app-header-brand" onClick={close}>노벨피아 랭킹</NavLink>
+        {/* 좁은 화면에서는 설명 · 이름이 숨으므로 링크 이름을 따로 준다. */}
+        <NavLink to="/" className="app-header-brand" onClick={close} aria-label="Readerboard 노벨피아 랭킹">
+          {/* 책 세 권 = 순위 막대: 가운데 가장 높은 책이 1위(강조색), 오른쪽 책은 기대 서 있다. 파비콘(src/assets/favicon.svg)과 같은 모양. */}
+          <svg className="app-header-mark" viewBox="0 0 22 20" width="22" height="20" aria-hidden="true" focusable="false">
+            <rect x="2.2" y="7" width="4.4" height="11" rx="1" />
+            <rect className="app-header-mark-top" x="7.6" y="2" width="4.4" height="16" rx="1" />
+            <rect x="15.2" y="8" width="4.4" height="10" rx="1" transform="rotate(-18 15.2 18)" />
+          </svg>
+          <span className="app-header-name">Readerboard</span>
+          <span className="app-header-tagline">노벨피아 랭킹</span>
+        </NavLink>
 
         <div className="app-header-center">
           <nav className="app-header-nav" aria-label="주요 메뉴">

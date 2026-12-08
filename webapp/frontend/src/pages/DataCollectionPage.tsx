@@ -202,7 +202,7 @@ const DataCollectionPage = () => {
         <p>
           노벨피아에는 정해진 시각에만 접속하고, 이 사이트를 열 때는 저장해 둔 기록만 보여 줍니다.
           표지 이미지는 복제하지 않고 노벨피아 주소를 그대로 불러옵니다. 권리자의 요청은{' '}
-          <a href="https://github.com/hrtar0305/NovelFlow/issues" target="_blank" rel="noopener noreferrer">GitHub 이슈</a>로 받습니다.
+          <a href="https://github.com/hrtar0305/Readerboard/issues" target="_blank" rel="noopener noreferrer">GitHub 이슈</a>로 받습니다.
         </p>
       </section>
     </div>

@@ -4,7 +4,7 @@ import Header from '../Header';
 import ScrollTop from '../ui/ScrollTop';
 import TopProgress from '../ui/TopProgress';
 
-const REPO_URL = 'https://github.com/hrtar0305/NovelFlow';
+const REPO_URL = 'https://github.com/hrtar0305/Readerboard';
 
 function AppShell({ children }: PropsWithChildren) {
   return (
@@ -25,7 +25,7 @@ function AppShell({ children }: PropsWithChildren) {
             작품 제목, 줄거리, 표지, 태그의 권리는 노벨피아와 각 작가에게 있으며 코드 라이선스에 포함되지 않습니다.
             권리자 요청은 <a href={`${REPO_URL}/issues`} className="app-footer__link" target="_blank" rel="noopener noreferrer">GitHub 이슈</a>로 받습니다.
           </p>
-          <p>© 2024–{new Date().getFullYear()} NovelFlow</p>
+          <p>© 2024–{new Date().getFullYear()} Readerboard</p>
         </div>
       </footer>
       <ScrollTop />
