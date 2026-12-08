@@ -218,12 +218,27 @@ data "aws_iam_policy_document" "ci_inline" {
       "logs:GetQueryResults",
       "states:GetExecutionHistory",
       "states:DescribeExecution",
-      "kms:Decrypt",
       "secretsmanager:GetSecretValue",
       "ecr:BatchGetImage",
       "ecr:GetDownloadUrlForLayer",
     ]
     resources = ["*"]
+  }
+
+  # Lambda 는 GetFunction 응답의 환경 변수를 호출자 권한으로 복호화한다(kms:ViaService = lambda). 이것까지 막으면
+  # 환경 변수가 빈 값 + AccessDenied 로 와서 plan 이 환경 변수가 있는 모든 Lambda 를 늘 '변경'으로 본다(PR #16).
+  # 어느 함수를 읽을 수 있는지는 위 DenyLambdaReadExceptNew(readerboard-* 만) · ListFunctions 거부가 정한다.
+  statement {
+    sid       = "DenyKmsDecryptExceptLambdaEnv"
+    effect    = "Deny"
+    actions   = ["kms:Decrypt"]
+    resources = ["*"]
+
+    condition {
+      test     = "StringNotEquals"
+      variable = "kms:ViaService"
+      values   = ["lambda.ap-northeast-2.amazonaws.com"]
+    }
   }
 }
 
