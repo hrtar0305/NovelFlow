@@ -142,12 +142,6 @@ data "aws_iam_policy_document" "contest_2026_parser" {
     }
   }
 
-  # _eps_for: 그날 회차 수
-  statement {
-    actions   = ["dynamodb:BatchGetItem"]
-    resources = ["${local.ddb_table_arn}/${local.contest_2026_table}"]
-  }
-
   # _attach_history → episode_history.update_record: get_item · 조건부 put_item
   statement {
     actions   = ["dynamodb:GetItem", "dynamodb:PutItem"]

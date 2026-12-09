@@ -775,6 +775,9 @@ def handler_dmap(event, context):
     kept_ids = {str(r['ID']) for r in kept}
     # 원본 재계산에서 빠진 작품은 '받지 못함'이 아니라 '원본에서 다시 계산하지 못함'이다.
     unique += kept + [_placeholder(k, date, 'ReprocessFailed' if reprocess else 'FetchFailed') for k in still if k not in kept_ids]
+    if not reprocess:
+        # 연재 기록 단계(HistoryMap)의 작업 목록 — 그날 회차 수를 같이 넘겨, 파서가 첫 회차 전 작품을 테이블을 다시 읽지 않고 건너뛴다.
+        _put_json(f'{pre}/history-items.json', [{'id': str(i['ID']), 'eps': i.get('Eps')} for i in unique])
 
     if event.get('dry_run'):
         mine = {str(i['ID']): i for i in unique}

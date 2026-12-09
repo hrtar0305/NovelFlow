@@ -188,6 +188,15 @@ class Gate(unittest.TestCase):
         _, written = self.consolidate(items, ids)
         self.assertEqual(written[f'failures/{DATE}.json']['late_items'], ['99'])
 
+    def test_history_items_carry_day_episode_counts(self):
+        # 연재 기록 단계는 이 목록을 읽는다 — 그날 행의 회차 수(받지 못한 작품은 자리표시 -1)를 같이 넘겨 테이블을 다시 읽지 않는다.
+        ids = [str(i) for i in range(100)]
+        items = [{**real(k), 'Eps': 3} for k in ids[:98]] + [{**real('98'), 'Eps': 0}]
+        _, written = self.consolidate(items, ids)
+        got = {x['id']: x['eps'] for x in written[f'runs/{DATE}/e/history-items.json']}
+        self.assertEqual(set(got), set(ids))
+        self.assertEqual((got['0'], got['98'], got['99']), (3, 0, -1))
+
     def test_old_inaccessible_is_not_new(self):
         ids = [str(i) for i in range(2000)]
         items = [real(k) for k in ids[:400]] + [holder(k, 'Inaccessible') for k in ids[400:]]

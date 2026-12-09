@@ -434,28 +434,13 @@ def parse_dmap_batch(event, context):
     return {"items": results, "failed": failed, "raw_failed": 0 if raw_ok else len(raw_batch)}
 
 
-def _eps_for(date, ids):
-    """그날 적재된 행의 회차 수 {id: Eps}(없으면 빠짐) — 연재 기록 단계가 첫 회차 전 작품을 건너뛰는 데 쓴다."""
-    ddb = boto3.resource('dynamodb', region_name=Config.AWS_REGION)
-    name, out = Config.CONTEST_TABLE, {}
-    for i in range(0, len(ids), 100):
-        req = {name: {'Keys': [{'ID': x, 'Date': date} for x in ids[i:i + 100]], 'ProjectionExpression': 'ID, Eps'}}
-        while req:
-            r = ddb.batch_get_item(RequestItems=req)
-            for it in r['Responses'].get(name, []):
-                if it.get('Eps') is not None:
-                    out[str(it['ID'])] = int(it['Eps'])
-            req = r.get('UnprocessedKeys') or None
-    return out
-
-
 def history_dmap_batch(event, context):
     """연재 기록 단계(자정 수집·적재 뒤, 같은 ID 목록의 두 번째 Map) 한 묶음 — `BatchInput.history`.
 
     **왜 수집과 나눴나(2026-10-06):** 수집 묶음 안에서 작품마다 회차 목록을 받자 작품당 약 1초가 늘어 자정 실행이 7분 → 13분이 됐다.
     묶음은 작품을 차례로 처리하고 동시 수가 정해져 있어, 늘어난 만큼 **작품 값을 받는 시각**이 00:00~00:13 으로 퍼졌다 — 24시간 주기에
     가까운 수집이 이 파이프라인의 목표다. 기록은 몇 분 늦어도 뜻이 같다(처음 본 시각 = 이 단계가 본 시각, 마감 D+1 03:00 안).
-    회차 수는 방금 적재된 그날 행에서 읽는다(첫 회차 전 작품 건너뛰기). 그림자 실행(dry_run)이면 쓰지도 올리지도 않는다.
+    회차 수는 적재 단계가 그날 행의 값으로 쓴 작업 목록(`runs/{date}/{exec}/history-items.json`, `{id, eps}`)에 실려 온다(첫 회차 전 작품 건너뛰기). 그림자 실행(dry_run)이면 쓰지도 올리지도 않는다.
     받은 목록 쪽은 묶음 하나로 원본 버킷 `episode-history/contest{year}/{date}/` 에 둔다 — 원본 재계산 접두어(`{RAW_PREFIX}/{year}/{date}/`)
     밖이라 재계산이 읽지 않는다. 실패는 묶음 안에 가둔다(작품마다 로그) — 다음 확인이 마지막 확인일부터 채운다.
     """
@@ -466,14 +451,12 @@ def history_dmap_batch(event, context):
 
     bi = event.get('BatchInput') or {}
     execution_id, date, write = bi.get('execution_id', 'N/A'), bi.get('date'), not bi.get('dry_run')
-    ids = [str(x).strip() for x in event.get('Items') or []]
+    # 번호만 온 목록(회차 수 없음)이면 건너뛰기만 못 한다(전부 받는다).
+    items = [x if isinstance(x, dict) else {'id': x} for x in event.get('Items') or []]
+    ids = [str(x['id']).strip() for x in items]
+    eps = {str(x['id']).strip(): int(x['eps']) for x in items if x.get('eps') is not None}
     session = requests.Session()
     session.headers.update({"User-Agent": Config.USER_AGENT})
-    try:
-        eps = _eps_for(date, ids)
-    except Exception as e:  # noqa: BLE001 — 회차 수를 못 읽으면 건너뛰기만 못 한다(전부 받는다)
-        _log(logging.WARNING, execution_id, f"Could not read episode counts: {e}")
-        eps = {}
     history = {'new': 0, 'gone': 0, 'pages': 0, 'errors': 0, 'skipped': 0, 'over_budget': 0}
     raw = []
     for novel_id in ids:

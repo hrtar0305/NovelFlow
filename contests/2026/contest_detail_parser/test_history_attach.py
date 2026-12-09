@@ -62,17 +62,17 @@ class HistoryPass(unittest.TestCase):
     def run_batch(self, eps, dry_run=False, tables=None):
         sess = Session([row(2, 'EP.2', '26.10.04') + row(1, 'EP.1', '26.10.03')])
         tables = tables or {}
-        orig = (P.requests.Session, P._history_table, P._eps_for, P._upload_raw_batch)
+        orig = (P.requests.Session, P._history_table, P._upload_raw_batch)
         P.requests.Session = lambda: sess
         P._history_table = lambda: tables.setdefault('t', Table())
-        P._eps_for = lambda date, ids: eps
         uploads = []
         P._upload_raw_batch = lambda *a, **k: uploads.append((a, k)) or True
+        items = [{'id': k, 'eps': v} for k, v in eps.items()]   # 적재 단계가 쓴 history-items.json 꼴
         try:
-            out = P.history_dmap_batch({'Items': list(eps), 'BatchInput': {'execution_id': 't', 'date': '2026-10-04', 'history': True,
-                                                                         'dry_run': dry_run, 'raw': True}}, None)
+            out = P.history_dmap_batch({'Items': items, 'BatchInput': {'execution_id': 't', 'date': '2026-10-04', 'history': True,
+                                                                     'dry_run': dry_run, 'raw': True}}, None)
         finally:
-            P.requests.Session, P._history_table, P._eps_for, P._upload_raw_batch = orig
+            P.requests.Session, P._history_table, P._upload_raw_batch = orig
         return out, sess, tables, uploads
 
     def test_writes_history_and_skips_zero_episode_works(self):
@@ -83,6 +83,17 @@ class HistoryPass(unittest.TestCase):
         self.assertEqual(sorted(tables['t'].item['Episodes']), ['1', '2'])
         self.assertEqual(len(uploads), 1)                    # 받은 목록 쪽은 묶음 하나로 원본에 남긴다(재계산 접두어 밖)
         self.assertTrue(uploads[0][1]['prefix'].startswith('episode-history/'))
+
+    def test_bare_ids_are_all_fetched(self):
+        # 번호만 온 목록(회차 수 없음)이면 건너뛰지 못하고 전부 받는다 — 0편일지도 모르는 작품을 빠뜨리지 않는다.
+        sess = Session([row(1, 'EP.1', '26.10.03')])
+        orig = (P.requests.Session, P._history_table, P._upload_raw_batch)
+        P.requests.Session, P._history_table, P._upload_raw_batch = (lambda: sess), (lambda: Table()), (lambda *a, **k: True)
+        try:
+            out = P.history_dmap_batch({'Items': ['455998'], 'BatchInput': {'execution_id': 't', 'date': '2026-10-04', 'history': True}}, None)
+        finally:
+            P.requests.Session, P._history_table, P._upload_raw_batch = orig
+        self.assertEqual((len(sess.calls), out['history']['skipped']), (1, 0))
 
     def test_dry_run_writes_nothing(self):
         out, sess, tables, uploads = self.run_batch({'455999': 2}, dry_run=True)
