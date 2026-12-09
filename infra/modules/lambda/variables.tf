@@ -14,6 +14,12 @@ variable "package" {
 variable "image_uri" {
   type    = string
   default = null
+
+  # 둘 다 없거나 둘 다 있으면 plan 에서 바로 멈춘다(없으면 split(null) 같은 알아보기 힘든 오류가 났다).
+  validation {
+    condition     = (var.package == null) != (var.image_uri == null)
+    error_message = "package(zip) 와 image_uri(이미지) 중 정확히 하나만 주세요."
+  }
 }
 
 variable "image_command" {

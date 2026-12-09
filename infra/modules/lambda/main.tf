@@ -9,7 +9,8 @@ terraform {
 locals {
   zip = var.package != null
   # 함수 설명에 배포한 판을 남긴다: zip 은 입력 해시, 이미지는 태그
-  version = local.zip ? var.package.hash : reverse(split(":", var.image_uri))[0]
+  # try: 입력이 잘못되면 이 식이 아니라 image_uri 의 validation 오류가 보이게
+  version = local.zip ? var.package.hash : try(reverse(split(":", var.image_uri))[0], "")
 }
 
 resource "aws_cloudwatch_log_group" "this" {
