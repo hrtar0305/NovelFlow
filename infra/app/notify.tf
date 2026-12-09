@@ -196,8 +196,8 @@ data "aws_iam_policy_document" "usage_watch" {
   statement {
     actions = ["apigateway:GET"]
     resources = [
-      "arn:aws:apigateway:${local.region}::/usageplans/0gtgam",
-      "arn:aws:apigateway:${local.region}::/usageplans/0gtgam/usage",
+      "arn:aws:apigateway:${local.region}::/usageplans/${aws_api_gateway_usage_plan.web.id}",
+      "arn:aws:apigateway:${local.region}::/usageplans/${aws_api_gateway_usage_plan.web.id}/usage",
     ]
   }
 
@@ -248,8 +248,8 @@ module "usage_watch" {
 
   environment = {
     NOTIFY_FUNCTION         = module.notify.function_name
-    API_USAGE_PLAN_ID       = "0gtgam"
-    CF_DISTRIBUTION_ID      = "E1PP4QRS4HH998"
+    API_USAGE_PLAN_ID       = aws_api_gateway_usage_plan.web.id
+    CF_DISTRIBUTION_ID      = aws_cloudfront_distribution.web.id
     ALGOLIA_APP_ID          = var.algolia_app_id
     ALGOLIA_USAGE_KEY_PARAM = local.algolia_key_param
     BUDGET_NAME             = aws_budgets_budget.monthly.name

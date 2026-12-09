@@ -28,6 +28,13 @@ provider "aws" {
   }
 }
 
+# CloudFront 용 WAF(CLOUDFRONT 범위)는 us-east-1 에만 있다.
+# default_tags 를 두지 않는다: novelflow-web-plan 은 Free 요금제에 딸린 ACL 이라 태그도 Task 10b 에서 일부러 바꾼다.
+provider "aws" {
+  alias  = "us_east_1"
+  region = "us-east-1"
+}
+
 # make 가 만드는 infra/build/packages.tfvars.json 의 키 (build.py 가 씀)
 variable "packages" {
   type    = any
