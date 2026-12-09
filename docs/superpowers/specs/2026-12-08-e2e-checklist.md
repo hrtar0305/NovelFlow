@@ -109,6 +109,9 @@ sha256 은 키 순서와 **행(dict) 목록의 순서**를 보지 않는다 — 
 
 - `빠짐: X` = 기준값에 있고 지금 없음, `새로 생김: X` = 그 반대, `바뀜: X: 전 → 후` = 타입 · 개수 · 있음 여부 · 해시가 다름. 줄에는 경로와 타입 · 개수 · 해시만 나온다.
 - 데일리 · 공모전 절의 차이는 실패로 본다: 필드가 빠지거나(새 크롤러 · 적재 환경 변수), 항목 수가 줄거나(받기 실패 · 적재 권한), 특수 항목이 null(적재 단계 실패) — 그날 로그부터 본다.
+  - 예외 — 데일리의 **조건부 필드**는 그날 데이터에 따라 생긴다. 기준값(2026-12-08)에 없으므로 `새로 생김` · 타입 추가로만 나오고 `빠짐` 으로는 나오지 않는다. 아래 줄만 나오면 정상이다(2026-12-09 실측: 공모전 12-01~12-08 모두 차이 없음, 데일리는 이 줄들만).
+    - `SerialStatus` 새로 생김 + `Badges[].class` 에 `null` · `Badges[].color` 에 `str` 추가 — 연재 상태 배지(연재중단 · 연재지연 등, class 가 `s_inv` 하나 + 배경색 style)가 있는 작품이 순위에 든 날(`crawler/app.py` `_extract_badge_spans` · `_serial_status_from_badges`). 12-01~12-03.
+    - `RetentionFetchError` · `RetentionFetchError[]` 새로 생김 — 잔류율 재료를 재시도 뒤에도 못 받은 작품이 있는 날(`crawler/app.py` `_collect_retention`). 12-06.
 - 웹 `sha256` 차이는 실패다(옮긴 데이터가 다르거나 웹 API 환경 변수 — 테이블 이름 · `HIDE_ADULT_CONTENT` · 수상작 ID — 가 다르다). 단 아래 「기준값을 다시 뜨는 경우」를 먼저 본다.
 - 공모전 태그 랭킹(`/api/contests/2026/ranks/tags/{c}` · `/api/contests/2025/ranks/tags/{k}`)은 `score_linear` 로만 정렬한 뒤 `Rank` 를 매겨(`main.py` `get_contest_tags_by_date`),
   점수가 같은 태그끼리의 순서는 DynamoDB 지도의 키 순서를 따른다. 내보내기 · 가져오기로 그 순서가 바뀌면 해시가 달라질 수 있다 — 두 응답을 `tag` 로 맞춰 보아 행 · 점수는 모두 같고
