@@ -1,8 +1,9 @@
-"""Lambda zip · 이미지 빌드와 입력 해시 (Terraform 이 읽는 infra/build/packages.tfvars.json).
+"""Lambda zip 빌드와 입력 해시 (Terraform 이 읽는 infra/build/packages.tfvars.json).
 
-  python3 scripts/build.py hashes   # 해시만 (pip · docker · AWS 불필요, CI 용)
-  python3 scripts/build.py zips     # 해시 + zip (pip 필요)
-  python3 scripts/build.py images   # 이미지 빌드 · ECR 푸시 (docker · AWS 필요)
+  python3 scripts/build.py hashes   # 해시만 (pip · AWS 불필요, CI 용)
+  python3 scripts/build.py zips     # 해시 + zip (pip 필요, AWS 불필요)
+
+모든 Lambda 는 zip 이다(DECISIONS 2026-12-09 — Docker 를 다시 쓸 기준은 거기). boto3 는 넣지 않는다(런타임 것).
 
 해시는 소스 파일 경로 · 내용과 의존성 판 · 플랫폼 · 파이썬 판의 sha256 이다.
 같은 입력이면 같은 해시이므로 입력이 안 바뀐 PR 의 terraform plan 에는 Lambda 변경이 없다.
@@ -20,7 +21,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 BUILD = ROOT / "infra" / "build"
 PYTHON_VERSION = "3.13"
-REGION = "ap-northeast-2"
 X86, ARM = "manylinux2014_x86_64", "manylinux2014_aarch64"
 
 
@@ -53,10 +53,12 @@ PACKAGES = {
                                          platform=X86),
     "contest-2026-resolve-date": Package(_files("contests/2026/contest_detail_parser/app.py")),
     "contest-2026-consolidate": Package(_files("contests/2026/contest_detail_parser/consolidate_contest_data.py")),
-}
-IMAGES = {
-    "crawler": Path("crawler"),
-    "contest-2026-parser": Path("contests/2026/contest_detail_parser"),
+    # 데일리 랭킹 · 상세(Lambda 두 개가 같은 zip) — 2026-12-09 까지 Playwright 이미지였다
+    "crawler": Package(_files("crawler/app.py", "crawler/raw_store.py", "crawler/episode_history.py"),
+                       req="crawler/requirements.txt", platform=X86),
+    "contest-2026-parser": Package(_files(*(f"contests/2026/contest_detail_parser/{f}" for f in
+                                            ("parser.py", "app.py", "extract.py", "raw_store.py", "episode_history.py"))),
+                                   req="contests/2026/contest_detail_parser/requirements.txt", platform=X86),
 }
 
 
@@ -88,19 +90,8 @@ def package_hash(pkg: Package) -> str:
     return input_hash([ROOT / s for s in pkg.files.values()] + ([ROOT / pkg.req] if pkg.req else []), extra)
 
 
-def image_files(d: Path) -> list:
-    out = subprocess.run(["git", "ls-files", d.as_posix()], cwd=ROOT, check=True,
-                         capture_output=True, text=True).stdout.split("\n")
-    return [ROOT / f for f in out if f and not _skip(Path(f))]
-
-
-def image_tag(key: str) -> str:
-    # 내용 해시는 떠 있는 베이스 이미지 · OS 패키지 · 전이 의존성 핀을 덮지 않는다 — 같은 태그를 다시 빌드하면 달라질 수 있다.
-    return input_hash(image_files(IMAGES[key]), "image:" + key)[:16]
-
-
 def tfvars(zips: bool) -> dict:
-    out = {"packages": {}, "images": {k: image_tag(k) for k in IMAGES}}
+    out = {"packages": {}}
     for k, pkg in PACKAGES.items():
         if zips:
             make_zip(k, pkg)
@@ -137,47 +128,13 @@ def require_clean(paths):
         sys.exit("커밋 안 된 변경이 입력에 있습니다 (--allow-dirty 로 무시):\n" + out)
 
 
-def push_image(key: str, tag: str, ecr=None):
-    import boto3
-    from botocore.exceptions import ClientError
-
-    ecr = ecr or boto3.client("ecr", region_name=REGION)
-    repo = f"readerboard/{key}"
-    try:
-        ecr.describe_images(repositoryName=repo, imageIds=[{"imageTag": tag}])
-        print(f"{repo}:{tag} 이미 있음, 건너뜀")
-        return
-    except ClientError as e:
-        code = e.response["Error"]["Code"]
-        if code == "RepositoryNotFoundException":
-            sys.exit(f"ECR 저장소 {repo} 가 없습니다 (data 스택을 먼저 apply)")
-        if code != "ImageNotFoundException":
-            raise
-    acct = boto3.client("sts").get_caller_identity()["Account"]
-    registry = f"{acct}.dkr.ecr.{REGION}.amazonaws.com"
-    pw = subprocess.run(["aws", "ecr", "get-login-password", "--region", REGION], check=True,
-                        capture_output=True, text=True).stdout
-    subprocess.run(["docker", "login", "--username", "AWS", "--password-stdin", registry],
-                   input=pw, text=True, check=True)
-    subprocess.run(["docker", "buildx", "build", "--platform", "linux/amd64", "--provenance=false",
-                    "--sbom=false", "--output",
-                    f"type=image,name={registry}/{repo}:{tag},oci-mediatypes=false,push=true",
-                    str(ROOT / IMAGES[key])], check=True)
-
-
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["hashes", "zips", "images"])
+    ap.add_argument("cmd", choices=["hashes", "zips"])
     ap.add_argument("--allow-dirty", action="store_true")
     a = ap.parse_args()
     if a.cmd == "zips" and not a.allow_dirty:
         require_clean([s for p in PACKAGES.values() for s in [*p.files.values(), p.req] if s])
-    if a.cmd == "images" and not a.allow_dirty:
-        require_clean(IMAGES.values())
-    if a.cmd == "images":
-        for k in IMAGES:
-            push_image(k, image_tag(k))
-        return
     out = tfvars(zips=a.cmd == "zips")
     BUILD.mkdir(parents=True, exist_ok=True)
     (BUILD / "packages.tfvars.json").write_text(json.dumps(out, indent=2, sort_keys=True) + "\n")
