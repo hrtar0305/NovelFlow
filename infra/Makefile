@@ -26,4 +26,4 @@ hashes zips images:
 	python3 scripts/build.py $@
 
 web:
-	scripts/deploy_web.sh
+	TF=$(TF) scripts/deploy_web.sh

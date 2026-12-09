@@ -90,6 +90,13 @@ aws lambda update-function-code --function-name np-trend-crawler-consolidate-dat
 
 main 에 합친 뒤 태그(`web-vX.Y.Z`)를 걸고, 백엔드 → 프론트 순서로 올린다(새 백엔드가 먼저 있어야 새 화면이 부르는 API 가 있다).
 
+> **Terraform 이전 중 주의(워머):** `utils/lambda_warmer.py` 는 이제 API 키를 SSM(환경 변수 `API_KEY_PARAM`)에서 읽으며 새 Lambda
+> `readerboard-web-warmer`(Terraform 배포) 용입니다. 옛 `np-trend-utils-lambda-warmer` 에는 올리지 마세요 — `API_KEY_PARAM` 이 없어
+> 키를 읽지 못하고, 그러면 핑을 보내지 않은 채 호출은 200 으로 끝나며 오류는 CloudWatch 로그에만 남습니다(워밍이 조용히 멈춰 콜드 스타트가 돌아옵니다).
+>
+> **Terraform 이전 중 주의(백엔드):** 이전 기간(Task 17 까지)에는 `webapp/backend/api/` 를 바꿔 올린 뒤 `make apply STACK=app` 도 해야 합니다.
+> 하지 않으면 `module.web_api` 의 코드 차이가 관계없는 PR 의 app plan 댓글에 계속 남습니다.
+
 **백엔드** — Lambda `np-trend-webapp-api`(zip, Python 3.13, arm64, 핸들러 `api.main.handler`). Docker 없이 arm64 휠로 묶는다:
 
 ```bash

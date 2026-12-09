@@ -67,7 +67,7 @@ handler = Mangum(app)
 
 # DynamoDB 리소스 초기화
 dynamodb = boto3.resource('dynamodb', region_name='ap-northeast-2')
-table = dynamodb.Table('NovelRanks')
+table = dynamodb.Table(os.environ.get('DAILY_TABLE', 'NovelRanks'))
 
 # 스레드에서 쓰는 조회는 이쪽으로. **`resource`·`Table` 은 스레드 안전하지 않고
 # botocore `client` 는 안전하다**(AWS 문서). 커넥션 풀 기본값이 10이라 동시 16으로
@@ -76,7 +76,7 @@ ddb_client = boto3.client('dynamodb', region_name='ap-northeast-2',
                           config=BotoConfig(max_pool_connections=32))
 # 연도 → 공모전 테이블. 2026 부터는 NovelFlow 이름(DECISIONS 2026-10-01). 없는 연도는 404.
 CONTEST_TABLES = {
-    2025: dynamodb.Table('ContestStats2025'),
+    2025: dynamodb.Table(os.environ.get('CONTEST_TABLE_2025', 'ContestStats2025')),
     2026: dynamodb.Table(os.environ.get('CONTEST_TABLE_2026', 'NovelFlowContest2026')),
 }
 # 연재 기록(작품별 실제 회차 목록). 크롤러·2026 파서가 쓰고 여기선 읽기만 한다(DECISIONS 2026-10-05).
@@ -940,7 +940,7 @@ def read_root(response: Response):
     루트 엔드포인트. API 서버가 동작하는지 확인하는 용도.
     """
     response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
-    return {"message": "Welcome to NovelFlow API"}
+    return {"message": "Welcome to Readerboard API"}
 
 @app.get("/api/dates", response_model=AvailableDatesResponse)
 def get_available_dates(response: Response):
