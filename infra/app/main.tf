@@ -62,8 +62,10 @@ data "aws_caller_identity" "current" {}
 data "aws_region" "current" {}
 
 locals {
-  acct   = data.aws_caller_identity.current.account_id
-  region = data.aws_region.current.region
+  acct = data.aws_caller_identity.current.account_id
+  # bootstrap 의 권한 경계 — 이 스택의 역할에 모두 단다(CI 배포 역할은 경계가 달린 역할에만 정책을 쓸 수 있다)
+  boundary_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/readerboard-boundary"
+  region       = data.aws_region.current.region
 
   # 전환 기간에 새 알림 규칙이 옛 리소스도 잡게 한다. 4단계에서 지운다.
   legacy_state_machines = [

@@ -224,8 +224,9 @@ module "contest_2026_consolidate" {
 # ---------------------------------------------------------------- 상태 머신
 
 resource "aws_iam_role" "contest_2026_sfn" {
-  name               = "readerboard-contest-2026-sfn"
-  assume_role_policy = data.aws_iam_policy_document.states_assume.json
+  name                 = "readerboard-contest-2026-sfn"
+  assume_role_policy   = data.aws_iam_policy_document.states_assume.json
+  permissions_boundary = local.boundary_arn
 }
 
 data "aws_iam_policy_document" "contest_2026_sfn" {
@@ -315,8 +316,9 @@ resource "aws_sfn_state_machine" "contest_2026" {
 # ---------------------------------------------------------------- 스케줄
 
 resource "aws_iam_role" "contest_2026_scheduler" {
-  name               = "readerboard-contest-2026-scheduler"
-  assume_role_policy = data.aws_iam_policy_document.scheduler_assume.json
+  name                 = "readerboard-contest-2026-scheduler"
+  assume_role_policy   = data.aws_iam_policy_document.scheduler_assume.json
+  permissions_boundary = local.boundary_arn
 }
 
 data "aws_iam_policy_document" "contest_2026_scheduler" {

@@ -403,8 +403,9 @@ resource "aws_cloudwatch_log_group" "daily_details" {
 }
 
 resource "aws_iam_role" "daily_details_sfn" {
-  name               = "readerboard-daily-details-sfn"
-  assume_role_policy = data.aws_iam_policy_document.states_assume.json
+  name                 = "readerboard-daily-details-sfn"
+  assume_role_policy   = data.aws_iam_policy_document.states_assume.json
+  permissions_boundary = local.boundary_arn
 }
 
 data "aws_iam_policy_document" "daily_details_sfn" {
@@ -465,8 +466,9 @@ resource "aws_sfn_state_machine" "daily_details" {
 
 # 데일리 Standard — 잠금 → purge → 65초 대기 → 랭킹 → Express(.sync) → consolidate (로직은 crawler/daily.asl.json 그대로)
 resource "aws_iam_role" "daily_sfn" {
-  name               = "readerboard-daily-sfn"
-  assume_role_policy = data.aws_iam_policy_document.states_assume.json
+  name                 = "readerboard-daily-sfn"
+  assume_role_policy   = data.aws_iam_policy_document.states_assume.json
+  permissions_boundary = local.boundary_arn
 }
 
 data "aws_iam_policy_document" "daily_sfn" {
@@ -533,8 +535,9 @@ resource "aws_sfn_state_machine" "daily" {
 # ---------------------------------------------------------------- 스케줄 (live 에서만 켠다)
 
 resource "aws_iam_role" "daily_scheduler" {
-  name               = "readerboard-daily-scheduler"
-  assume_role_policy = data.aws_iam_policy_document.scheduler_assume.json
+  name                 = "readerboard-daily-scheduler"
+  assume_role_policy   = data.aws_iam_policy_document.scheduler_assume.json
+  permissions_boundary = local.boundary_arn
 }
 
 data "aws_iam_policy_document" "daily_scheduler" {

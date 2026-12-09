@@ -513,8 +513,9 @@ module "web_warmer" {
 }
 
 resource "aws_iam_role" "web_warmer_scheduler" {
-  name               = "readerboard-web-warmer-scheduler"
-  assume_role_policy = data.aws_iam_policy_document.scheduler_assume.json
+  name                 = "readerboard-web-warmer-scheduler"
+  assume_role_policy   = data.aws_iam_policy_document.scheduler_assume.json
+  permissions_boundary = local.boundary_arn
 }
 
 resource "aws_iam_role_policy" "web_warmer_scheduler" {

@@ -278,8 +278,9 @@ data "aws_iam_policy_document" "scheduler_assume" {
 }
 
 resource "aws_iam_role" "usage_watch_scheduler" {
-  name               = "readerboard-usage-watch-scheduler"
-  assume_role_policy = data.aws_iam_policy_document.scheduler_assume.json
+  name                 = "readerboard-usage-watch-scheduler"
+  assume_role_policy   = data.aws_iam_policy_document.scheduler_assume.json
+  permissions_boundary = local.boundary_arn
 }
 
 resource "aws_iam_role_policy" "usage_watch_scheduler" {
