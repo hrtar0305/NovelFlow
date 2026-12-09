@@ -29,9 +29,13 @@ data "aws_iam_policy_document" "assume" {
   }
 }
 
+data "aws_caller_identity" "current" {}
+
 resource "aws_iam_role" "this" {
   name               = var.name
   assume_role_policy = data.aws_iam_policy_document.assume.json
+  # bootstrap 의 권한 경계 — CI 배포 역할은 이 경계가 달린 역할에만 정책을 쓸 수 있다(DECISIONS 2026-12-09 「머지하면 CI 가 배포한다」)
+  permissions_boundary = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/readerboard-boundary"
 }
 
 # 로그 그룹은 Terraform 이 만들므로 CreateLogGroup 은 주지 않는다.
