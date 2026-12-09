@@ -1,6 +1,7 @@
 """`terraform show -json` 의 plan 을 값 없는 요약(주소와 동작)으로 줄인다.
 
-사용: terraform show -json tfplan | python plan_summary.py <stack>
+사용: terraform show -json tfplan | python plan_summary.py <stack> [--fail-on-replace-delete]
+--fail-on-replace-delete: 요약은 그대로 내고, 교체 · 삭제가 있으면 종료 코드 3(배포 잡의 data 스택 — 사람이 본다).
 before/after 등 값은 읽지 않는다 — 공개 PR 댓글에 올라간다.
 """
 import json
@@ -57,7 +58,15 @@ def summarize(plan, stack):
     return "\n".join(lines) + "\n"
 
 
-if __name__ == "__main__":
-    stack = sys.argv[1]
+def main(argv):
+    stack = argv[0]
+    plan = json.load(sys.stdin)
     print(f"<!-- tf-plan:{stack} -->")
-    sys.stdout.write(summarize(json.load(sys.stdin), stack))
+    sys.stdout.write(summarize(plan, stack))
+    risky = any({"교체", "삭제"} & set(_labels(rc.get("change") or {}))
+                for rc in plan.get("resource_changes") or [] if rc.get("mode") == "managed")
+    return 3 if risky and "--fail-on-replace-delete" in argv[1:] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
