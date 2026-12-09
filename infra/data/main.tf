@@ -256,6 +256,145 @@ resource "aws_ecr_repository_policy" "pipeline" {
   }
 }
 
+# ---------------------------------------------------------------- 테이블 4개 (3단계 전환일, Task 16)
+
+# 전환일에 옛 테이블을 PITR 내보내기 → S3 가져오기(infra/scripts/migrate_tables.py)로 만든 뒤 여기서 가져온다.
+# 키 · 색인은 가져온 그대로(옛 테이블과 같음). 옮기는 김에 PITR · 삭제 방지를 켠다(설계 「옮기는 김에 바로잡는다」).
+# 이름 → 옛 이름: readerboard-daily-ranks ← NovelRanks, readerboard-episode-history ← NovelFlowEpisodeHistory,
+# readerboard-contest-2026 ← NovelFlowContest2026, readerboard-contest-2025 ← ContestStats2025.
+
+import {
+  to = aws_dynamodb_table.daily_ranks
+  id = "readerboard-daily-ranks"
+}
+
+resource "aws_dynamodb_table" "daily_ranks" {
+  name                        = "readerboard-daily-ranks"
+  billing_mode                = "PAY_PER_REQUEST"
+  hash_key                    = "ID"
+  range_key                   = "Date"
+  deletion_protection_enabled = true
+
+  # 검색 동기화(app 스택 readerboard-search-sync)의 입력. 가져오기는 스트림을 못 켜서 이전 스크립트가 켠다.
+  stream_enabled   = true
+  stream_view_type = "NEW_AND_OLD_IMAGES"
+
+  attribute {
+    name = "ID"
+    type = "S"
+  }
+  attribute {
+    name = "Date"
+    type = "S"
+  }
+  attribute {
+    name = "Ranking"
+    type = "N"
+  }
+  attribute {
+    name = "AuthorID"
+    type = "S"
+  }
+
+  global_secondary_index {
+    name            = "DateRankIndex"
+    hash_key        = "Date"
+    range_key       = "Ranking"
+    projection_type = "ALL"
+  }
+  global_secondary_index {
+    name            = "AuthorIDIndex"
+    hash_key        = "AuthorID"
+    range_key       = "ID"
+    projection_type = "KEYS_ONLY"
+  }
+
+  point_in_time_recovery {
+    enabled = true
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+import {
+  to = aws_dynamodb_table.episode_history
+  id = "readerboard-episode-history"
+}
+
+resource "aws_dynamodb_table" "episode_history" {
+  name                        = "readerboard-episode-history"
+  billing_mode                = "PAY_PER_REQUEST"
+  hash_key                    = "NovelId"
+  deletion_protection_enabled = true
+
+  attribute {
+    name = "NovelId"
+    type = "S"
+  }
+
+  point_in_time_recovery {
+    enabled = true
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+# 2026 · 2025 공모전은 같은 모양(조회수 색인 하나)이다.
+locals {
+  contest_tables = {
+    "2026" = "readerboard-contest-2026"
+    "2025" = "readerboard-contest-2025"
+  }
+}
+
+import {
+  for_each = local.contest_tables
+  to       = aws_dynamodb_table.contest[each.key]
+  id       = each.value
+}
+
+resource "aws_dynamodb_table" "contest" {
+  for_each = local.contest_tables
+
+  name                        = each.value
+  billing_mode                = "PAY_PER_REQUEST"
+  hash_key                    = "ID"
+  range_key                   = "Date"
+  deletion_protection_enabled = true
+
+  attribute {
+    name = "ID"
+    type = "S"
+  }
+  attribute {
+    name = "Date"
+    type = "S"
+  }
+  attribute {
+    name = "View"
+    type = "N"
+  }
+
+  global_secondary_index {
+    name            = "DateViewIndex"
+    hash_key        = "Date"
+    range_key       = "View"
+    projection_type = "ALL"
+  }
+
+  point_in_time_recovery {
+    enabled = true
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
 # ---------------------------------------------------------------- 출력 (버킷 이름은 계정 ID 를 담아 가린다)
 
 output "web_bucket" {
