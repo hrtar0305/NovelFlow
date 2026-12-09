@@ -65,7 +65,7 @@
   형식(필드 · 타입 · 개수)과, 값이 바뀔 수 없는 것(고정한 지난 날짜의 웹 API 응답 sha256)만 같아야 한다. 기준값은 2026-12-08 운영에서 떴다(`docs/superpowers/specs/e2e-baseline/`).
 - 설계: `docs/superpowers/specs/2026-12-08-readerboard-terraform-design.md`, 계획: `docs/superpowers/plans/2026-12-08-readerboard-terraform.md`.
 
-**상태:** 유효 (① 의 WAF 설명 부분은 → 2026-12-09)
+**상태:** 일부 대체됨 (→ 2026-12-09 「WAF `novelflow-web-plan` 의 설명은 바꾸지 않는다(태그만)」: 사용자가 정한 것 ① 의 WAF 설명)
 
 ## 2026-08-25 — 포트폴리오 기간 동안 성인작을 목록에서 아예 제외 (차단 목록)
 

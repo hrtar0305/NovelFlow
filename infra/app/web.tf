@@ -197,12 +197,20 @@ resource "aws_api_gateway_api_key" "web" {
   name = "readerboard-web"
   # provider 기본값("Managed by Terraform")을 막고 지금처럼 빈 설명으로 둔다.
   description = ""
+
+  lifecycle {
+    prevent_destroy = true # 교체 · 삭제는 키 값이 새로 생기거나(키) Free 요금제가 떨어지는(WAF · 배포) 사고다 — plan 에서 막는다
+  }
 }
 
 resource "aws_api_gateway_api_key" "warmer" {
   name = "readerboard-warmer"
   # provider 기본값("Managed by Terraform")을 막고 지금처럼 빈 설명으로 둔다.
   description = ""
+
+  lifecycle {
+    prevent_destroy = true # 교체 · 삭제는 키 값이 새로 생기거나(키) Free 요금제가 떨어지는(WAF · 배포) 사고다 — plan 에서 막는다
+  }
 }
 
 resource "aws_api_gateway_usage_plan" "web" {
@@ -304,6 +312,10 @@ resource "aws_wafv2_web_acl" "web" {
     metric_name                = "novelflow-web-plan"
     sampled_requests_enabled   = true
   }
+
+  lifecycle {
+    prevent_destroy = true # 교체 · 삭제는 키 값이 새로 생기거나(키) Free 요금제가 떨어지는(WAF · 배포) 사고다 — plan 에서 막는다
+  }
 }
 
 # ---------------------------------------------------------------- CloudFront
@@ -380,6 +392,10 @@ resource "aws_cloudfront_distribution" "web" {
 
   viewer_certificate {
     cloudfront_default_certificate = true
+  }
+
+  lifecycle {
+    prevent_destroy = true # 교체 · 삭제는 키 값이 새로 생기거나(키) Free 요금제가 떨어지는(WAF · 배포) 사고다 — plan 에서 막는다
   }
 }
 

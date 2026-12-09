@@ -223,7 +223,7 @@ purge 는 Lambda 가 아니라 **상태 머신 첫 단계**(`aws-sdk:sqs:purgeQu
 
 ## 설정 / 시크릿
 
-> 현재 AWS 리소스 식별자는 기존 프로젝트명인 `NP-Trend`/`np-trend`를 유지합니다. 코드의 식별자를 변경하려면 Parameter Store, ECR, Lambda 및 Step Functions 리소스를 함께 마이그레이션해야 합니다.
+> 현재 AWS 리소스 식별자는 기존 프로젝트명인 `NP-Trend`/`np-trend`를 유지합니다(웹은 2026-12 Terraform 이전으로 `readerboard-*`). 코드의 식별자를 변경하려면 Parameter Store, ECR, Lambda 및 Step Functions 리소스를 함께 마이그레이션해야 합니다.
 
 - 노벨피아 로그인: AWS Parameter Store `/NP-Trend/NOVELPIA_ID`, `/NP-Trend/NOVELPIA_PASS`.
 - 공모전 스캔 상태: `/NP-Trend/Contest2025/LastCheckedID`, `/NP-Trend/Contest2025/RecheckIDs`.
