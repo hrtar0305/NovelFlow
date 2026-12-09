@@ -120,11 +120,13 @@ def import_(ddb, acct, old, rehearsal, sleep=time.sleep, allow_old_export=False,
     print(f"{new} import {st}")
     if st != "COMPLETED":
         raise SystemExit(1)
-    if old == DAILY:  # 가져오기는 스트림을 못 켠다
-        ddb.update_table(TableName=new, StreamSpecification={"StreamEnabled": True, "StreamViewType": "NEW_AND_OLD_IMAGES"})
+    # 태그가 먼저: 갓 가져온 ACTIVE 테이블에 단다. UPDATING 중에는 거절될 수 있고, 태그가 빠지면 drop-rehearsal 로 못 지운다.
     if rehearsal:
         ddb.tag_resource(ResourceArn=ddb.describe_table(TableName=new)["Table"]["TableArn"],
                          Tags=[{"Key": "Rehearsal", "Value": "true"}])
+    if old == DAILY:  # 가져오기는 스트림을 못 켠다. UpdateTable 은 비동기라 ACTIVE 로 돌아올 때까지 기다린다.
+        ddb.update_table(TableName=new, StreamSpecification={"StreamEnabled": True, "StreamViewType": "NEW_AND_OLD_IMAGES"})
+        ddb.get_waiter("table_exists").wait(TableName=new)
 
 
 def _count(ddb, table):

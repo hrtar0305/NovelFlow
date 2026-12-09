@@ -29,7 +29,7 @@ class FakeDDB:
         self.states = list(states)
         self.describes = 0
         self.protected, self.tags = protected, list(tags)
-        self.deleted, self.exports, self.updates = [], [], []
+        self.deleted, self.exports, self.updates, self.calls = [], [], [], []
 
     def update_continuous_backups(self, **kw):
         pass
@@ -60,6 +60,7 @@ class FakeDDB:
         class W:
             def wait(self, **kw):
                 ddb.waited = (name, kw)
+                ddb.calls.append(name)
         return W()
 
     # import_ 용
@@ -76,10 +77,10 @@ class FakeDDB:
         return {"ImportTableDescription": {"ImportStatus": "COMPLETED"}}
 
     def update_table(self, **kw):
-        pass
+        self.calls.append("update_table")
 
     def tag_resource(self, **kw):
-        pass
+        self.calls.append("tag_resource")
 
 
 class FakeS3:
@@ -135,17 +136,17 @@ class MigrateTablesTest(unittest.TestCase):
         self.assertEqual(ddb.deleted, [{"TableName": "readerboard-daily-ranks"}])
         self.assertEqual(ddb.waited, ("table_not_exists", {"TableName": "readerboard-daily-ranks"}))
 
-    def run_import(self, status, age_hours, **kw):
+    def run_import(self, status, age_hours, rehearsal=False, **kw):
         now = datetime.datetime(2026, 12, 20, 12, tzinfo=datetime.timezone.utc)
         ddb = FakeDDB()
         ddb.export_status, ddb.export_time = status, now - datetime.timedelta(hours=age_hours)
-        ddb.describe_table = lambda TableName: RANKS
+        ddb.describe_table = lambda TableName: {"Table": {**RANKS["Table"], "TableArn": "arn:x:" + TableName}}
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "exports.json"
             f.write_text(json.dumps({"NovelRanks": ARN}))
             old, m.EXPORTS = m.EXPORTS, f
             try:
-                m.import_(ddb, "acct", "NovelRanks", False, now=now, **kw)
+                m.import_(ddb, "acct", "NovelRanks", rehearsal, now=now, **kw)
             finally:
                 m.EXPORTS = old
         return ddb
@@ -164,6 +165,12 @@ class MigrateTablesTest(unittest.TestCase):
 
     def test_import_accepts_fresh_completed_export(self):
         self.assertTrue(self.run_import("COMPLETED", 5).imported)
+
+    def test_rehearsal_daily_tags_before_stream_then_waits_active(self):
+        # UPDATING 중 태그는 거절될 수 있다 — 태그가 빠진 사본은 drop-rehearsal 로 못 지운다
+        ddb = self.run_import("COMPLETED", 1, rehearsal=True)
+        self.assertEqual(ddb.calls, ["tag_resource", "update_table", "table_exists"])
+        self.assertEqual(ddb.waited, ("table_exists", {"TableName": "readerboard-daily-ranks"}))
 
 
 if __name__ == "__main__":
