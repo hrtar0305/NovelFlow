@@ -33,7 +33,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - **데일리는 캘린더 -1일, 공모전은 실제 수집일 기준**으로 previous date를 계산합니다. 통일하지 마세요 (공모전 `view_change`가 깨짐).
 - **공모전 파서는 인증 쿠키를 쓰지 않습니다.** 익명 세션이 의도입니다.
-- **데일리의 로그인·성인 모드는 표지가 아니라 커버리지 때문입니다.** 빼면 랭킹에서 성인작이 통째로 빠지고(실측 26.4%), 수량 검증도 못 잡습니다. 단순화 명목으로 제거 금지.
+- **데일리의 로그인·성인 모드는 표지가 아니라 커버리지 때문입니다.** 빼면 랭킹에서 성인작이 통째로 빠지고(실측 26.4%), 수량 검증도 못 잡습니다. 단순화 명목으로 제거 금지. 로그인은 requests 로 하고(2026-12-09), `LoginFailed` 면 상태 머신이 옛 Playwright 이미지 함수로 넘어가 같은 날 값을 지킵니다.
 - **2025 공모전 태그는 구 3-track 스코어링**을 유지합니다. 2026부터는 대표 순위가 일간 순위라 태그도 일간 순위 기준 2-track(`DAILY_TAG_STATS#<date>`, 화면은 데일리와 같은 `DailyTagBoard`)이고, 구 3-track `TAG_STATS#`도 비교용으로 계속 쌓입니다.
 - **성인작 판정은 등급 배지 `p.in-badge span.b_19`**입니다. `span.b_19`로 넓히면 회차 배지까지 잡히고, 정규식으로 HTML을 훑으면 `<script>` 안 템플릿 문자열 때문에 일반작이 전부 오판됩니다. 표지 이미지나 태그로 판정하려는 시도는 실측으로 폐기됐습니다.
 - **성인작 제외 장치는 운영에서 켜져 있습니다**(2026-12-06 다시 켬 — Lambda `readerboard-web-api` 환경 변수 `HIDE_ADULT_CONTENT=true`, `infra/app/web.tf` 에서 넣음, 코드 기본값은 꺼짐. 2026-09-27~12-06 은 껐었음). 켜면 판정은 `ADULT_BLOCKLIST`(과거 전 기간) **∪** `IsAdult`(매일 갱신)의 합집합이며(`_is_adult_item()`), 둘 중 하나만 쓰면 빈틈이 생깁니다. 목록은 `_apply_content_policy_all()`, 단건은 `_apply_content_policy()`만 지나야 하고 우회 경로를 만들지 마세요. 프론트에 성인작 분기를 만들지 마세요.
@@ -71,7 +71,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## 리포 구조
 
 ```
-crawler/                  데일리 랭킹 크롤러 (Docker/Lambda)
+crawler/                  데일리 랭킹 크롤러 (Lambda zip)
 contests/2025/            공모전 파이프라인 (id_collector, detail_parser)
 data-pipeline/            S3→DynamoDB 적재 + Algolia 동기화 Lambda
 utils/                    lambda_warmer, discord_notify(알림 입구) 등
@@ -113,11 +113,11 @@ python scripts/backfill_ranking_snapshots.py --dry-run
 - **시크릿 금지**: `webapp/**/.env`, 백엔드 award ID 등은 커밋 금지. 예시는 `.env.example`로.
 - `WORKLOG.md`, `todo.md`, `bugfix.md`는 gitignore된 **개인 스크래치**입니다. 공유할 결정은 스크래치가 아니라 [docs/DECISIONS.md](docs/DECISIONS.md)에 남기세요.
 - 백엔드 `main.py` 변경 시 Lambda 재배포가 필요합니다(자동 배포 없음). 배포는 보통 사용자가 직접 합니다 — 코드만 정리하고 별도 안내하세요.
-- 백엔드 배포 패키지에는 `api/` 아래 모듈이 **전부** 들어가야 합니다(`main.py`가 `analysis_report`를 import). 운영 zip 을 묶는 `infra/scripts/build.py`(`web-api`)와 `Dockerfile.arm64`는 `api/*.py`만 담으므로, `api/` 아래에 하위 폴더를 만들면 둘 다 바꾸세요.
-- `raw_store.py`는 `crawler/`·`contests/2025/contest_detail_parser/`·`contests/2026/contest_detail_parser/`에 **같은 파일이 복사**돼 있습니다(이미지가 따로 빌드됨). 2026 파서의 `extract.py`도 크롤러 추출 규칙(배지·연재 상태·인생픽·잔류율)의 복사본입니다. 한쪽을 고치면 다른 쪽도 맞추세요.
+- 백엔드 배포 패키지에는 `api/` 아래 모듈이 **전부** 들어가야 합니다(`main.py`가 `analysis_report`를 import). 운영 zip 을 묶는 `infra/scripts/build.py`(`web-api`)는 `api/*.py`만 담으므로, `api/` 아래에 하위 폴더를 만들면 그것도 바꾸세요.
+- `raw_store.py`는 `crawler/`·`contests/2025/contest_detail_parser/`·`contests/2026/contest_detail_parser/`에 **같은 파일이 복사**돼 있습니다(zip 이 따로 묶임). 2026 파서의 `extract.py`도 크롤러 추출 규칙(배지·연재 상태·인생픽·잔류율)의 복사본입니다. 한쪽을 고치면 다른 쪽도 맞추세요.
   `episode_history.py`(연재 기록 해석·병합)도 `crawler/`(원본)·`contests/2026/contest_detail_parser/`·`webapp/backend/api/` 사본입니다 — `bash scripts/check_copies.sh`.
 - 2026 공모전 스택은 `bash contests/2026/deploy.sh [infra|code|orchestration|schedule|alarm]`로 배포합니다(2025 스택은 건드리지 않음). `code` 가 수집기·날짜 계산·파서 이미지·적재를, `orchestration`(별칭 `dmap`)이 DMap 상태 머신·IAM·실패 알림 규칙을 올립니다. 단 이 `deploy.sh` 는 옛 스택의 배포 경로이고 Terraform 전환일에 없어집니다. 그때까지는 `9f29ef9` 를 체크아웃한 판의 `deploy.sh` 로만 쓰세요(지금 판의 `deploy.sh` 는 `ALLOW_LEGACY_DEPLOY=1` 없이는 멈춤, OPERATIONS 참조).
-- crawler 이미지는 Lambda **두 개**(`np-trend-crawler-get-ranking`, `...-get-novel-data`)가 공유합니다. 프로젝트 이름은 **Readerboard**입니다(2026-12-08, 옛 이름 NovelFlow · NP-Trend). AWS 리소스 이름은 옛 이름 `np-trend`/`NP-Trend`/`NpTrend`와 `NovelFlow`/`novelflow`가 섞여 있고 Terraform 이전에서 한꺼번에 바꾸므로, 그전에 코드에서 임의로 바꾸지 마세요(배포된 리소스를 못 찾습니다). 단 **새로 만드는 리소스는 `readerboard` 이름**을 씁니다.
+- crawler zip 은 Lambda **두 개**(`readerboard-daily-get-ranking` · `-get-novel-data`)가 핸들러만 달리 씁니다. 로그인 대체 경로 `readerboard-daily-get-ranking-browser` 는 옛 Playwright 이미지를 digest 로 고정한 별도 함수입니다(당분간, DECISIONS 2026-12-09). 프로젝트 이름은 **Readerboard**입니다(2026-12-08, 옛 이름 NovelFlow · NP-Trend). AWS 리소스 이름은 옛 이름 `np-trend`/`NP-Trend`/`NpTrend`와 `NovelFlow`/`novelflow`가 섞여 있고 Terraform 이전에서 한꺼번에 바꾸므로, 그전에 코드에서 임의로 바꾸지 마세요(배포된 리소스를 못 찾습니다). 단 **새로 만드는 리소스는 `readerboard` 이름**을 씁니다.
 - DECISIONS.md는 **append-only**입니다. 항목을 지우지 말고, 바뀐 결정은 새 항목을 쓰고 이전 항목 `상태`를 `대체됨 (→ 날짜)`로 바꿉니다. 템플릿은 파일 상단 「작성 규칙」.
 - DynamoDB Decimal은 `_convert_decimals()`로 변환합니다(`json.loads(json.dumps())` 이중 변환 대신).
 - 태그 통계 pruning(등장 < 2회)의 근거는 **용량이 아니라 노이즈 제거**입니다 — STATS 항목 실측 12.9KB로 400KB 상한의 3%뿐입니다.

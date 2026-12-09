@@ -18,6 +18,54 @@
 
 ---
 
+## 2026-12-09 — 모든 Lambda 는 zip 으로 묶는다(Docker 를 다시 쓸 기준)
+
+**결정:** 크롤러(`readerboard-daily-get-ranking` · `-get-novel-data`)와 2026 공모전 파서(`readerboard-contest-2026-parser`)를 컨테이너 이미지에서
+`infra/scripts/build.py` 의 zip 패키지(`crawler` · `contest-2026-parser`)로 옮긴다. Dockerfile · `build.py images` · `make images` 를 지운다.
+예외는 아래 「브라우저 로그인 대체 경로」의 고정 이미지 하나(당분간)와 옛 스택인 2025 파서다.
+
+**이유:** 사용자(2026-12-09): "docker 썼던 이유는 그냥 기술 써보려고였는데. 도커 빼면 크롤러나 공모전 파서도 같이 할 수 있잖아."
+- Docker 가 맡던 "코드로 정한 배포 · 환경 통제"는 이 구조에서 넷으로 된다: 관리형 런타임(python3.13, OS 패치는 AWS), `requirements.txt` 고정 판,
+  `build.py` 입력 해시(같은 입력이면 같은 해시 → plan 에 변경 없음), Terraform 정의(런타임 · 핸들러 · 메모리 · 환경 변수).
+  오히려 이미지가 덜 재현됐다 — 베이스 이미지 태그와 `dnf` 패키지 판이 떠 있어 같은 태그를 다시 빌드해도 달라질 수 있었다.
+- 이미지의 의존성은 requests · beautifulsoup4(파서는 + zstandard)뿐이었고 나머지는 Lambda 기반 이미지와 Chromium 이었다(크롤러 zip 0.98MB · 파서 6.4MB).
+- ECR 저장 · CI 빌드(Docker · 푸시)가 없어진다. CD(머지 자동 배포)도 `build.py zips` 하나만 부르면 된다.
+
+**영향:**
+- `TZ=Asia/Seoul` 은 두 Dockerfile 이 두던 값이라 환경 변수로 옮겼다. `readerboard-daily-get-ranking` 메모리 1024 → 256MB(1024 는 Chromium 몫, 최대 사용 643MB).
+- `package_type` 이 바뀌어 Terraform 이 함수를 **교체**한다(삭제 후 생성) — 수집 시간(20:45~21:20 · 23:45~01:00 KST) 밖에서만 apply.
+- **Docker 를 다시 쓰는 기준:** 런타임에 없는 시스템 라이브러리 · 바이너리가 필요할 때(브라우저 · ffmpeg · GDAL · OCR 등), 풀어서 250MB(레이어 포함)를 넘을 때,
+  같은 산출물을 Lambda 밖(ECS · Batch · 로컬)에서도 그대로 돌려야 할 때, AWS 가 주지 않는 언어 · 판이 필요하거나 15분을 넘어 컨테이너 런타임으로 옮겨야 할 때.
+  Playwright 는 Lambda 에서 첫째 · 둘째에 걸린다(Chromium + 시스템 라이브러리, zip 한도 초과) — 그래서 이미지였다.
+
+**상태:** 유효
+
+## 2026-12-09 — 데일리 로그인 · 성인 모드를 requests 로 하고, 당분간 브라우저 로그인 판을 대체 경로로 둔다
+
+**결정:**
+- 로그인은 `GET https://novelpia.com/` 의 `form#login_box`(action `/proc/login`, 숨은 필드 `redirectrurl`)에 `email` · `wd` 를 더해 POST 한다.
+  성인 모드는 지금과 같은 판정이다 — `/mybook` 의 `#pc-sidemenu img.switch-adult` alt 가 `'성인'` 일 때만 통과, `'일반'` 이면 `POST /proc/member_adt_mode`(`option=on`, 응답 `OK`) 뒤 다시 확인, 그 밖은 즉시 실패.
+- 랭킹은 직렬화한 쿠키로 새로 만든 세션으로 받고, 그 세션의 스위치도 `'성인'` 인지 다시 본다(쿠키 왕복 확인 — SSM 으로 상세 파서 · 공모전 카나리아에 넘길 쿠키 꼴).
+- 로그인 · 성인 모드 · 쿠키 왕복 실패는 모두 `LoginFailed` 다. 상태 머신 `GetRanking` 은 이 오류를 5초 뒤 한 번 더 해 보고, 그래도 실패하면
+  `NotifyBrowserFallback`(Discord 멘션) → `GetRankingWithBrowser` 로 넘어간다. 이 함수(`readerboard-daily-get-ranking-browser`)는 2026-12-09 까지 운영한
+  Playwright 이미지를 **digest 로 고정**한 것이고 다시 빌드하지 않는다. 다른 오류(노벨피아 장애 · 랭킹 페이지 구조)는 넘기지 않는다 — 받기 코드가 같아 고쳐지지 않고 시간만 쓴다.
+- 지켜보는 기간은 2주(~2026-12-24). 그동안 대체 경로가 쓰이지 않으면 함수 · 상태 · ECR `readerboard/crawler` 를 걷는 PR 을 낸다. 쓰였다면 원인을 고칠 때까지 둔다.
+
+**이유:**
+- 12-09 실측(크롤링 계정, 이 PC 에서 2회): 로그인 쿠키(`ISLOGIN` · `novelpia_login` · `AUTOLOGIN` 등)가 생기고 스위치가 `'성인'`, `off` → `'일반'` · `on` → `'성인'` 으로 바뀐다.
+  같은 시각 상위 500 중 로그인 세션에만 있는 작품 123편(24.6%) — 「인증 쿠키 도입 목적」의 성인작 비율(26.4%)과 맞는다.
+  예전에 requests 로그인이 안 됐던 것은 `/mybook` HTML 에 로그인 폼이 없어서였을 수 있다(브라우저에서는 스크립트가 띄운다). 폼은 홈 HTML 에 있다.
+- 대체 경로는 사용자 요청이다(2026-12-09): "request 기반 로그인 실패했을 경우 빠르게 기존 방법으로 재시도 할 수 있게 해두고 당분간은 결과 지켜봐야 할 것 같아.
+  로그인 안되는 거 고치는 동안 실시간 데이터 다 날아가니까." 되돌리기(revert → apply)는 사람이 21:15 전에 알아채야 하므로 같은 실행 안에서 자동으로 넘어가게 했다.
+  Lambda 는 AWS IP 에서 접속하므로 노벨피아가 이 PC 와 다르게 대할 수 있다는 점이 남은 위험이다.
+
+**영향:**
+- 「인증 쿠키 도입 목적」의 판정 · 즉시 실패 규칙은 그대로다. 로그인 방식이 바뀌면 `LoginFailed` → 대체 경로 → 알림 순으로 드러난다.
+- 시험: 상태 머신에 `{"test_mode": true, "fail_login": true}` 를 주면 requests 함수가 바로 `LoginFailed` 를 내 대체 경로 전체를 탄다(쓰기 없음). 옛 이미지는 이 키를 모른다.
+- 대체 경로가 쓰인 날은 랭킹을 몇 분 늦게 받는다(재시도 5초 + 브라우저 로그인). 21:15 마감 안이다.
+
+**상태:** 유효
+
 ## 2026-12-09 — 2025 공모전 테이블은 PITR 대신 내보내기로 지키고, 파이프라인 버킷에 수명 주기를 건다
 
 **결정:**
@@ -469,7 +517,7 @@ sqrt 스케일에서는 도메인을 0 아래로 내릴 수 없어 `YAxis paddin
 - 표지 마스킹(포트폴리오 기간 한정)을 이유로 이 파이프라인을 건드리면 안 된다 —
   화면에서 가리는 것과 데이터를 확보하는 것은 별개다.
 
-**상태:** 유효
+**상태:** 일부 대체됨 (→ 2026-12-09: 로그인 수단은 requests, 판정 · 즉시 실패 규칙은 그대로)
 
 ### 도메인 지식: 누적 View ≠ 랭킹·정산용 인증 조회수
 
