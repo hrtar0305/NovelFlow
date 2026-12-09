@@ -1,2 +1,5 @@
 algoliasearch==4.24.0
 urllib3==1.26.18
+# algoliasearch 는 >=2.8.2 만 요구해 그냥 두면 최신(4.x)이 들어온다. zip 은 의존성을 맨 위에 풀어서 런타임 boto3 의
+# botocore(<3 요구)도 이 사본을 쓴다 — Lambda python3.13 런타임과 같은 판으로 고정한다.
+python-dateutil==2.9.0.post0
