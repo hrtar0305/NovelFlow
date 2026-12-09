@@ -1,4 +1,4 @@
-"""로컬 연재 기록 백필(`scripts/backfill_episode_history.py` 결과)을 `NovelFlowEpisodeHistory` 에 적재하고, 목록 원본을 원본 버킷에 올린다.
+"""로컬 연재 기록 백필(`scripts/backfill_episode_history.py` 결과)을 `readerboard-episode-history` 에 적재하고, 목록 원본을 원본 버킷에 올린다.
 
 백필로 채운 회차는 '처음 본 시각'이 없다(None) — 행 펼침은 이 회차들을 날짜만 보고 센다(설계 3.3). 기록은 끝까지 받았으므로
 `Complete=True`. 받을 수 없던 작품(`status: empty`)도 빈 기록으로 넣는다(다음 수집이 처음부터 다시 받지 않게).
@@ -12,7 +12,7 @@ import json
 import os
 import sys
 
-TABLE = 'NovelFlowEpisodeHistory'
+TABLE = 'readerboard-episode-history'
 ITEM_LIMIT = 400 * 1024
 
 
@@ -48,7 +48,7 @@ def main():
                 print(json.dumps({'written': n}), flush=True)
     s3 = boto3.client('s3', region_name='ap-northeast-2')
     acc = boto3.client('sts').get_caller_identity()['Account']
-    bucket = f'novelflow-raw-html-{acc}-ap-northeast-2-an'
+    bucket = f'readerboard-raw-html-{acc}'
     stamp = os.path.basename(os.path.normpath(a.src))
     for fn in sorted(glob.glob(os.path.join(a.src, 'raw-*.jsonl.zst'))):
         s3.upload_file(fn, bucket, f'episode-history/backfill-{stamp}/{os.path.basename(fn)}')

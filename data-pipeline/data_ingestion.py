@@ -19,7 +19,7 @@ s3_client = boto3.client('s3')
 dynamodb = boto3.resource('dynamodb')
 
 # Get table name from environment variable
-TABLE_NAME = os.environ.get('DYNAMODB_TABLE_NAME', 'NovelRanks')
+TABLE_NAME = os.environ.get('DYNAMODB_TABLE_NAME', 'readerboard-daily-ranks')
 table = dynamodb.Table(TABLE_NAME)
 
 # 크롤러 placeholder 행(접근 불가·재시도 실패·파싱 실패)의 제목 접두사.

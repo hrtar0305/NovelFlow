@@ -21,12 +21,12 @@ from concurrent.futures import ThreadPoolExecutor
 import boto3
 from boto3.dynamodb.conditions import Key
 
-BUCKET = f"novelflow-contest-2026-{boto3.client('sts').get_caller_identity()['Account']}"
+BUCKET = f"readerboard-contest-2026-{boto3.client('sts').get_caller_identity()['Account']}"
 os.environ.setdefault('S3_BUCKET_NAME', BUCKET)
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'contests', '2026', 'contest_id_collector'))
 import app as C  # noqa: E402
 
-TABLE = boto3.resource('dynamodb', region_name='ap-northeast-2').Table('NovelFlowContest2026')
+TABLE = boto3.resource('dynamodb', region_name='ap-northeast-2').Table('readerboard-contest-2026')
 DRY = '--dry-run' in sys.argv
 
 

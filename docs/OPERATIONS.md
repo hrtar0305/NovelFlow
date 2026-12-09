@@ -12,6 +12,11 @@
 | `webapp/backend/` | Lambda `readerboard-web-api`(Mangum, zip) — `make -C infra apply STACK=app` |
 | `webapp/frontend/` | `make -C infra web` — `npm run build` → S3 → CloudFront 무효화 |
 
+> **Terraform 전환일까지의 파이프라인 긴급 수정**: 이 변경(리소스 이름을 환경 변수로 받는 코드, 상태 머신 정의의 `${...}` 템플릿화)을 머지한 뒤로 main 의 파이프라인 코드는
+> 옛 Lambda·옛 배포 절차(`deploy.sh`, 이미지 푸시)와 맞지 않습니다. 옛 Lambda 는 전환일까지 이 변경 직전 커밋의 코드로 돌므로, 그 사이 긴급 수정은 **`9f29ef9`(이 브랜치 직전의 main 머지 커밋)에서 빌드**해 배포하세요. 지금 판의 `contests/2026/deploy.sh` 는 `ALLOW_LEGACY_DEPLOY=1` 없이는 멈춥니다(`9f29ef9` 판에는 이 장치가 없습니다).
+>
+> `scripts/` 의 기본값은 이제 새 `readerboard-*` 리소스를 가리킵니다. 전환일까지 옛 리소스에 쓰려면 옛 이름을 명시해서 넘기거나 `9f29ef9` 의 스크립트를 쓰세요.
+
 ## 크롤러 (Docker/ECR)
 
 > ⚠️ **`docker build` 로 만든 이미지를 Lambda가 거부합니다.** BuildKit이 기본으로 만드는

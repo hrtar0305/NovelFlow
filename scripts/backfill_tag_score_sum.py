@@ -27,7 +27,7 @@ from boto3.dynamodb.conditions import Key
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 sys.path.insert(0, os.path.join(ROOT, 'data-pipeline'))
 sys.path.insert(0, os.path.join(ROOT, 'contests', '2026', 'contest_detail_parser'))
-os.environ.setdefault('DYNAMODB_TABLE_NAME', 'NovelFlowContest2026')
+os.environ.setdefault('DYNAMODB_TABLE_NAME', 'readerboard-contest-2026')
 import tag_stats  # noqa: E402
 import consolidate_contest_data as C  # noqa: E402
 
@@ -92,9 +92,9 @@ def main():
     a = ap.parse_args()
     ddb = boto3.resource('dynamodb', region_name=REGION)
     if a.source == 'daily':
-        table, meta_key, prefix = ddb.Table('NovelRanks'), {'ID': 'AVAILABLE_DATES', 'Date': 'ALL_DATES'}, 'STATS#'
+        table, meta_key, prefix = ddb.Table('readerboard-daily-ranks'), {'ID': 'AVAILABLE_DATES', 'Date': 'ALL_DATES'}, 'STATS#'
     else:
-        table, meta_key, prefix = ddb.Table('NovelFlowContest2026'), {'ID': 'CONTEST_AVAILABLE_DATES', 'Date': 'METADATA'}, 'DAILY_TAG_STATS#'
+        table, meta_key, prefix = ddb.Table('readerboard-contest-2026'), {'ID': 'CONTEST_AVAILABLE_DATES', 'Date': 'METADATA'}, 'DAILY_TAG_STATS#'
     dates = sorted(d for d in (table.get_item(Key=meta_key).get('Item') or {}).get('dates') or [] if d >= a.since)
     done = skipped = mismatched = 0
     for d in dates:

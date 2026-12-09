@@ -3,6 +3,8 @@ import os
 import logging
 import sys
 
+import boto3
+
 sys.path.append(os.path.join(os.path.dirname(__file__), 'package'))
 from algoliasearch.search.client import SearchClientSync
 
@@ -28,15 +30,19 @@ def lambda_handler(event, context):
         logger.info("Algolia client is not initialized. Attempting to initialize.")
         
         app_id = os.environ.get('ALGOLIA_APP_ID')
-        api_key = os.environ.get('ALGOLIA_ADMIN_API_KEY')
 
-        if not app_id or not api_key:
-            logger.error("Algolia credentials not set in environment variables (ALGOLIA_APP_ID, ALGOLIA_ADMIN_API_KEY).")
+        if not app_id:
+            logger.error("ALGOLIA_APP_ID is not set.")
             # 예외를 올려야 스트림 이벤트 소스 매핑이 배치를 재시도한다.
             # dict 를 반환하면 성공으로 보고 체크포인트를 넘겨 그 배치가 버려진다.
             raise RuntimeError('Algolia credentials not configured')
 
         try:
+            # 관리자 키는 환경 변수가 아니라 Parameter Store 에서 컨테이너당 한 번 읽는다(algolia_client 가 캐시).
+            # 못 읽으면 예외를 그대로 올려 스트림이 배치를 재시도하게 한다. 키는 로그에 남기지 않는다.
+            api_key = boto3.client('ssm').get_parameter(
+                Name=os.environ.get('ALGOLIA_ADMIN_KEY_PARAM', '/readerboard/algolia/admin-key'),
+                WithDecryption=True)['Parameter']['Value']
             algolia_client = SearchClientSync(app_id, api_key)
             logger.info("Successfully initialized Algolia client.")
         except Exception as e:

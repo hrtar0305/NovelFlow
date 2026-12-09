@@ -77,7 +77,7 @@ AUTHOR_KEY = "authors/{}.json"
 # 적재가 매일 덮어쓰는 '그날 경고창·파싱 실패로 placeholder 가 된 참가작' 번호 배열(네트워크 실패분은 넣지 않는다).
 # contest 는 삭제·철회된 작품도 지우지 않는 누적이라, 노벨피아의 현재 등록 수와 견줄 때만 이것을 뺀다(없으면 빼지 않는다).
 GONE_KEY = "state/gone_ids.json"
-AUTH_COOKIE_PARAM = os.environ.get('AUTH_COOKIE_PARAM', '/NP-Trend/AUTH_COOKIES')   # 데일리 크롤러가 매일 21시에 쓴다
+AUTH_COOKIE_PARAM = os.environ.get('AUTH_COOKIE_PARAM', '/readerboard/daily/auth-cookies')   # 데일리 크롤러가 매일 21시에 쓴다
 # 로그인 확인용 '작가 번호:그 작가의 참가작 번호' — 다른 작품에 19금이 있는 작가. 하나라도 19금이 보이면 로그인 세션이다.
 AUTH_CANARIES = [tuple(p.split(':')) for p in os.environ.get('AUTH_CANARIES', '1097127:455819,114367:456230').split(',')]
 

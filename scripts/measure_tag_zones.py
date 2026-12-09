@@ -43,9 +43,9 @@ def main():
     a = ap.parse_args()
     ddb = boto3.resource('dynamodb', region_name=REGION)
     if a.source == 'daily':
-        table, meta, prefix = ddb.Table('NovelRanks'), {'ID': 'AVAILABLE_DATES', 'Date': 'ALL_DATES'}, 'STATS#'
+        table, meta, prefix = ddb.Table('readerboard-daily-ranks'), {'ID': 'AVAILABLE_DATES', 'Date': 'ALL_DATES'}, 'STATS#'
     else:
-        table, meta, prefix = ddb.Table('NovelFlowContest2026'), {'ID': 'CONTEST_AVAILABLE_DATES', 'Date': 'METADATA'}, 'DAILY_TAG_STATS#'
+        table, meta, prefix = ddb.Table('readerboard-contest-2026'), {'ID': 'CONTEST_AVAILABLE_DATES', 'Date': 'METADATA'}, 'DAILY_TAG_STATS#'
     dates = sorted((table.get_item(Key=meta).get('Item') or {}).get('dates') or [])[-a.days:]
     zones = {}
     for d in dates:

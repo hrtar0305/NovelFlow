@@ -18,7 +18,7 @@ class Config:
     RAW_BUCKET = os.environ.get('RAW_HTML_BUCKET')
     RAW_PREFIX = os.environ.get('RAW_HTML_PREFIX', 'raw')
     CONTEST_YEAR = os.environ.get('CONTEST_YEAR', '2026')
-    CONTEST_TABLE = os.environ.get('CONTEST_TABLE', f'NovelFlowContest{CONTEST_YEAR}')   # 연재 기록 단계가 그날 회차 수를 읽는 곳
+    CONTEST_TABLE = os.environ.get('CONTEST_TABLE', f'readerboard-contest-{CONTEST_YEAR}')   # 연재 기록 단계가 그날 회차 수를 읽는 곳
     """Houses all configuration variables for the contest novel parser."""
     # AWS Configuration
     AWS_REGION = "ap-northeast-2"
@@ -31,7 +31,7 @@ class Config:
     # 원본 업로드가 ParseBatch 제한(280초) 안에 들어가도록 잡는다.
     DMAP_TIME_BUDGET_SECONDS = float(os.environ.get('DMAP_TIME_BUDGET_SECONDS', '170'))
     # 연재 기록(설계 docs/superpowers/specs/2026-10-05-episode-upload-history-design.md)
-    EPISODE_HISTORY_TABLE = os.environ.get('EPISODE_HISTORY_TABLE', 'NovelFlowEpisodeHistory')
+    EPISODE_HISTORY_TABLE = os.environ.get('EPISODE_HISTORY_TABLE', 'readerboard-episode-history')
     
     # Novelpia URLs & Settings
     NOVELPIA_BASE_URL = "https://novelpia.com"

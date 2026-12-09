@@ -6,8 +6,8 @@
 본선작 50편 점 그림(본선 마감 누적 조회 + 수상 등급)만 작품 단위이고 이름은 없다.
 
 읽기 전용이다. AWS 에서 읽는 것:
-  - NovelFlowContest2026 의 소설 행(ID 가 숫자인 행 — STATS# 같은 특수 항목은 거른다)
-  - NovelFlowEpisodeHistory 의 2026 참가작 연재 기록(회차 목록 날짜 → 업로드한 날 · 올라온 회차 수)
+  - readerboard-contest-2026 의 소설 행(ID 가 숫자인 행 — STATS# 같은 특수 항목은 거른다)
+  - readerboard-episode-history 의 2026 참가작 연재 기록(회차 목록 날짜 → 업로드한 날 · 올라온 회차 수)
 수상 · 본선 ID 는 백엔드와 같은 환경 변수(쉼표 구분)에서 읽는다:
   FINALIST_IDS_2026, GRAND_PRIZE_IDS_2026, TOP_EXCELLENCE_AWARD_IDS_2026, WINNER_AWARD_IDS_2026,
   ADULT_AWARD_IDS_2026, SPECIAL_AWARD_IDS_2026
@@ -83,8 +83,8 @@ def scan_tables(out_dir):
                     break
 
     os.makedirs(out_dir, exist_ok=True)
-    jobs = [('NovelFlowContest2026', s, 8, 'contest', {'ProjectionExpression': proj, 'ExpressionAttributeNames': names}) for s in range(8)]
-    jobs += [('NovelFlowEpisodeHistory', s, 2, 'eph', {}) for s in range(2)]
+    jobs = [('readerboard-contest-2026', s, 8, 'contest', {'ProjectionExpression': proj, 'ExpressionAttributeNames': names}) for s in range(8)]
+    jobs += [('readerboard-episode-history', s, 2, 'eph', {}) for s in range(2)]
     ts = [threading.Thread(target=scan, args=j) for j in jobs]
     for t in ts:
         t.start()

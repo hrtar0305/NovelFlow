@@ -33,7 +33,7 @@ from bs4 import BeautifulSoup
 
 RAW_BUCKET = os.environ.get('RAW_HTML_BUCKET')
 RAW_PREFIX = os.environ.get('RAW_HTML_PREFIX', 'raw')
-TABLE_NAME = os.environ.get('DYNAMODB_TABLE_NAME', 'NovelRanks')
+TABLE_NAME = os.environ.get('DYNAMODB_TABLE_NAME', 'readerboard-daily-ranks')
 
 
 # ─────────────────────────────────────────────────────────────────────────────

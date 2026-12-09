@@ -11,7 +11,7 @@
 점수 표기: 1000 미만은 정수, 이상은 '3.7K' 처럼 반올림(정밀도는 표기 그대로 — score_text 를 함께 남긴다).
 
 저장: 원본 응답(gzip)과 해석한 목록(JSON)을 로컬 `review/official_top100/{captured_at}/` 와
-상태 버킷 `s3://novelflow-contest-2026-<계정>/analysis/official_top100/{captured_at}/` 에 둔다
+상태 버킷 `s3://readerboard-contest-2026-<계정>/analysis/official_top100/{captured_at}/` 에 둔다
 (원본 버킷 `contest/2026/{date}/` 는 원본 재계산이 읽으므로 쓰지 않는다).
 
     python scripts/capture_official_top100.py                 # 지금 한 번
@@ -20,7 +20,7 @@
     python scripts/capture_official_top100.py --auth          # 로그인·성인 모드(성인작 포함)
 
 **익명 세션에서는 성인작(19)이 목록에서 통째로 빠진다**(10-04 실측: 공모전 성인작 207편 중 0편). `--auth` 는 데일리
-크롤러가 매일 21:00 로그인·성인 모드로 만든 쿠키(SSM SecureString `/NP-Trend/AUTH_COOKIES` 최신 버전)를 그대로 쓴다 —
+크롤러가 매일 21:00 로그인·성인 모드로 만든 쿠키(SSM SecureString `/readerboard/daily/auth-cookies` 최신 버전)를 그대로 쓴다 —
 새로 로그인하지 않는다. 쿠키 값은 출력하지 않는다. 받은 목록에 성인 배지가 하나도 없으면 세션이 풀린 것으로 보고 실패한다.
 """
 import argparse
@@ -46,7 +46,7 @@ _COOKIE = None   # --auth 일 때 'name=value; …'
 def _load_auth_cookie_header():
     import boto3
     ssm = boto3.client('ssm', region_name='ap-northeast-2')
-    cookies = json.loads(ssm.get_parameter(Name='/NP-Trend/AUTH_COOKIES', WithDecryption=True)['Parameter']['Value'])
+    cookies = json.loads(ssm.get_parameter(Name='/readerboard/daily/auth-cookies', WithDecryption=True)['Parameter']['Value'])
     return '; '.join(f"{c['name']}={c['value']}" for c in cookies if isinstance(c, dict) and c.get('name') and c.get('value') is not None)
 
 
@@ -144,7 +144,7 @@ def capture(upload=True, auth=False):
     if upload:
         import boto3
         acc = boto3.client('sts').get_caller_identity()['Account']
-        bucket, pre = f'novelflow-contest-2026-{acc}', f'analysis/official_top100/{stamp}/'
+        bucket, pre = f'readerboard-contest-2026-{acc}', f'analysis/official_top100/{stamp}/'
         s3 = boto3.client('s3', region_name='ap-northeast-2')
         for name in ('ranking.json', 'raw.json.gz'):
             s3.upload_file(os.path.join(d, name), bucket, pre + name)

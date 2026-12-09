@@ -171,7 +171,7 @@ PLACEHOLDER_TITLE_PREFIX = "N/A ("
 MAX_PLACEHOLDER_FRACTION = 0.02
 MAX_VIEW_DECREASE_COUNT = 10
 MIN_ADULT_SAMPLE = 100
-NOTIFY_FUNCTION = os.environ.get('NOTIFY_FUNCTION', 'novelflow-discord-notify')
+NOTIFY_FUNCTION = os.environ.get('NOTIFY_FUNCTION', 'readerboard-notify')
 
 
 def _notify(execution_id, date, title, lines, action):
@@ -272,7 +272,7 @@ def _quality_gate(s3_client, execution_id, data, date):
                  "로그인이나 성인 모드가 풀려 성인작이 랭킹에서 통째로 빠졌을 가능성이 큽니다.",
                  "데이터는 그대로 저장했습니다(막지 않음)."],
                 "사이트의 그날 랭킹에 성인작이 빠졌는지 보고, 노벨피아 로그인 계정(Parameter Store "
-                "`/NP-Trend/NOVELPIA_ID`·`/NP-Trend/NOVELPIA_PASS`) 상태를 확인하세요.")
+                "`/readerboard/novelpia/id`·`/readerboard/novelpia/password`) 상태를 확인하세요.")
 
     _log(logging.INFO, execution_id,
          f"Quality gate passed: placeholders {placeholders}/{total} ({ratio:.1%}), "
