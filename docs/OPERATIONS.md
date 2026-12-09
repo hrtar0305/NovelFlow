@@ -6,25 +6,39 @@
 
 | 컴포넌트 | 방식 |
 |----------|------|
-| `crawler/`, `contests/2026/` | Terraform app 스택(zip) — `make -C infra apply STACK=app`. 아래 「크롤러 · 2026 공모전 파서」 |
+| `crawler/`, `contests/2026/` | Terraform app 스택(zip) — main 에 머지하면 CD 가 배포. 아래 「머지 = 배포」 · 「크롤러 · 2026 공모전 파서」 |
 | `contests/2025/contest_detail_parser/` | Docker 이미지(옛 스택, 2026-10-12 수집 종료) |
 | `contests/2026/` (수집기·팬아웃·파서·적재·상태 머신·스케줄) | `bash contests/2026/deploy.sh [infra\|code\|orchestration\|schedule\|alarm]` — 파서는 이미지, 나머지는 zip. 버전은 git 태그 `contest2026-vX.Y.Z`, `code` 가 이미지 태그·Lambda 설명에 남긴다 |
 | `data-pipeline/`, `contests/2025/contest_id_collector/` | zip 배포 (`package/`에 의존성 벤더링) |
-| `webapp/backend/` | Lambda `readerboard-web-api`(Mangum, zip) — `make -C infra apply STACK=app` |
-| `webapp/frontend/` | `make -C infra web` — `npm run build` → S3 → CloudFront 무효화 |
+| `webapp/backend/` | Lambda `readerboard-web-api`(Mangum, zip) — 머지하면 CD 가 배포(app 스택) |
+| `webapp/frontend/` | 머지하면 CD 가 배포(`build` 잡이 빌드 → `deploy` 잡이 S3 → CloudFront `/index.html` 무효화) |
 
 > **Terraform 전환일까지의 파이프라인 긴급 수정**: 이 변경(리소스 이름을 환경 변수로 받는 코드, 상태 머신 정의의 `${...}` 템플릿화)을 머지한 뒤로 main 의 파이프라인 코드는
 > 옛 Lambda·옛 배포 절차(`deploy.sh`, 이미지 푸시)와 맞지 않습니다. 옛 Lambda 는 전환일까지 이 변경 직전 커밋의 코드로 돌므로, 그 사이 긴급 수정은 **`9f29ef9`(이 브랜치 직전의 main 머지 커밋)에서 빌드**해 배포하세요. 지금 판의 `contests/2026/deploy.sh` 는 `ALLOW_LEGACY_DEPLOY=1` 없이는 멈춥니다(`9f29ef9` 판에는 이 장치가 없습니다).
 >
 > `scripts/` 의 기본값은 이제 새 `readerboard-*` 리소스를 가리킵니다. 전환일까지 옛 리소스에 쓰려면 옛 이름을 명시해서 넘기거나 `9f29ef9` 의 스크립트를 쓰세요.
 
+## 머지 = 배포 (CD, 2026-12-09)
+
+main 에 머지(push)하면 `.github/workflows/ci.yml` 이 테스트 뒤 배포합니다(DECISIONS 2026-12-09 「머지하면 CI 가 배포한다」).
+
+- `build` 잡(AWS 자격 증명 없음): `build.py zips` · 프론트 `npm ci` · `npm run build` → 아티팩트 `deploy-inputs`(보관 1일).
+  프론트 빌드 값은 저장소 변수 `VITE_API_BASE_URL` · `VITE_ALGOLIA_APP_ID`, 저장소 비밀 `VITE_ALGOLIA_SEARCH_API_KEY` — 하나라도 비면 빌드 전에 멈춘다.
+- `deploy` 잡(environment `production`, 배포 브랜치 main 하나, 비밀 `AWS_APPLY_ROLE_ARN` → 역할 `readerboard-ci-apply`):
+  수집 시간(KST 20:45~21:20 · 23:45~01:00)에 시작하면 끝날 때까지 기다림(`infra/scripts/deploy_gate.py`) → data → app → web(`SKIP_BUILD=1 make -C infra web`).
+  plan 요약(주소 · 동작)은 잡 요약에 남는다. data 에 교체 · 삭제가 있으면 apply 하지 않고 실패한다.
+- **실행 보기:** `gh run list --workflow CI --branch main -L 1` → `gh run watch <id> --exit-status`. 머지한 세션이 끝까지 보고 결과를 사용자에게 알린다.
+- **실패하면:** 공개 로그라 요약과 `Error:` 줄만 찍힌다(없으면 어느 스택 · 단계인지만). 원인은 로컬 `make -C infra init STACK=<s>` → `make -C infra plan STACK=<s>` 로 보고, 고치는 PR 을 머지하면 다시 배포된다.
+  - `data 에 교체 · 삭제가 있어 배포하지 않습니다`: 의도한 변경인지 확인하고, 사용자 승인 뒤 로컬 `make -C infra apply STACK=data`.
+  - 상태 잠금이 남음(`Error acquiring the state lock` — 앞 배포가 중간에 끊긴 경우): 도는 배포가 없는지 확인하고 `terraform -chdir=infra/<s> force-unlock <잠금 ID>`(ID 는 오류 줄에 있다).
+- **비상 로컬 apply:** CD 가 고장 나 고치는 PR 로도 안 될 때만, 사용자 승인 뒤 수집 시간 밖에서 `make -C infra apply STACK=<s>`. 다음 머지의 배포가 main 기준으로 다시 맞춘다.
+- 배포 태그는 없다 — main 이 곧 배포 상태이고 롤백은 revert PR 이다. 콘솔에서 바꾼 것은 다음 배포가 되돌린다.
+
 ## 크롤러 · 2026 공모전 파서 (zip)
 
 2026-12-09 부터 모든 Lambda 가 zip 입니다(DECISIONS 2026-12-09 「모든 Lambda 는 zip」). `infra/scripts/build.py` 가 묶고 Terraform 이 올립니다.
 
-```bash
-make -C infra apply STACK=app   # zips → apply. 수집 시간(20:45~21:20 · 23:45~01:00 KST) 밖에서
-```
+머지하면 CD 가 배포합니다. 비상 로컬 배포는 `make -C infra apply STACK=app`(zips → apply, 수집 시간 밖, 사용자 승인).
 
 - crawler zip 은 Lambda 두 개(`readerboard-daily-get-ranking` · `-get-novel-data`)가 핸들러만 달리 씁니다.
 - **브라우저 로그인 대체 경로(당분간):** `readerboard-daily-get-ranking-browser` 는 2026-12-09 까지 운영한 Playwright 이미지를 digest 로 고정한 함수입니다.
@@ -72,11 +86,12 @@ API Gateway(REST `33jdh3age1` `readerboard-web-api`, 스테이지 `prod`)는 API
 **프론트** — S3 `readerboard-web-<계정 ID>`(data 스택 출력 `web_bucket`) + CloudFront `E1PP4QRS4HH998`:
 
 ```bash
-make -C infra web     # infra/scripts/deploy_web.sh — webapp/frontend/.env.production · .env 가 있는 체크아웃에서
+make -C infra web     # infra/scripts/deploy_web.sh — 비상 로컬 배포. webapp/frontend/.env.production · .env 가 있는 체크아웃에서
 ```
 
-순서는 `npm run build` → `dist/assets` 를 `assets/` 에 `sync --delete`(`public, max-age=31536000, immutable`) → `index.html`(`no-cache`, `text/html`) → 무효화 `/*`.
-`.env*` 가 없으면 스크립트가 올리기 전에 멈춘다(빈 설정으로 빌드한 화면이 바로 운영에 나가지 않게).
+순서는 `npm run build` → `dist/assets` 를 `assets/` 에 `sync --delete`(`public, max-age=31536000, immutable`) → `index.html`(`no-cache`, `text/html`) → 무효화 `/index.html`.
+CD 는 `SKIP_BUILD=1` 로 `build` 잡이 만든 `dist` 를 올린다. 로컬에서는 `.env*` 가 없으면 올리기 전에 멈춘다(빈 설정으로 빌드한 화면이 바로 운영에 나가지 않게).
+무효화를 `/*` 로 넓히지 않는다 — 같은 배포에 캐시된 `/api/*` 응답까지 비워 API 월 한도를 쓴다. 화면 주소는 아래 CloudFront Function 이 캐시 조회 전에 `/index.html` 로 바꾸고 `assets/*` 는 해시 이름이다.
 
 **CloudFront 설정(2026-10-18)**
 - 정액 요금제 **Free**(초과 요금 없음, 월 요청 100만 · 전송 100GB, 계속 넘으면 성능 조정 — 늘면 Pro $15). 구독은 web ACL 을 배포에 **먼저 붙인 뒤**
@@ -95,9 +110,7 @@ web ACL 은 Terraform 이 관리하므로 시험 중에는 `apply STACK=app` 을
 
 ## 재배포 체크리스트
 
-- [ ] **백엔드(`webapp/backend/api/`) 변경** → `make -C infra apply STACK=app` (자동 배포 없음).
-- [ ] **프론트 변경** → `make -C infra web`(build → assets sync --delete → index.html no-cache → invalidation).
-- [ ] **크롤러/파서 로직 변경** → `make -C infra apply STACK=app`(zip, 수집 시간 밖).
+- [ ] **백엔드 · 프론트 · 크롤러 · 파서 · Terraform 변경** → PR 을 머지하면 CD 가 배포한다. 머지 뒤 `gh run watch` 로 deploy 잡 끝까지(수집 시간이면 기다린다).
 - [ ] **적재 로직(`data_ingestion.py`·`tag_stats.py`) 변경** → zip 재생성(두 파일 모두) → Lambda 갱신.
 - [ ] 스코어링/집계 로직을 바꿨다면 과거 데이터와의 호환성 확인.
 

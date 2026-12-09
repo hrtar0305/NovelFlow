@@ -54,6 +54,37 @@
 **영향:** 요약에 세부를 몰아넣거나 작업 기록을 접지 않으면 이 결정 이전으로 돌아간다. 작업 기록에서 고유값을 빼면 검색으로 PR 을 찾지 못한다.
 **상태:** 유효
 
+## 2026-12-09 — 머지하면 CI 가 배포한다(흐름 B → 머지 자동 배포)
+
+**결정:** main 에 머지(push)하면 `.github/workflows/ci.yml` 이 테스트 뒤 두 잡으로 배포한다.
+`build` 잡(AWS 자격 증명 · `id-token` · environment 없음)이 `build.py zips` 와 프론트 빌드를 하고 아티팩트(1일)로 넘기면,
+`deploy` 잡(environment `production` — 배포 브랜치 main 하나, 역할 `readerboard-ci-apply`)이 수집 시간 대기 → data → app → web 순으로 올린다.
+- 수집 시간(KST 20:45~21:20 · 23:45~01:00)에 시작하면 끝날 때까지 기다린다(`infra/scripts/deploy_gate.py`). 자격 증명은 대기 뒤에 받는다(1시간 만료).
+- data 스택에 교체 · 삭제가 하나라도 있으면 apply 하지 않고 실패한다(`plan_summary.py --fail-on-replace-delete`) — 사람이 확인해 로컬에서 한다.
+  app 의 교체는 막지 않는다(함수 교체가 평소 배포에 있고, 중요한 리소스는 `prevent_destroy`).
+- 웹은 받은 `dist` 를 올리고 CloudFront 의 `/index.html` 만 무효화한다.
+- main 실행은 취소하지 않고(`cancel-in-progress` 는 PR 에서만), 배포는 하나씩(`deploy-production`) 돈다. 배포 태그는 없앤다 — main 이 곧 배포 상태이고 롤백은 revert PR 이다.
+
+**이유:** 사용자(2026-12-09): "CD도 하는 걸로 하자. 어차피 내가 직접 하진 않을거거든." 2026-12-08 이 C(자동 apply)를 뺀 두 이유를 이렇게 풀었다 —
+GitHub 쓰기 권한은 main 전용 역할과 권한 경계 `readerboard-boundary`(`Allow *` 에서 IAM · Organizations · 계정, `kei-health*`, 데이터 파괴, 상태 버킷 설정을 뺀 것.
+역할 생성 · 인라인 정책 쓰기는 이 경계가 달린 역할에만)로 상한을 두고, 수집 시간 머지는 대기 게이트로 막는다.
+- **배포 역할의 거부 문은 겹 방어이지 벽이 아니다.** 배포 역할은 함수 코드와 역할 정책을 바꿀 수 있어 다음 예약 실행 때 데이터를 읽어 갈 수 있고,
+  다른 계정을 믿는 역할을 만드는 것도 IAM 조건으로 막지 못한다(신뢰 정책 내용을 보는 조건 키가 없음). 그런데 main 에 머지할 수 있으면 같은 일을 코드로 할 수 있다.
+  그래서 벽은 ① main 에 머지할 수 있는 사람(사용자 · 에이전트)과 ② 외부 패키지(pip · npm)의 설치 · 빌드 스크립트가 배포 자격 증명 옆에서 돌지 않는 것이다.
+  ②가 `build` 잡을 따로 둔 이유다 — 같은 잡에서 순서만 앞당기면 `$GITHUB_ENV` · `$GITHUB_PATH` 를 고쳐 뒤 단계에 끼어들 수 있다.
+- **무효화를 `/index.html` 로 좁힌 이유:** `/*` 는 같은 배포에 캐시된 `/api/*` 응답까지 비워 API Gateway 호출(월 10,000건 한도)이 머지마다 는다.
+  화면 주소는 CloudFront 함수(`infra/app/spa-rewrite.js`)가 캐시 조회 전에 `/index.html` 로 바꾸고 `assets/*` 는 내용 해시 이름이라 하나로 충분하다.
+- 저장소가 공개라 Actions 로그도 공개다 — init · plan · apply 출력은 파일로만 보내고, 화면에는 값 없는 요약과 실패 때 `Error:` 줄만 낸다(PR plan 댓글과 같은 규칙).
+
+**영향:**
+- 콘솔 · 로컬에서 바꾼 것은 다음 머지의 배포가 되돌린다. 로컬 `make apply` 는 비상용이다(CD 가 고장 나 고치는 PR 로도 안 될 때, 사용자 승인).
+- 머지한 세션이 그 main 실행의 deploy 잡을 `gh run watch` 로 끝까지 보고 결과를 사용자에게 알린다. 실패 대응 · 잠금 풀기는 OPERATIONS 「머지 = 배포」.
+- 프론트 빌드 값은 저장소 변수 `VITE_API_BASE_URL` · `VITE_ALGOLIA_APP_ID` 와 저장소 비밀 `VITE_ALGOLIA_SEARCH_API_KEY`(공개값이지만 단계 머리 `env:` 에서 가리려고 비밀)다.
+- deploy 잡에서 pip · npm 을 부르지 않는다. 새 단계를 넣을 때도 외부 패키지 코드는 `build` 잡에 둔다. `set -x` 금지.
+- 설계: `docs/superpowers/specs/2026-12-09-readerboard-zip-cd-design.md` 2절, 계획: `docs/superpowers/plans/2026-12-09-readerboard-zip-cd.md` B1 · B2.
+
+**상태:** 유효
+
 ## 2026-12-09 — 모든 Lambda 는 zip 으로 묶는다(Docker 를 다시 쓸 기준)
 
 **결정:** 크롤러(`readerboard-daily-get-ranking` · `-get-novel-data`)와 2026 공모전 파서(`readerboard-contest-2026-parser`)를 컨테이너 이미지에서
@@ -177,7 +208,7 @@
   형식(필드 · 타입 · 개수)과, 값이 바뀔 수 없는 것(고정한 지난 날짜의 웹 API 응답 sha256)만 같아야 한다. 기준값은 2026-12-08 운영에서 떴다(`docs/superpowers/specs/e2e-baseline/`).
 - 설계: `docs/superpowers/specs/2026-12-08-readerboard-terraform-design.md`, 계획: `docs/superpowers/plans/2026-12-08-readerboard-terraform.md`.
 
-**상태:** 일부 대체됨 (→ 2026-12-09 「WAF `novelflow-web-plan` 의 설명은 바꾸지 않는다(태그만)」: 사용자가 정한 것 ① 의 WAF 설명)
+**상태:** 일부 대체됨 (→ 2026-12-09 「WAF `novelflow-web-plan` 의 설명은 바꾸지 않는다(태그만)」: 사용자가 정한 것 ① 의 WAF 설명; → 2026-12-09 「머지하면 CI 가 배포한다」: 배포 흐름 B → 머지 자동 배포)
 
 ## 2026-08-25 — 포트폴리오 기간 동안 성인작을 목록에서 아예 제외 (차단 목록)
 
