@@ -335,7 +335,8 @@ module "search_sync" {
   handler            = "update_search_index.lambda_handler"
   architecture       = "x86_64"
   timeout            = 30
-  memory_size        = 128
+  # 옛 함수는 실제 배치에서 107~110MB 였고, SSM 을 읽는 boto3 가 더해져 빈 이벤트만으로 118MB 를 쓴다(2026-12-09 실측).
+  memory_size        = 256
   policy_json        = data.aws_iam_policy_document.search_sync.json
   log_retention_days = 365
 
