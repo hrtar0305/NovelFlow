@@ -42,7 +42,12 @@ RAW_FIELD = '_raw_gz_b64'
 # 실측 근거(novel/610 익명 응답): `"csrf": ""`, `csrf: ''` 형태로 16회 등장했다.
 # 익명이라 비어 있었지만 로그인 세션에서는 채워진다. `chainUserId` 처럼 값이 아니라
 # **DOM 셀렉터 참조**인 것들은 건드리지 않는다(`$('#STPG_payForm [name="chainUserId"]').val()`).
-_SECRET_KEYS = r'(?:csrf|csrf_token|_csrf|authenticity_token|access_token|refresh_token|id_token|api_key|apikey|secret)'
+_KEYS = ('csrf', 'csrf_token', '_csrf', 'authenticity_token', 'access_token', 'refresh_token',
+         'id_token', 'api_key', 'apikey', 'secret')
+_SECRET_KEYS = '(?:' + '|'.join(_KEYS) + ')'
+# 첫 패턴은 앞부분이 전부 선택이라 엔진이 모든 위치에서 끝까지 시도한다(묶음 만들기 시간의 대부분).
+# 인용부호나 키 첫 글자가 아닌 위치를 미리보기로 바로 건너뛴다 — 매칭 규칙은 같다(test_raw_store).
+_START = '(?=["\'' + re.escape(''.join(sorted({k[0] for k in _KEYS}))) + '])'
 
 REDACTED = '__REDACTED__'
 
@@ -50,7 +55,7 @@ REDACTED = '__REDACTED__'
 # 한때 하나의 `_sub` 로 처리했다가 `value=""__REDACTED__"` 처럼 인용부호가 겹쳤다.
 _SECRET_PATTERNS = [
     # JS/JSON 할당:  "csrf": "값"   |   csrf: '값'   (여는 인용부호가 그룹 2)
-    (re.compile(rf'(["\']?{_SECRET_KEYS}["\']?\s*[:=]\s*)(["\'])(?:(?!\2).){{4,}}\2', re.I),
+    (re.compile(rf'{_START}(["\']?{_SECRET_KEYS}["\']?\s*[:=]\s*)(["\'])(?:(?!\2).){{4,}}\2', re.I),
      rf'\1\g<2>{REDACTED}\g<2>'),
     # HTML hidden input:  <input ... name="csrf" ... value="값">  (여는 인용부호는 그룹 1에 포함)
     (re.compile(rf'(<input[^>]*\bname=["\']{_SECRET_KEYS}["\'][^>]*\bvalue=["\'])[^"\']{{4,}}(["\'])', re.I),
