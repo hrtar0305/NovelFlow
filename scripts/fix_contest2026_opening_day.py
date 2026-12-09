@@ -19,7 +19,7 @@ from decimal import Decimal
 import boto3
 from boto3.dynamodb.conditions import Key
 
-os.environ.setdefault('DYNAMODB_TABLE_NAME', 'NovelFlowContest2026')
+os.environ.setdefault('DYNAMODB_TABLE_NAME', 'readerboard-contest-2026')
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'contests', '2026', 'contest_detail_parser'))
 import consolidate_contest_data as C  # noqa: E402
 

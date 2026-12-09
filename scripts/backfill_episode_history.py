@@ -1,6 +1,6 @@
 """연재 기록 백필 — 작품마다 노벨피아 회차 목록 전체를 받아 둔다(로컬 실행, 설계: docs/superpowers/specs/2026-10-05-episode-upload-history-design.md).
 
-대상: 데일리 테이블(NovelRanks)의 모든 작품 + 2026 공모전 참가작. **2025 공모전은 넣지 않는다(사용자 결정).**
+대상: 데일리 테이블(readerboard-daily-ranks)의 모든 작품 + 2026 공모전 참가작. **2025 공모전은 넣지 않는다(사용자 결정).**
 결과는 저장소가 확정될 때까지 로컬에 둔다(git 제외 `review/episode-history/<날짜>/`):
   * `history.jsonl` — 작품 한 줄: {"novel_id", "source", "checked_at", "status", "episodes": [[고유번호, 'EP.N'·'BONUS' 등, 날짜, 날짜 원문]],
                        "scheduled": [[원문, 받은 시각]], "pages"}
@@ -124,8 +124,8 @@ def targets(only):
             if 'LastEvaluatedKey' not in r:
                 return out
             kw['ExclusiveStartKey'] = r['LastEvaluatedKey']
-    daily = ids('NovelRanks') if only in (None, 'daily') else set()
-    contest = ids('NovelFlowContest2026') if only in (None, 'contest') else set()
+    daily = ids('readerboard-daily-ranks') if only in (None, 'daily') else set()
+    contest = ids('readerboard-contest-2026') if only in (None, 'contest') else set()
     # 두 곳에 다 나온 작품은 한 번만 받는다(기록은 작품 하나).
     return [(n, 'daily+contest2026' if n in contest else 'daily') for n in sorted(daily, key=int)] + \
            [(n, 'contest2026') for n in sorted(contest - daily, key=int)]

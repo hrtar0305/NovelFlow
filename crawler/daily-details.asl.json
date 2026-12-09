@@ -17,7 +17,7 @@
         "States": {
           "GetNovelData": {
             "Type": "Task",
-            "Resource": "arn:aws:lambda:YOUR_AWS_REGION:YOUR_AWS_ACCOUNT_ID:function:YOUR_GET_NOVEL_DATA_LAMBDA_FUNCTION_NAME",
+            "Resource": "${get_novel_data_function_arn}",
             "Parameters": {
               "date.$": "$.date",
               "novel.$": "$.novel_item",
@@ -47,7 +47,7 @@
           },
           "CreatePlaceholderAfterFailure": {
             "Type": "Task",
-            "Resource": "arn:aws:lambda:YOUR_AWS_REGION:YOUR_AWS_ACCOUNT_ID:function:YOUR_GET_NOVEL_DATA_LAMBDA_FUNCTION_NAME",
+            "Resource": "${get_novel_data_function_arn}",
             "Parameters": {
               "date.$": "$.date",
               "novel.$": "$.novel_item",

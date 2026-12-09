@@ -25,12 +25,13 @@ class Config:
     # 원본 HTML 적재 버킷(ELT). 비워 두면 적재를 건너뛰므로 기존 동작이 그대로다.
     RAW_BUCKET = os.environ.get('RAW_HTML_BUCKET')
     # 연재 기록(작품별 회차 목록 누적). 순위권 작품만, 다시 들어오면 마지막 확인일부터 이어 받는다.
-    EPISODE_HISTORY_TABLE = os.environ.get('EPISODE_HISTORY_TABLE', 'NovelFlowEpisodeHistory')
-    CREDENTIAL_PARAM_NAMES = ["/NP-Trend/NOVELPIA_ID", "/NP-Trend/NOVELPIA_PASS"]
+    EPISODE_HISTORY_TABLE = os.environ.get('EPISODE_HISTORY_TABLE', 'readerboard-episode-history')
+    CREDENTIAL_PARAM_NAMES = [os.environ.get('NOVELPIA_ID_PARAM', '/readerboard/novelpia/id'),
+                              os.environ.get('NOVELPIA_PASSWORD_PARAM', '/readerboard/novelpia/password')]
     # 로그인 쿠키를 상세 파서에 넘기는 곳. 상태 머신 입출력에 싣지 않는다 — Standard 실행 이력은
     # 90일 남고 읽기 권한만 있어도 보여서, 거기 실린 세션 쿠키는 크롤링 계정 로그인과 같다.
     # 상태 머신에는 이 파라미터의 버전 번호만 흐른다.
-    AUTH_COOKIE_PARAM_NAME = "/NP-Trend/AUTH_COOKIES"
+    AUTH_COOKIE_PARAM_NAME = os.environ.get('AUTH_COOKIE_PARAM', '/readerboard/daily/auth-cookies')
     AWS_REGION = "ap-northeast-2"
 
     # Playwright & Browser

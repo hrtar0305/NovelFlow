@@ -109,9 +109,9 @@ def collection_date(event):
 def get_id_list_from_s3(event, context):
     """DMap 상태 머신 `ResolveDate`: 기록 날짜(`collection_date`)와 ID 수집기 재호출 마감을 정한다.
 
-    함수 이름(`novelflow-contest-2026-fanout`)과 핸들러 이름은 SQS 판에서 S3 목록을 작업 큐로 팬아웃하던
+    함수 이름(옛 `novelflow-contest-2026-fanout`, 새 `readerboard-contest-2026-resolve-date`)과 핸들러 이름은 SQS 판에서 S3 목록을 작업 큐로 팬아웃하던
     때의 것이다. SQS 판을 걷어낸 뒤(2026-10-04)로는 날짜만 정하고 큐에는 아무것도 보내지 않는다 — Map 이
-    S3 목록을 직접 읽는다. 배포된 상태 머신이 이 이름으로 부르므로 이름은 바꾸지 않는다.
+    S3 목록을 직접 읽는다. 핸들러 이름(`get_id_list_from_s3`)은 Lambda 설정이 가리키므로 바꾸지 않는다.
     입력 `resolve_only` 는 상태 머신이 아직 넘기지만 이제 뜻이 없다(항상 날짜만 정한다).
     `action: attempt_start` 면 시도 시작(`attempt_start` — 받기 마감·시도 번호)을 한다.
     """

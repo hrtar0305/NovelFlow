@@ -1,4 +1,4 @@
-"""연재 기록(NovelFlowEpisodeHistory) 감시 집계 — 읽기만 한다(DECISIONS 2026-10-05 '앞으로 계속 감시').
+"""연재 기록(readerboard-episode-history) 감시 집계 — 읽기만 한다(DECISIONS 2026-10-05 '앞으로 계속 감시').
 
 연재 줄은 실제 회차 목록에서 세지만, 목록이 우리 가정과 다르게 움직이는 경우를 지켜본다:
   * 사라진 회차(gone_at) — 삭제·비공개. 삭제 후 재업로드면 같은 날 새 고유 번호가 함께 생긴다(이중 계산 — 자정 걸치면 허용).
@@ -30,7 +30,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--days', type=int, default=7)
     ap.add_argument('--show', type=int, default=10)
-    ap.add_argument('--table', default='NovelFlowEpisodeHistory')
+    ap.add_argument('--table', default='readerboard-episode-history')
     a = ap.parse_args()
     since = (datetime.now(KST).date() - timedelta(days=a.days)).isoformat()
     table = boto3.resource('dynamodb', region_name='ap-northeast-2').Table(a.table)

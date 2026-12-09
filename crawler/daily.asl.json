@@ -33,7 +33,7 @@
       "Comment": "EventBridge Scheduler is at-least-once. Two runs share one SQS queue: the later purge deletes the earlier run's results and each consolidate sees a mixed count, so both fail. One run per date takes the lock before the purge; the lock item has no Ranking, so it stays out of DateRankIndex, and no Title, so the Algolia stream ignores it. 잠금은 보조 장치다 — 조건 실패(이미 잠김)가 아닌 오류(권한·서비스 오류)는 입력을 그대로 들고 수집을 계속한다(fail-open, 최종 검증 2026-10-03).",
       "Resource": "arn:aws:states:::dynamodb:putItem",
       "Arguments": {
-        "TableName": "NovelRanks",
+        "TableName": "${daily_ranks_table}",
         "Item": {
           "ID": {
             "S": "{% 'RUN_LOCK#' & $runDate %}"
@@ -86,7 +86,7 @@
       "Comment": "Report the duplicate without a mention and end as success; a Fail would page like a real failure.",
       "Resource": "arn:aws:states:::lambda:invoke",
       "Arguments": {
-        "FunctionName": "arn:aws:lambda:YOUR_AWS_REGION:YOUR_AWS_ACCOUNT_ID:function:novelflow-discord-notify",
+        "FunctionName": "${notify_function_arn}",
         "InvocationType": "Event",
         "Payload": {
           "notice": {
@@ -98,7 +98,7 @@
               "같은 날짜의 실행이 이미 날짜 잠금을 잡아서 이 실행은 아무것도 하지 않고 끝냈습니다.",
               "예약이 두 번 전달됐거나, 입력 없이 손으로 돌린 실행이 먼저 잠금을 잡은 경우입니다. 잠금은 풀리지 않으므로, 잠금을 잡은 실행은 아직 도는 중일 수도, 이미 끝났거나 실패했을 수도 있습니다."
             ],
-            "action": "{% '잠금을 잡은 실행이 성공했는지 확인하세요 — 잠금 항목 NovelRanks 테이블 ID=RUN_LOCK#' & $runDate & ', Date=LOCK. 그 실행이 실패했고 아직 21:15 전이면 입력에서 `scheduled` 를 빼고 수동 실행해 다시 받을 수 있습니다(잠금을 잡지 않습니다).' %}",
+            "action": "{% '잠금을 잡은 실행이 성공했는지 확인하세요 — 잠금 항목 ${daily_ranks_table} 테이블 ID=RUN_LOCK#' & $runDate & ', Date=LOCK. 그 실행이 실패했고 아직 21:15 전이면 입력에서 `scheduled` 를 빼고 수동 실행해 다시 받을 수 있습니다(잠금을 잡지 않습니다).' %}",
             "run": "{% $states.context.Execution.Name %}"
           },
           "mention": false
@@ -168,7 +168,7 @@
               "Comment": "Clears leftover results from previous runs. Must be followed by WaitForPurgeToFinish.",
               "Resource": "arn:aws:states:::aws-sdk:sqs:purgeQueue",
               "Parameters": {
-                "QueueUrl": "https://sqs.YOUR_AWS_REGION.amazonaws.com/YOUR_AWS_ACCOUNT_ID/np-trend-crawler-queue"
+                "QueueUrl": "${details_queue_url}"
               },
               "ResultPath": null,
               "Retry": [
@@ -220,7 +220,7 @@
             },
             "GetRanking": {
               "Type": "Task",
-              "Resource": "arn:aws:lambda:YOUR_AWS_REGION:YOUR_AWS_ACCOUNT_ID:function:YOUR_GET_RANKING_LAMBDA_FUNCTION_NAME",
+              "Resource": "${get_ranking_function_arn}",
               "Parameters": {
                 "input.$": "$",
                 "execution_id.$": "$$.Execution.Id"
@@ -258,7 +258,7 @@
               "Type": "Task",
               "Resource": "arn:aws:states:::states:startExecution.sync:2",
               "Parameters": {
-                "StateMachineArn": "arn:aws:states:YOUR_AWS_REGION:YOUR_AWS_ACCOUNT_ID:stateMachine:NpTrendCrawlerExpressWorkflow",
+                "StateMachineArn": "${daily_details_state_machine_arn}",
                 "Input": {
                   "novels.$": "$.getRankingOutput.novels",
                   "date.$": "$.getRankingOutput.date",
@@ -281,7 +281,7 @@
             },
             "ConsolidateAndSaveData": {
               "Type": "Task",
-              "Resource": "arn:aws:lambda:YOUR_AWS_REGION:YOUR_AWS_ACCOUNT_ID:function:YOUR_CONSOLIDATE_DATA_LAMBDA_FUNCTION_NAME",
+              "Resource": "${consolidate_function_arn}",
               "Parameters": {
                 "execution_id.$": "$$.Execution.Id",
                 "target_novel_count.$": "$.getRankingOutput.target_novel_count",
@@ -358,7 +358,7 @@
       "Comment": "자동 재시도로 복구한 날을 멘션 없이 알린다(값이 21:00 보다 몇 분 늦게 받은 것인지). 알림 실패는 실행을 실패시키지 않는다.",
       "Resource": "arn:aws:states:::lambda:invoke",
       "Arguments": {
-        "FunctionName": "arn:aws:lambda:YOUR_AWS_REGION:YOUR_AWS_ACCOUNT_ID:function:novelflow-discord-notify",
+        "FunctionName": "${notify_function_arn}",
         "InvocationType": "Event",
         "Payload": {
           "notice": {

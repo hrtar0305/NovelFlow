@@ -48,8 +48,8 @@ from boto3.dynamodb.conditions import Key
 from bs4 import BeautifulSoup
 
 REGION = "ap-northeast-2"
-DAILY_TABLE = "NovelRanks"
-CONTEST_TABLE = "ContestStats2025"
+DAILY_TABLE = "readerboard-daily-ranks"
+CONTEST_TABLE = "readerboard-contest-2025"
 
 # 차단 목록을 담는 항목. 기존 AVAILABLE_DATES와 같은 규약을 따른다 —
 # Ranking / AuthorID 속성이 없으므로 두 GSI 모두에서 sparse하게 빠진다.

@@ -32,7 +32,7 @@ import time
 import boto3
 from boto3.dynamodb.conditions import Key
 
-TABLE_NAME = os.environ.get('DYNAMODB_TABLE_NAME', 'NovelRanks')
+TABLE_NAME = os.environ.get('DYNAMODB_TABLE_NAME', 'readerboard-daily-ranks')
 AVAILABLE_DATES_KEY = {'ID': 'AVAILABLE_DATES', 'Date': 'ALL_DATES'}
 
 
