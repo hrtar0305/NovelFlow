@@ -190,7 +190,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "contest_2026" {
 # ---------------------------------------------------------------- ECR (3단계, Task 12)
 
 # 이름은 infra/scripts/build.py 가 푸시하는 readerboard/{key} 와 같아야 한다.
-# MUTABLE · 푸시 스캔 끔 · 최신 2개만 유지(롤백은 git 태그에서 다시 빌드 — 인벤토리 §6).
+# MUTABLE · 푸시 스캔 끔 · 최신 2개만 유지(롤백은 git 태그에서 다시 빌드. 계획 Task 12 의 선택이며 인벤토리 §6 의 값과는 다름).
 locals {
   ecr_repos = toset(["crawler", "contest-2026-parser"])
 }

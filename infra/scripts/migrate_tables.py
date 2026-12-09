@@ -29,6 +29,7 @@ TABLES = {
 DAILY = "NovelRanks"  # 스트림(update_search_index 입력)이 필요한 테이블
 EXPORTS = Path(__file__).resolve().parent.parent / "build" / "exports.json"
 SEGMENTS = 8
+MAX_EXPORT_AGE = datetime.timedelta(hours=6)
 
 
 def bucket_name(acct):
@@ -100,10 +101,17 @@ def wait(ddb, sleep=time.sleep):
             raise SystemExit(1)
 
 
-def import_(ddb, acct, old, rehearsal, sleep=time.sleep):
+def import_(ddb, acct, old, rehearsal, sleep=time.sleep, allow_old_export=False, now=None):
     arns = _load()
     if old not in arns:
         raise SystemExit(f"{old}: exports.json 에 내보내기가 없다 (export 먼저)")
+    ex = ddb.describe_export(ExportArn=arns[old])["ExportDescription"]
+    when = ex.get("ExportTime")
+    if ex["ExportStatus"] != "COMPLETED":
+        raise SystemExit(f"{old}: 내보내기가 아직 {ex['ExportStatus']} 이다 (시각 {when}) — wait 로 끝날 때까지 기다린 뒤 가져온다")
+    age = (now or datetime.datetime.now(datetime.timezone.utc)) - when
+    if age > MAX_EXPORT_AGE and not allow_old_export:
+        raise SystemExit(f"{old}: 내보내기가 {when} 시각이라 6시간이 넘었다 — 다시 export 하거나, 일부러 옛 것을 쓰려면 --allow-old-export")
     new = TABLES[old]
     req = import_request(ddb.describe_table(TableName=old), bucket_name(acct), arns[old], old, new)
     arn = ddb.import_table(**req)["ImportTableDescription"]["ImportArn"]
@@ -146,6 +154,7 @@ def drop_rehearsal(ddb, name):
     if t.get("DeletionProtectionEnabled"):
         raise SystemExit(f"{name}: 삭제 방지가 켜져 있어 지우지 않는다")
     ddb.delete_table(TableName=name)
+    ddb.get_waiter("table_not_exists").wait(TableName=name)  # DELETING 중에 같은 이름으로 import 하면 실패한다
     print(f"{name} deleted")
 
 
@@ -159,6 +168,7 @@ def main(argv=None):
         p.add_argument("--table", required=True, choices=list(TABLES))
         if c == "import":
             p.add_argument("--rehearsal", action="store_true")
+            p.add_argument("--allow-old-export", action="store_true", help="6시간이 넘은 내보내기를 일부러 쓴다(COMPLETED 확인은 건너뛰지 않음)")
     p = sub.add_parser("drop-rehearsal")
     p.add_argument("--table", required=True, choices=list(TABLES.values()))
     a = ap.parse_args(argv)
@@ -176,7 +186,7 @@ def main(argv=None):
         elif a.cmd == "export":
             export(ddb, acct, a.table)
         else:
-            import_(ddb, acct, a.table, a.rehearsal)
+            import_(ddb, acct, a.table, a.rehearsal, allow_old_export=a.allow_old_export)
     return 0
 
 

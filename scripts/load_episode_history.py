@@ -48,7 +48,7 @@ def main():
                 print(json.dumps({'written': n}), flush=True)
     s3 = boto3.client('s3', region_name='ap-northeast-2')
     acc = boto3.client('sts').get_caller_identity()['Account']
-    bucket = f'readerboard-raw-html-{acc}-ap-northeast-2-an'
+    bucket = f'readerboard-raw-html-{acc}'
     stamp = os.path.basename(os.path.normpath(a.src))
     for fn in sorted(glob.glob(os.path.join(a.src, 'raw-*.jsonl.zst'))):
         s3.upload_file(fn, bucket, f'episode-history/backfill-{stamp}/{os.path.basename(fn)}')

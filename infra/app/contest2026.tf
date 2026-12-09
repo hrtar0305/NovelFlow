@@ -376,7 +376,8 @@ resource "aws_scheduler_schedule" "contest_2026_prep" {
   target {
     arn      = module.contest_2026_id_collector.arn
     role_arn = aws_iam_role.contest_2026_scheduler.arn
-    input    = jsonencode({ mode = "prep", execution_id = "prep-<aws.scheduler.scheduled-time>" })
+    # jsonencode 는 < > 를 \u003c \u003e 로 바꿔 Scheduler 의 컨텍스트 치환이 깨지므로 리터럴로 쓴다
+    input = "{\"mode\":\"prep\",\"execution_id\":\"prep-<aws.scheduler.scheduled-time>\"}"
 
     retry_policy {
       maximum_retry_attempts = 0

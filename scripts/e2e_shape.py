@@ -29,9 +29,9 @@ REGION = 'ap-northeast-2'
 # 대상 이름 표 — old = 지금 배포 이름(인벤토리), new = 설계 「이름 규칙」. {acct} 는 실행 때 STS 로 채운다.
 TARGETS = {
     'old': {
-        'daily_table': 'readerboard-daily-ranks', 'contest_table': 'readerboard-contest-2026', 'history_table': 'readerboard-episode-history',
-        'daily_bucket': 'np-trend-data-ranking', 'raw_bucket': 'readerboard-raw-html-{acct}-ap-northeast-2-an',
-        'contest_bucket': 'readerboard-contest-2026-{acct}', 'web_api': 'np-trend-webapp-api',
+        'daily_table': 'NovelRanks', 'contest_table': 'NovelFlowContest2026', 'history_table': 'NovelFlowEpisodeHistory',
+        'daily_bucket': 'np-trend-data-ranking', 'raw_bucket': 'novelflow-raw-html-{acct}-ap-northeast-2-an',
+        'contest_bucket': 'novelflow-contest-2026-{acct}', 'web_api': 'np-trend-webapp-api',
     },
     'new': {
         'daily_table': 'readerboard-daily-ranks', 'contest_table': 'readerboard-contest-2026', 'history_table': 'readerboard-episode-history',

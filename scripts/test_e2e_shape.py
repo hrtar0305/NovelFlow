@@ -51,6 +51,11 @@ class Aws:
 
 
 class T(unittest.TestCase):
+    def test_old_targets_keep_old_names(self):
+        # 옛 대상은 전환 전까지 옛 이름이어야 한다(접두 치환 실수로 리허설 사본을 읽으면 비교가 거짓 통과한다).
+        self.assertFalse([v for v in E.TARGETS['old'].values() if 'readerboard' in v])
+        self.assertEqual(E.TARGETS['mixed'], {**E.TARGETS['old'], 'web_api': E.TARGETS['new']['web_api']})
+
     def test_shape_of_nested_json(self):
         self.assertEqual(E.shape_of({'a': 1, 'b': [{'c': 'x'}]}),
                          {'$': ['dict'], '$.a': ['number'], '$.b': ['list'], '$.b[]': ['dict'], '$.b[].c': ['str']})

@@ -1,4 +1,8 @@
+import datetime
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
 import migrate_tables as m
 
@@ -49,6 +53,33 @@ class FakeDDB:
 
     def delete_table(self, **kw):
         self.deleted.append(kw)
+
+    def get_waiter(self, name):
+        ddb = self
+
+        class W:
+            def wait(self, **kw):
+                ddb.waited = (name, kw)
+        return W()
+
+    # import_ 용
+    export_status, export_time = "COMPLETED", None
+
+    def describe_export(self, ExportArn):
+        return {"ExportDescription": {"ExportStatus": self.export_status, "ExportTime": self.export_time}}
+
+    def import_table(self, **kw):
+        self.imported = kw
+        return {"ImportTableDescription": {"ImportArn": "imp"}}
+
+    def describe_import(self, ImportArn):
+        return {"ImportTableDescription": {"ImportStatus": "COMPLETED"}}
+
+    def update_table(self, **kw):
+        pass
+
+    def tag_resource(self, **kw):
+        pass
 
 
 class FakeS3:
@@ -102,6 +133,37 @@ class MigrateTablesTest(unittest.TestCase):
         ddb = FakeDDB(tags=[{"Key": "Rehearsal", "Value": "true"}])
         m.drop_rehearsal(ddb, "readerboard-daily-ranks")
         self.assertEqual(ddb.deleted, [{"TableName": "readerboard-daily-ranks"}])
+        self.assertEqual(ddb.waited, ("table_not_exists", {"TableName": "readerboard-daily-ranks"}))
+
+    def run_import(self, status, age_hours, **kw):
+        now = datetime.datetime(2026, 12, 20, 12, tzinfo=datetime.timezone.utc)
+        ddb = FakeDDB()
+        ddb.export_status, ddb.export_time = status, now - datetime.timedelta(hours=age_hours)
+        ddb.describe_table = lambda TableName: RANKS
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "exports.json"
+            f.write_text(json.dumps({"NovelRanks": ARN}))
+            old, m.EXPORTS = m.EXPORTS, f
+            try:
+                m.import_(ddb, "acct", "NovelRanks", False, now=now, **kw)
+            finally:
+                m.EXPORTS = old
+        return ddb
+
+    def test_import_refuses_in_progress_even_with_flag(self):
+        for kw in ({}, {"allow_old_export": True}):
+            with self.assertRaises(SystemExit) as c:
+                self.run_import("IN_PROGRESS", 1, **kw)
+            self.assertIn("NovelRanks", str(c.exception))
+
+    def test_import_refuses_old_export_unless_flag(self):
+        with self.assertRaises(SystemExit) as c:
+            self.run_import("COMPLETED", 7)
+        self.assertIn("NovelRanks", str(c.exception))
+        self.assertTrue(self.run_import("COMPLETED", 7, allow_old_export=True).imported)
+
+    def test_import_accepts_fresh_completed_export(self):
+        self.assertTrue(self.run_import("COMPLETED", 5).imported)
 
 
 if __name__ == "__main__":

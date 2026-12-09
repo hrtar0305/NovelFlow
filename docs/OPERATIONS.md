@@ -13,7 +13,9 @@
 | `webapp/frontend/` | `make -C infra web` — `npm run build` → S3 → CloudFront 무효화 |
 
 > **Terraform 전환일까지의 파이프라인 긴급 수정**: 이 변경(리소스 이름을 환경 변수로 받는 코드, 상태 머신 정의의 `${...}` 템플릿화)을 머지한 뒤로 main 의 파이프라인 코드는
-> 옛 Lambda·옛 배포 절차(`deploy.sh`, 이미지 푸시)와 맞지 않습니다. 옛 Lambda 는 전환일까지 이 변경 직전 커밋의 코드로 돌므로, 그 사이 긴급 수정은 **이 변경 직전 커밋에서 빌드**해 배포하세요.
+> 옛 Lambda·옛 배포 절차(`deploy.sh`, 이미지 푸시)와 맞지 않습니다. 옛 Lambda 는 전환일까지 이 변경 직전 커밋의 코드로 돌므로, 그 사이 긴급 수정은 **`9f29ef9`(이 브랜치 직전의 main 머지 커밋)에서 빌드**해 배포하세요. `contests/2026/deploy.sh` 는 `ALLOW_LEGACY_DEPLOY=1` 없이는 멈춥니다(옛 경로가 아니면 쓰지 마세요).
+>
+> `scripts/` 의 기본값은 이제 새 `readerboard-*` 리소스를 가리킵니다. 전환일까지 옛 리소스에 쓰려면 옛 이름을 명시해서 넘기거나 `9f29ef9` 의 스크립트를 쓰세요.
 
 ## 크롤러 (Docker/ECR)
 

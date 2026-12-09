@@ -476,7 +476,7 @@ def test_cookie_tier_preserved(self):              # auth-cookies 의 put_parame
 - [ ] **Step 1:** 작성 → `make plan STACK=app`.
 - [ ] **Step 2: 확인** — plan 에 `aws_s3_bucket_notification` · `aws_lambda_event_source_mapping` 이 **없고**, 스케줄 상태가 모두 DISABLED. 이미 있는 리소스의 변경 · 삭제 0.
 - [ ] **Step 3: PR** `feat/terraform-pipeline`(Task 11~14) → 머지 → `make apply STACK=data` → `make apply STACK=app`.
-- [ ] **Step 4: 부분 확인(노벨피아 요청 없음)** — 데일리 `test_mode` 입력으로 `readerboard-daily` 한 번(랭킹 목록까지), `readerboard-notify` 에 가짜 실패 이벤트. 오류 0.
+- [ ] **Step 4: 부분 확인(쓰기 없음)** — 데일리 `test_mode` 입력으로 `readerboard-daily` 한 번. `test_mode` 는 노벨피아에 로그인해 랭킹 목록 한 번만 받고(상세 크롤 · purge · 날짜 잠금 · 마감 · DynamoDB 쓰기 없음) 끝난다, `readerboard-notify` 에 가짜 실패 이벤트. 오류 0.
 
 ### Task 14: 테이블 이전 스크립트
 
@@ -512,19 +512,21 @@ def test_drop_rehearsal_copy(self):                   # 태그 있음 + 보호 �
 **Interfaces:**
 - Consumes: Task 12~14 전부.
 
-- [ ] **Step 1: 미리(리허설 며칠 전 가능)** — `migrate_tables.py prepare` → `export --table ContestStats2025` → `import --table ContestStats2025`(최종본, 태그 없음) → `wait` → `count` 같음. 이 테이블은 전환일에 data 스택이 import 한다.
-- [ ] **Step 2: 리허설 사본** — 나머지 3개 `export` → `import --rehearsal` → `wait`.
+- [ ] **Step 1: 미리(리허설 며칠 전 가능)** — `migrate_tables.py prepare` → `export --table ContestStats2025` → `wait` → `import --table ContestStats2025`(최종본, 태그 없음. 내보내기가 COMPLETED 이고 6시간 안이어야 한다 — 아니면 스크립트가 거절) → `count` 같음. 이 테이블은 전환일에 data 스택이 import 한다.
+- [ ] **Step 2: 리허설 사본** — 나머지 3개 `export` → `wait` → `import --rehearsal`. (`--allow-old-export` 는 일부러 오래된 내보내기를 쓸 때만 — 일반 절차에는 쓰지 않는다. `--rehearsal` 을 빼먹으면 `drop-rehearsal` 이 거절하는 사본이 남는다(안전한 쪽) — 확인한 뒤 손으로 지운다.)
+  - rehearsal PR(`chore/pipeline-rehearsal`)은 데일리 사본이 만들어진 뒤에 올린다(CI plan 이 스트림 ARN 때문에 `data.aws_dynamodb_table` 을 읽으므로 사본이 없으면 실패한다) — 가져오기가 끝난 뒤 올려야 CI plan 이 통과한다.
 - [ ] **Step 3: 버킷 복사** — `aws s3 sync s3://<옛> s3://<새>` 3개(데일리 · 원본 · 2026 상태). 원본 버킷에는 2025 공모전 목록도: `aws s3 sync s3://np-trend-contest-2025 s3://readerboard-raw-html-<acct>/archive/contest-2025/`.
 - [ ] **Step 4: 연결** — rehearsal PR 머지 → `make apply STACK=app`(S3 알림 · ESM 생성). `copy_params.py --only /readerboard/daily/auth-cookies --overwrite`.
 - [ ] **Step 5: 실제 쓰기 실행**
   - `readerboard-daily` 를 입력 `{"scheduled": true}` 로 한 번 — 날짜 잠금(`AcquireRunLock`)까지 탄다. 데일리 잠금은 IAM 오류도 잡고 넘어가므로(`States.ALL` → 계속) 성공만 보지 말고 사본에 `RUN_LOCK#<오늘>` 항목이 생겼는지 본다(사본은 전환일에 지워진다).
   - `readerboard-contest-2026` 을 어제 날짜 `reprocess` 로 한 번.
-  - 스케줄러 역할: 그룹 `readerboard` 에 한 번만 도는 스케줄(`at(<5분 뒤>)`, 대상 `readerboard-daily`, 입력 `{"test_mode": true}`, 데일리 스케줄과 같은 역할 · DLQ)을 CLI 로 만들어 실행이 시작되는지 보고 지운다.
+  - 스케줄러 실행 확인: 그룹 `readerboard` 에 한 번만 도는 스케줄(`at(<5분 뒤>)`, 대상 `readerboard-daily`, 입력 `{"test_mode": true}`, 데일리 스케줄과 같은 역할 · DLQ)을 CLI 로 만들어 실행이 시작되는지 보고 지운다.
 - [ ] **Step 6: 리허설로 못 타는 경로의 권한** — `aws iam simulate-principal-policy` 로 아래가 모두 `allowed`:
   - 공모전 상태 머신 역할 → `dynamodb:PutItem` on `readerboard-contest-2026`(공모전 잠금은 조건 실패만 잡아서 권한이 없으면 자정 실행이 곧바로 실패한다).
-  - 공모전 파서 역할 → 원본 버킷 `contest/2026/<날짜>/x` `s3:PutObject`, 상태 버킷 `history-results/x` `s3:PutObject`, `readerboard-contest-2026` `dynamodb:Query`, `readerboard-episode-history` `dynamodb:GetItem` · `PutItem` · `UpdateItem`(실제 코드가 쓰는 액션으로).
-  - 공모전 수집기 역할 → auth-cookies `ssm:GetParameter`, 상태 버킷 읽기 · 쓰기.
-  - 스케줄러 역할 → `states:StartExecution` on `readerboard-contest-2026`, `sqs:SendMessage` on `readerboard-daily-schedule-dlq`.
+  - 공모전 파서 역할 → 원본 버킷 `contest/2026/<날짜>/x` `s3:PutObject`, 상태 버킷 `runs/x` `s3:PutObject`, `readerboard-contest-2026` `dynamodb:BatchGetItem`, `readerboard-episode-history` `dynamodb:GetItem` · `PutItem`(실제 코드가 쓰는 액션으로).
+  - 공모전 상태 머신 역할 → 상태 버킷 `history-results/x` `s3:PutObject`(ResultWriter — 파서가 아니라 상태 머신 역할이 쓴다).
+  - 공모전 수집기 역할 → auth-cookies `ssm:GetParameter`, 상태 버킷 읽기 · 쓰기 · `s3:ListBucket`.
+  - 스케줄러 역할은 둘이다: 공모전 스케줄러 역할 `readerboard-contest-2026-scheduler` → `states:StartExecution` on `readerboard-contest-2026`, 데일리 스케줄러 역할 `readerboard-daily-scheduler` → `sqs:SendMessage` on `readerboard-daily-schedule-dlq`.
 - [ ] **Step 7: 확인** — 실행 둘 다 SUCCEEDED, 새 Lambda 로그 오류 0, 사본 `readerboard-daily-ranks` 에 오늘 날짜 항목 · `STATS#<오늘>` · `RSNAP#<오늘>` · `RUN_LOCK#<오늘>`, `readerboard-episode-history` 갱신 시각 오늘, 적재 · 검색 동기화 Lambda 호출 성공(DLQ 0), 공모전 사본에 어제 날짜 값이 옛 테이블과 같음(작품 3개 표본 비교). 문제가 있으면 고친 뒤 같은 날 다시 하거나 전환일을 미룬다.
 - [ ] **Step 8: E2E(체크리스트 「리허설」)** — 먼저 `python scripts/e2e_shape.py snapshot --target old --out <스크래치>/old-now.json` → `compare` 기준값(`docs/superpowers/specs/e2e-baseline/2026-12-08.json`) 차이 없음(기준값이 아직 유효한지 — 지난 날짜 sha256 이 다르면 체크리스트 「기준값을 다시 뜨는 경우」). 그다음 `snapshot --target new --daily-date <오늘> --contest-date <어제> --out <스크래치>/rehearsal.json` → `compare` 기준값: 데일리 · 공모전 절의 형식 · 개수 · 특수 항목이 같음(웹 절은 새 함수가 아직 옛 테이블을 읽는다).
 
@@ -534,7 +536,7 @@ def test_drop_rehearsal_copy(self):                   # 태그 있음 + 보호 �
 - Modify: `infra/data/main.tf`(테이블 4개 + `import {}` 블록, PITR · 삭제 방지 · 데일리 스트림), `infra/app/terraform.tfvars`(`pipeline_stage = "live"`) — PR `chore/pipeline-live`(가져오기가 끝난 뒤 올려야 CI plan 이 통과한다)
 
 - [ ] **Step 1:** 00:00 공모전 실행이 SUCCEEDED 로 끝났는지 먼저 본다. 그다음 E2E 용으로 옛 시스템의 마지막 날을 떠 둔다: `python scripts/e2e_shape.py snapshot --target old --out <스크래치>/cut-old.json`(기본 날짜 — 출력 줄의 데일리 · 공모전 날짜를 Step 5 에 쓴다). 그 뒤 옛 스케줄 `run-np-trend-crawler-daily` · `NovelFlowContest2026Daily` DISABLED.
-- [ ] **Step 2:** `drop-rehearsal` 3개 → `export` 3개 → `import` 3개(태그 없음) → `wait`.
+- [ ] **Step 2:** `drop-rehearsal` 3개 → `export` 3개 → `wait` → `import` 3개(태그 없음).
 - [ ] **Step 3:** `aws s3 sync --delete` 옛 → 새 3개(리허설이 쓴 파일을 지우고 어젯밤 공식 파일을 들임 — 데일리 알림이 어제 파일을 한 번 적재해도 같은 값). 원본 버킷은 `--exclude 'archive/*'` — 없으면 Task 15 Step 3 에서 옮긴 2025 공모전 목록이 지워지고 4단계에 출처 버킷까지 지워져 영구 유실된다. 끝나면 `aws s3 ls s3://readerboard-raw-html-<acct>/archive/contest-2025/ --recursive | wc -l` 이 출처 객체 수와 같은지 본다.
 - [ ] **Step 4:** PR `chore/pipeline-live` → CI plan: data 는 "가져오기 4 · 변경 4(PITR · 보호 · 스트림)" 외 0, app 은 ESM 교체(새 스트림 ARN) · 스케줄 2개 ENABLED · 웹 API 환경 변수 변경. 머지 → `make apply STACK=data` → `make apply STACK=app`.
 - [ ] **Step 5: 확인** — `count` 4개 같음, 웹 API 직접 호출 다섯 개가 Task 10a Step 3 결과와 같음, 사이트 한 번.

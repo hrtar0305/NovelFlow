@@ -21,7 +21,7 @@ from app import summarize_author  # noqa: E402
 
 def main():
     s3 = boto3.client('s3', region_name='ap-northeast-2')
-    bucket = f"novelflow-contest-2026-{boto3.client('sts').get_caller_identity()['Account']}"
+    bucket = f"readerboard-contest-2026-{boto3.client('sts').get_caller_identity()['Account']}"
     keys = []
     for page in s3.get_paginator('list_objects_v2').paginate(Bucket=bucket, Prefix='authors/'):
         keys += [o['Key'] for o in page.get('Contents', [])]
