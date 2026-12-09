@@ -1,5 +1,5 @@
 """쓸 수 없는 결과 다시 받기와 적재 게이트 — `cd contests/2026/contest_detail_parser && python -m unittest test_retry_gate`."""
-import os, sys, unittest
+import os, sys, threading, unittest
 from unittest import mock
 os.environ.setdefault('AWS_DEFAULT_REGION', 'ap-northeast-2')
 os.environ.setdefault('DYNAMODB_TABLE_NAME', 't')
@@ -20,18 +20,20 @@ def holder(nid, reason):
 
 
 class BatchRetry(unittest.TestCase):
-    def run_batch(self, outcomes):
-        """outcomes[id] = 차례로 낼 (item, ok)."""
+    def run_batch(self, outcomes, bi=None, hook=None):
+        """outcomes[id] = 차례로 낼 (item, ok). bi = BatchInput 에 더할 것, hook(nid) = 받기마다 부를 것(동시 시험용)."""
         seq = {k: iter(v) for k, v in outcomes.items()}
         def parse_one(s, nid, d, e):
+            if hook:
+                hook(nid)
             r = next(seq[nid])
             if isinstance(r, Exception):
                 raise r
             return r[0], [{'kind': 'detail', 'n': nid}], r[1]
         with mock.patch.object(P, '_parse_one', side_effect=parse_one), \
              mock.patch.object(P.time, 'sleep') as sleep, mock.patch.object(P, '_upload_raw_batch', return_value=True) as up:
-            out = P.parse_dmap_batch({'Items': list(outcomes), 'BatchInput': {'date': DATE}}, None)
-        self.raw = up.call_args.args[1]
+            out = P.parse_dmap_batch({'Items': list(outcomes), 'BatchInput': {'date': DATE, **(bi or {})}}, None)
+        self.raw = [r for c in up.call_args_list for r in c.args[1]]   # 원본 조각(RAW_CHUNK)을 이어 붙인 것, 없으면 []
         return {i['ID']: i['Title'] for i in out['items']}, out, sleep
 
     def test_transient_alert_recovers_at_batch_end(self):
@@ -141,6 +143,76 @@ class Budget(unittest.TestCase):
         self.assertEqual(titles, {})
         self.assertEqual([f['id'] for f in out['failed']], ['1'])
         self.assertTrue(out['failed'][0]['error'].startswith('TimeBudget'))
+
+
+class Workers(unittest.TestCase):
+    """묶음 안 동시 받기(R3, 2026-12-09) — 스레드 수가 달라도 결과 · 실패 · 원본의 순서와 내용이 같아야 한다."""
+
+    def outcomes(self):
+        bad, net = P.UnusableResponse('empty page'), requests.exceptions.ConnectionError('reset')
+        return {'1': [(real('1'), True)],
+                '2': [(holder('2', 'Inaccessible'), False), (real('2'), True)],
+                '3': [net] * P.Config.MAX_INTERNAL_RETRIES,
+                '4': [bad, bad, bad],
+                '5': [({**real('5'), 'RetentionFetchError': ['parse']}, True), (real('5'), True)],
+                '6': [net, (real('6'), True)],
+                '7': [(holder('7', 'Inaccessible'), False)] * 3,
+                '8': [(real('8'), True)]}
+
+    def test_same_output_as_sequential(self):
+        slow = lambda nid: threading.Event().wait(0.002 * (9 - int(nid)))   # 앞 번호가 늦게 끝나게 — 순서를 메인 스레드가 지키는지
+        runs = []
+        for w in (1, 4):
+            t = BatchRetry()
+            _, out, _ = t.run_batch(self.outcomes(), bi={'workers': w}, hook=slow)
+            runs.append((out, [(k, at) for k, _, at in t.raw]))
+        self.assertEqual(runs[0], runs[1])
+        self.assertEqual([f['id'] for f in runs[1][0]['failed']], ['3', '4'])
+
+    def test_inflight_capped_by_workers_and_round(self):
+        def peak(bi):
+            lock, now, top = threading.Lock(), [0], [0]
+            def hook(nid):
+                with lock:
+                    now[0] += 1
+                    top[0] = max(top[0], now[0])
+                threading.Event().wait(0.01)
+                with lock:
+                    now[0] -= 1
+            BatchRetry().run_batch({str(i): [(real(str(i)), True)] for i in range(1, 13)}, bi=bi, hook=hook)
+            return top[0]
+        self.assertTrue(2 <= peak({'workers': 4}) <= 4)
+        self.assertEqual(peak({'workers': 4, 'round': 1}), 1)   # 다시 받는 라운드는 하나씩
+
+    def test_session_and_table_per_thread(self):
+        with mock.patch.object(P.boto3, 'resource', side_effect=lambda *a, **k: mock.MagicMock()):
+            def grab():
+                return P._session(), P._session(), P._history_table(), P._history_table()
+            a = P._pool_map(lambda _: grab(), [0], 1)[0]
+            b = P._pool_map(lambda _: grab(), [0], 1)[0]   # 호출마다 새 스레드 — 새 세션
+        self.assertIs(a[0], a[1])
+        self.assertIs(a[2], a[3])
+        self.assertIsNot(a[0], b[0])
+        self.assertIsNot(a[2], b[2])
+
+
+class RawChunks(unittest.TestCase):
+    def test_upload_split_by_chunk(self):
+        raw = [(str(i), [], 'x') for i in range(120)]
+        with mock.patch.object(P, '_upload_raw_batch', side_effect=[True, False, True]) as up:
+            failed = P._upload_raw('e', raw, DATE, None)
+        self.assertEqual([len(c.args[1]) for c in up.call_args_list], [50, 50, 20])
+        self.assertEqual([c.kwargs['part'] for c in up.call_args_list], [0, 1, 2])
+        self.assertEqual(failed, 50)
+
+    def test_part_suffix_only_after_first(self):
+        ctx = mock.Mock(aws_request_id='rid')
+        with mock.patch.object(P.Config, 'RAW_BUCKET', 'b'), mock.patch.object(P.raw_store, 'build_json_payload', return_value=(b'{}', None)), \
+             mock.patch.object(P.boto3, 'client') as cl:
+            P._upload_raw_batch('e', [('1', [])], DATE, ctx)
+            P._upload_raw_batch('e', [('1', [])], DATE, ctx, part=2)
+        keys = [c.kwargs['Key'] for c in cl.return_value.put_object.call_args_list]
+        self.assertEqual([k.rsplit('/', 1)[1] for k in keys], ['rid.jsonl.zst', 'rid-2.jsonl.zst'])
 
 
 class Gate(unittest.TestCase):

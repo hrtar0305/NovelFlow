@@ -3,7 +3,9 @@ import logging
 import json
 import os
 import requests
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from urllib.parse import urljoin
 from bs4 import BeautifulSoup
@@ -27,8 +29,8 @@ class Config:
     USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/108.0.0.0 Safari/537.36"
     MAX_INTERNAL_RETRIES = 3 # Max retries for individual novel parsing
     # DMap 판: 묶음 하나에 쓸 시간. 자식이 EXPRESS(최대 5분)라 넘기면 받은 작품까지 통째로 버려진다. 넘으면 남은 작품을
-    # `failed`(TimeBudget)로 돌려주고 Reconcile 이 다음 라운드에 다시 받는다. 예산 뒤에도 진행 중인 한 편(최악 약 95초)과
-    # 원본 업로드가 ParseBatch 제한(280초) 안에 들어가도록 잡는다.
+    # `failed`(TimeBudget)로 돌려주고 Reconcile 이 다음 라운드에 다시 받는다. 예산 뒤에도 진행 중인 작품(동시에 최대 workers 편,
+    # 함께 끝나므로 최악 약 95초)과 원본 업로드가 ParseBatch 제한(280초) 안에 들어가도록 잡는다.
     DMAP_TIME_BUDGET_SECONDS = float(os.environ.get('DMAP_TIME_BUDGET_SECONDS', '170'))
     # 연재 기록(설계 docs/superpowers/specs/2026-10-05-episode-upload-history-design.md)
     EPISODE_HISTORY_TABLE = os.environ.get('EPISODE_HISTORY_TABLE', 'readerboard-episode-history')
@@ -90,12 +92,12 @@ def _now_iso():
     return datetime.now(timezone.utc).isoformat(timespec='milliseconds')
 
 
-def _upload_raw_batch(execution_id, raw_batch, crawl_date, context, prefix=None):
+def _upload_raw_batch(execution_id, raw_batch, crawl_date, context, prefix=None, part=0):
     """이 배치가 받은 원본을 한 덩어리로 묶어 S3 에 올린다.
 
-    키는 `{prefix}/{year}/{date}/{request_id}.jsonl.zst` 다. 묶음마다 객체가 하나씩
+    키는 `{prefix}/{year}/{date}/{request_id}[-{part}].jsonl.zst` 다. 묶음마다 객체가 하나씩
     생기므로 이름이 겹치면 안 되는데, Lambda 요청 ID 가 호출마다 유일하고 재시도
-    시에도 새로 발급되므로 그대로 쓴다.
+    시에도 새로 발급되므로 그대로 쓴다. 한 호출이 `RAW_CHUNK` 편을 넘기면 조각 번호(`part` ≥ 1)를 붙인다(`_upload_raw`).
 
     실패해도 예외를 올리지 않는다 — 원본은 부가 기능이고, 여기서 raise 하면 묶음 전체가
     실패해 받은 작품까지 버려진다. 대신 `False` 를 돌려주고 호출부가 `raw_failed` 로 센다.
@@ -114,7 +116,7 @@ def _upload_raw_batch(execution_id, raw_batch, crawl_date, context, prefix=None)
 
         blob = raw_store.bundle(payloads)
         rid = getattr(context, 'aws_request_id', 'unknown')
-        key = f"{prefix or f'{Config.RAW_PREFIX}/{Config.CONTEST_YEAR}'}/{crawl_date}/{rid}.jsonl.zst"
+        key = f"{prefix or f'{Config.RAW_PREFIX}/{Config.CONTEST_YEAR}'}/{crawl_date}/{rid}{f'-{part}' if part else ''}.jsonl.zst"
         boto3.client('s3', region_name=Config.AWS_REGION).put_object(
             Bucket=Config.RAW_BUCKET, Key=key, Body=blob, ContentType='application/zstd',
         )
@@ -125,6 +127,52 @@ def _upload_raw_batch(execution_id, raw_batch, crawl_date, context, prefix=None)
     except Exception as e:  # noqa: BLE001
         _log(logging.ERROR, execution_id, f"Failed to upload raw batch: {e}", exc_info=True)
         return False
+
+
+# 원본 객체 하나에 담는 편수. 묶음이 이보다 크면(R3, 2026-12-09) 잘라 올린다 — 200편을 한 번에 묶으면 메모리(50편 실측 296MB)를 넘고,
+# 원본 재계산(ReprocessRound 객체 2개씩)이 자식 하나에 400편을 받게 된다.
+RAW_CHUNK = 50
+
+
+def _upload_raw(execution_id, raw, crawl_date, context, prefix=None):
+    """`RAW_CHUNK` 편씩 잘라 `_upload_raw_batch` 로 올린다. 반환: 못 올린 편수."""
+    failed = 0
+    for n, i in enumerate(range(0, len(raw), RAW_CHUNK)):
+        chunk = raw[i:i + RAW_CHUNK]
+        if not _upload_raw_batch(execution_id, chunk, crawl_date, context, prefix=prefix, part=n):
+            failed += len(chunk)
+    return failed
+
+
+# --- 묶음 안 동시 받기(R3, 2026-12-09) -------------------------------------------------------
+# 호출마다 새 스레드 풀이라 스레드별 세션·테이블도 호출마다 새것이다(지금처럼 '호출당 세션 하나', workers=1 이면 동작이 같다).
+# requests.Session 과 boto3 resource 는 스레드 사이에 나눠 쓰면 안전하지 않아 스레드마다 따로 둔다.
+_tls = threading.local()
+
+
+def _session():
+    s = getattr(_tls, 'session', None)
+    if s is None:
+        s = _tls.session = requests.Session()
+        s.headers.update({"User-Agent": Config.USER_AGENT})
+    return s
+
+
+def _pool_map(fn, items, workers):
+    """fn 을 workers 개 스레드로 돌려 결과를 **입력 순서대로** 돌려준다. 예상 밖 예외는 올리고, 시작하지 않은 작업은 버린다."""
+    pool = ThreadPoolExecutor(max_workers=max(1, workers))
+    try:
+        return list(pool.map(fn, items))
+    finally:
+        pool.shutdown(cancel_futures=True)
+
+
+_CUT = object()   # 묶음 끝 다시 받기에서 예산을 넘겨 시작하지 않은 작품
+
+
+def _workers(bi):
+    """묶음 안 동시 받기 수. 다시 받는 라운드(round ≥ 1, 10편 · 동시 3)는 하나씩 — 빠진 작품을 천천히 받는다는 뜻을 지킨다."""
+    return 1 if int(bi.get('round') or 0) else max(1, int(bi.get('workers') or 1))
 
 
 class UnusableResponse(requests.exceptions.RequestException):
@@ -282,14 +330,17 @@ def _parse_one(session, novel_id, crawl_date, execution_id, crawled_at=None):
     return item, pages, ok
 
 
-_history_table_obj = None
+_boto_lock = threading.Lock()
 
 
 def _history_table():
-    global _history_table_obj
-    if _history_table_obj is None:
-        _history_table_obj = boto3.resource('dynamodb', region_name=Config.AWS_REGION).Table(Config.EPISODE_HISTORY_TABLE)
-    return _history_table_obj
+    """스레드마다 따로 쓰는 테이블 객체(boto3 resource 는 스레드 사이에 나눠 쓰면 안 된다). 만들기는 잠금 아래 기본 세션으로 한다 —
+    스레드마다 세션을 새로 만들면 서비스 모델을 다시 읽어 객체 하나에 약 30배(로컬 0.06초 대 0.002초)가 든다."""
+    t = getattr(_tls, 'history_table', None)
+    if t is None:
+        with _boto_lock:
+            t = _tls.history_table = boto3.resource('dynamodb', region_name=Config.AWS_REGION).Table(Config.EPISODE_HISTORY_TABLE)
+    return t
 
 
 def _attach_history(session, novel_id, pages, crawled_at, write, execution_id, table=None, conflict=None, out_of_time=None, eps=None):
@@ -345,7 +396,7 @@ def parse_dmap_batch(event, context):
         return reparse_raw_batch(event, context)
     if (event.get('BatchInput') or {}).get('history'):
         return history_dmap_batch(event, context)
-    started = time.monotonic()
+    started, cpu0 = time.monotonic(), time.process_time()
 
     def over_budget():
         return time.monotonic() - started > Config.DMAP_TIME_BUDGET_SECONDS
@@ -353,36 +404,47 @@ def parse_dmap_batch(event, context):
     bi = event.get('BatchInput') or {}
     execution_id, crawl_date = bi.get('execution_id', 'N/A'), bi.get('date')
     ids = [str(x).strip() for x in event.get('Items') or []]
-    session = requests.Session()
-    session.headers.update({"User-Agent": Config.USER_AGENT})
+    workers = _workers(bi)
     results, failed, raw_batch = [], [], []
     retry, fallback, replaced, cut = [], {}, {}, []   # 다시 받을 번호, 그 번호의 최신 결과, 다시 받은 원본, 예산 때문에 못 다시 받은 번호
     # 재시도 경로 시험(그림자 실행 전용): 첫 라운드에서 번호 % N == 0 인 작품을 받지 않고 네트워크 실패로 돌려준다.
     inject = int(bi.get('inject_fail_mod') or 0) if bi.get('dry_run') and int(bi.get('round') or 0) == 0 else 0
-    for novel_id in ids:
-        item, last_error = None, None
+
+    def first(novel_id):
+        """한 편 받기(스레드 안) → (item, pages, ok, error). 목록 채우기는 메인 스레드가 입력 순서대로 한다."""
         if inject and int(novel_id) % inject == 0:
-            failed.append({"id": novel_id, "error": "injected"})
-            continue
+            return None, None, None, "injected"
         if over_budget():
-            failed.append({"id": novel_id, "error": "TimeBudget"})
-            continue
+            return None, None, None, "TimeBudget"
+        last_error = None
         for attempt in range(Config.MAX_INTERNAL_RETRIES):
             if attempt and over_budget():
-                last_error = f"TimeBudget (after {last_error})"
-                break
+                return None, None, None, f"TimeBudget (after {last_error})"
             try:
-                item, pages, _ok = _parse_one(session, novel_id, crawl_date, execution_id)
-                raw_batch.append((novel_id, pages, item.get("CrawledAt")))
-                break
+                return (*_parse_one(_session(), novel_id, crawl_date, execution_id), None)
             except requests.exceptions.RequestException as e:
                 last_error = f"{type(e).__name__}: {str(e)[:160]}"
                 _log(logging.WARNING, execution_id, f"Network error for {novel_id} (attempt {attempt + 1}): {e}", novel_id=novel_id)
                 if attempt + 1 < Config.MAX_INTERNAL_RETRIES:
-                    time.sleep(2 * (attempt + 1))   # 2초, 4초 — 순간적인 끊김을 넘긴다
+                    time.sleep(2 * (attempt + 1))   # 2초, 4초 — 순간적인 끊김을 넘긴다(그 스레드만 쉰다)
+        return None, None, None, last_error
+
+    def again(novel_id):
+        """묶음 끝 다시 받기(스레드 안) → (item, pages, ok) · 네트워크 실패면 None · 예산을 넘겨 시작하지 않았으면 _CUT."""
+        if over_budget():
+            return _CUT
+        try:
+            return _parse_one(_session(), novel_id, crawl_date, execution_id)
+        except requests.exceptions.RequestException as e:
+            _log(logging.WARNING, execution_id, f"Network error on retry for {novel_id}: {e}", novel_id=novel_id)
+            return None
+
+    for novel_id, (item, pages, _ok, error) in zip(ids, _pool_map(first, ids, workers)):
         if item is None:
-            failed.append({"id": novel_id, "error": last_error})
-        elif not _ok or item.get("RetentionFetchError"):
+            failed.append({"id": novel_id, "error": error})
+            continue
+        raw_batch.append((novel_id, pages, item.get("CrawledAt")))
+        if not _ok or item.get("RetentionFetchError"):
             retry.append(novel_id)
             fallback[novel_id] = item
         else:
@@ -394,24 +456,22 @@ def parse_dmap_batch(event, context):
             break
         _log(logging.WARNING, execution_id, f"Retrying {len(retry)} unusable results.", ids=retry[:20])
         time.sleep(wait)
-        again = []
-        for n, novel_id in enumerate(retry):
-            if over_budget():
-                cut += retry[n:]
-                break
-            try:
-                item, pages, _ok = _parse_one(session, novel_id, crawl_date, execution_id)
-            except requests.exceptions.RequestException as e:
-                _log(logging.WARNING, execution_id, f"Network error on retry for {novel_id}: {e}", novel_id=novel_id)
-                again.append(novel_id)
+        still = []
+        for novel_id, r in zip(retry, _pool_map(again, retry, workers)):
+            if r is _CUT:
+                cut.append(novel_id)
                 continue
+            if r is None:
+                still.append(novel_id)
+                continue
+            item, pages, _ok = r
             fallback[novel_id] = item
             replaced[novel_id] = (pages, item.get("CrawledAt"))
             if not _ok or item.get("RetentionFetchError"):
-                again.append(novel_id)
+                still.append(novel_id)
             else:
                 _log(logging.INFO, execution_id, "Recovered on retry.", novel_id=novel_id)
-        retry = again
+        retry = still
     if retry and over_budget():
         cut += retry   # 라운드를 시작하지도 못했다
     if cut:
@@ -427,11 +487,14 @@ def parse_dmap_batch(event, context):
     # 그림자 실행(dry_run)은 원본을 올리지 않는다 — 받기 마감(자정 + 1시간)에서 면제라 며칠 뒤에 받은 값일 수 있고, 그 묶음이
     # `{date}/` 접두어에 섞이면 원본 재계산이 늦은 값을 그 날짜의 자정 값으로 적재한다(리뷰 2026-10-04). `raw: false` 를 빠뜨려도 막힌다.
     upload = bi.get('raw', True) and not bi.get('dry_run')
-    raw_ok = _upload_raw_batch(execution_id, raw_batch, crawl_date, context) if upload else True
-    _log(logging.INFO, execution_id, "DMap batch complete.", total=len(ids), ok=len(results), failed=len(failed), raw_ok=raw_ok,
+    raw_failed = _upload_raw(execution_id, raw_batch, crawl_date, context) if upload else 0
+    out = {"items": results, "failed": failed, "raw_failed": raw_failed}
+    # workers · cpu(모든 스레드 합) · out_kb(자식 출력 256KB 상한 감시)는 R3 판단용(2026-12-09) — 해석 비율 f = cpu / (vCPU × seconds).
+    _log(logging.INFO, execution_id, "DMap batch complete.", total=len(ids), ok=len(results), failed=len(failed), raw_ok=not raw_failed,
          over_budget=sum(1 for f in failed if str(f.get("error") or "").startswith("TimeBudget")),
-         seconds=round(time.monotonic() - started, 1))
-    return {"items": results, "failed": failed, "raw_failed": 0 if raw_ok else len(raw_batch)}
+         seconds=round(time.monotonic() - started, 1), workers=workers, cpu=round(time.process_time() - cpu0, 1),
+         out_kb=round(len(json.dumps(out, ensure_ascii=False, default=str).encode()) / 1024, 1))
+    return out
 
 
 def history_dmap_batch(event, context):
@@ -444,42 +507,51 @@ def history_dmap_batch(event, context):
     받은 목록 쪽은 묶음 하나로 원본 버킷 `episode-history/contest{year}/{date}/` 에 둔다 — 원본 재계산 접두어(`{RAW_PREFIX}/{year}/{date}/`)
     밖이라 재계산이 읽지 않는다. 실패는 묶음 안에 가둔다(작품마다 로그) — 다음 확인이 마지막 확인일부터 채운다.
     """
-    started = time.monotonic()
+    started, cpu0 = time.monotonic(), time.process_time()
 
     def over_budget():
         return time.monotonic() - started > Config.DMAP_TIME_BUDGET_SECONDS
 
     bi = event.get('BatchInput') or {}
     execution_id, date, write = bi.get('execution_id', 'N/A'), bi.get('date'), not bi.get('dry_run')
+    workers = _workers(bi)
     # 번호만 온 목록(회차 수 없음)이면 건너뛰기만 못 한다(전부 받는다).
     items = [x if isinstance(x, dict) else {'id': x} for x in event.get('Items') or []]
     ids = [str(x['id']).strip() for x in items]
     eps = {str(x['id']).strip(): int(x['eps']) for x in items if x.get('eps') is not None}
-    session = requests.Session()
-    session.headers.update({"User-Agent": Config.USER_AGENT})
     history = {'new': 0, 'gone': 0, 'pages': 0, 'errors': 0, 'skipped': 0, 'over_budget': 0}
-    raw = []
-    for novel_id in ids:
+
+    def one(novel_id):
+        """한 편(스레드 안) → (요약 또는 None(오류), 받은 쪽) · 예산을 넘겨 시작하지 않았으면 None."""
         if over_budget():
-            history['over_budget'] += 1
-            continue
+            return None
         pages = []
         try:
-            h = _attach_history(session, novel_id, pages, datetime.now(timezone.utc).isoformat(), write=write, execution_id=execution_id,
-                                table=_history_table(), out_of_time=over_budget, eps=eps.get(novel_id))
+            return _attach_history(_session(), novel_id, pages, datetime.now(timezone.utc).isoformat(), write=write, execution_id=execution_id,
+                                   table=_history_table(), out_of_time=over_budget, eps=eps.get(novel_id)), pages
+        except Exception as e:  # noqa: BLE001
+            _log(logging.WARNING, execution_id, f"Episode history update failed for {novel_id}: {e}", novel_id=novel_id)
+            return None, pages
+
+    raw = []
+    for novel_id, r in zip(ids, _pool_map(one, ids, workers)):
+        if r is None:
+            history['over_budget'] += 1
+            continue
+        h, pages = r
+        if h is None:
+            history['errors'] += 1
+        else:
             for k in ('new', 'gone', 'pages'):
                 history[k] += h[k]
             if not h['pages'] and eps.get(novel_id) == 0:
                 history['skipped'] += 1
-        except Exception as e:  # noqa: BLE001
-            history['errors'] += 1
-            _log(logging.WARNING, execution_id, f"Episode history update failed for {novel_id}: {e}", novel_id=novel_id)
         if pages:
             raw.append((novel_id, pages))
-    raw_ok = (_upload_raw_batch(execution_id, raw, date, context, prefix=f"episode-history/contest{Config.CONTEST_YEAR}")
+    raw_ok = (not _upload_raw(execution_id, raw, date, context, prefix=f"episode-history/contest{Config.CONTEST_YEAR}")
               if write and bi.get('raw', True) else True)
     _log(logging.INFO, execution_id, "History batch complete.", total=len(ids), history=history, raw_ok=raw_ok,
-         seconds=round(time.monotonic() - started, 1))
+         seconds=round(time.monotonic() - started, 1), workers=workers, cpu=round(time.process_time() - cpu0, 1))
     return {"history": history, "raw_ok": raw_ok}
 
 
