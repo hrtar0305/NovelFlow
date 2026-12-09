@@ -6,6 +6,7 @@ from unittest import mock
 
 os.environ.update({'API_ENDPOINT': 'https://example.invalid/ping', 'API_KEY_PARAM': '/readerboard/test/api-key'})
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.modules.setdefault('urllib3', mock.Mock())   # CI utils 작업은 의존성을 깔지 않는다(Lambda 런타임엔 botocore 와 함께 있음). 테스트는 W.http 를 바꿔 끼운다.
 import lambda_warmer as W
 
 
