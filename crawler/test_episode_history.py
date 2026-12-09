@@ -205,5 +205,84 @@ class Update(unittest.TestCase):
         self.assertEqual(t.puts, 1)
         self.assertIn('1', t.item['Episodes'])
 
+
+class Marks:
+    """확인 표지 테이블 흉내(put_item 만). `fail` 이면 권한 오류처럼 실패한다."""
+    def __init__(self, fail=False):
+        self.items, self.fail = {}, fail
+
+    def put_item(self, Item):
+        if self.fail:
+            raise RuntimeError('AccessDenied')
+        self.items[Item['NovelId']] = Item
+
+
+SEEN = [['2', 'EP.2', '2026-12-01', ''], ['1', 'EP.1', '2026-11-30', '']]
+NIGHTS = ['2026-12-01T21:02:00+09:00', '2026-12-02T21:02:00+09:00', '2026-12-03T21:02:00+09:00']
+
+
+def night(t, at, seen=SEEN, scheduled=(), checks=None):
+    return eh.update_record(t, '7', lambda old: eh.merge(old, seen, at, eh.FULL, True, list(scheduled)),
+                            conflict=FakeTable.Conflict, checks=checks)
+
+
+class Marked(unittest.TestCase):
+    """바뀐 밤에만 기록을 쓰고 나머지는 확인 표지(R4, DECISIONS 2026-12-09)."""
+
+    def test_check_mark_gives_same_days_as_rewritten_record(self):
+        # 핵심: 매일 통째로 다시 쓴 기록과 '첫 기록 + 마지막 표지'가 화면(day_counts)에 같은 날들을 준다.
+        every, marked, marks = FakeTable(), FakeTable(), Marks()
+        for at in NIGHTS:
+            night(every, at)
+            night(marked, at, checks=marks)
+        self.assertEqual((every.puts, marked.puts), (3, 1))
+        seen = eh.with_check(marked.item, marks.items['7'])
+        for cutoff in (None, '2026-12-03T23:59:59+09:00', '2026-12-04T03:00:00+09:00'):
+            self.assertEqual(eh.day_counts(every.item, '2026-11-28', '2026-12-04', cutoff),
+                             eh.day_counts(seen, '2026-11-28', '2026-12-04', cutoff), cutoff)
+        self.assertEqual(eh.day_counts(marked.item, '2026-11-28', '2026-12-04')['known_until'], '2026-12-01')   # 표지 없이 읽으면 멈춘다
+
+    def test_new_episode_writes_record(self):
+        t, marks = FakeTable(), Marks()
+        night(t, NIGHTS[0], checks=marks)
+        self.assertTrue(night(t, NIGHTS[1], seen=[['3', 'EP.3', '2026-12-02', '']] + SEEN, checks=marks))
+        self.assertEqual((t.puts, t.item['CheckedAt'], marks.items), (2, NIGHTS[1], {}))
+
+    def test_unchanged_writes_only_mark(self):
+        t, marks = FakeTable(), Marks()
+        self.assertTrue(night(t, NIGHTS[0], checks=marks))   # 처음 보는 작품은 늘 기록
+        self.assertFalse(night(t, NIGHTS[1], checks=marks))
+        self.assertEqual((t.puts, t.item['CheckedAt'], marks.items['7']['CheckedAt']), (1, NIGHTS[0], NIGHTS[1]))
+
+    def test_mark_failure_falls_back_to_record(self):
+        t = FakeTable()
+        night(t, NIGHTS[0])
+        self.assertTrue(night(t, NIGHTS[1], checks=Marks(fail=True)))
+        self.assertEqual((t.puts, t.item['CheckedAt']), (2, NIGHTS[1]))
+
+    def test_without_checks_keeps_writing(self):
+        t = FakeTable()
+        night(t, NIGHTS[0])
+        self.assertTrue(night(t, NIGHTS[1]))
+        self.assertEqual(t.puts, 2)
+
+    def test_changed_ignores_check_fields_only(self):
+        sch = ['9', 'EP.9', '12-05 12:00', 'x']
+        base = eh.merge(None, SEEN, NIGHTS[0], eh.FULL, True, [sch])
+        again = lambda **kw: eh.merge(base, kw.get('seen', SEEN), NIGHTS[1], kw.get('cov', eh.FULL), kw.get('complete', True), kw.get('sch', [sch[:3] + ['y']]))
+        self.assertFalse(eh.changed(base, again()))                                  # 같은 목록 · 같은 예약(관찰 시각만 다름)
+        self.assertTrue(eh.changed(base, again(sch=[['9', 'EP.9', '12-06 12:00', 'y']])))   # 예약 시각이 바뀜
+        self.assertTrue(eh.changed(base, again(seen=SEEN[:1])))                       # EP.1 사라짐
+        partial = eh.merge(None, SEEN[:1], NIGHTS[0], '2026-11-30', False, [])
+        self.assertTrue(eh.changed(partial, eh.merge(partial, SEEN, NIGHTS[1], eh.FULL, True, [])))   # 다 받음
+        self.assertTrue(eh.changed(None, base))
+
+    def test_older_mark_is_ignored(self):
+        h = {'CheckedAt': NIGHTS[1], 'Episodes': {}}
+        self.assertEqual(eh.with_check(h, {'CheckedAt': NIGHTS[0]})['CheckedAt'], NIGHTS[1])
+        self.assertEqual(eh.with_check(h, None)['CheckedAt'], NIGHTS[1])
+        self.assertIsNone(eh.with_check(None, {'CheckedAt': NIGHTS[2]}))
+
+
 if __name__ == '__main__':
     unittest.main()

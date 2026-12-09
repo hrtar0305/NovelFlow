@@ -12,6 +12,7 @@ locals {
   raw_bucket            = "readerboard-raw-html-${local.acct}"
   daily_ranks_table     = "readerboard-daily-ranks"
   episode_history_table = "readerboard-episode-history"
+  episode_checks_table  = "readerboard-episode-checks" # 코드 기본값과 같다(R4 확인 표지)
   ecr_registry          = "${local.acct}.dkr.ecr.${local.region}.amazonaws.com"
   kms_key_arns          = "arn:aws:kms:${local.region}:${local.acct}:key/*"
 
@@ -177,6 +178,12 @@ data "aws_iam_policy_document" "daily_get_novel_data" {
   statement {
     actions   = ["dynamodb:GetItem", "dynamodb:PutItem"]
     resources = ["${local.ddb_table_arn}/${local.episode_history_table}"]
+  }
+
+  # update_record(checks=): 바뀌지 않은 밤의 확인 표지(R4)
+  statement {
+    actions   = ["dynamodb:PutItem"]
+    resources = ["${local.ddb_table_arn}/${local.episode_checks_table}"]
   }
 
   # _update_history: 연재 기록 원본 episode-history/{date}/{id}.json.gz

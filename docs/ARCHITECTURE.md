@@ -136,6 +136,7 @@ EventBridge Scheduler (매일 00:00 KST)             ← 11:30·23:30 수집기 
 '그날 회차를 올렸나'는 회차 수의 전날 대비 차이로 셀 수 없습니다(삭제와 업로드가 겹치면 가려진다). 그래서 데일리 상세 수집과
 2026 공모전 HistoryMap이 작품의 **실제 회차 목록**(회차 번호 → 목록에 찍힌 날짜)을 받아 작품별 한 항목에 누적합니다.
 이미 아는 회차는 다시 받지 않고 새로 생긴 쪽만 이어 받습니다. 화면의 연재 기록은 `/api/uploads` 하나를 씁니다(웹 개편 배포 후).
+목록이 바뀌지 않은 밤엔 기록을 다시 쓰지 않고 확인 시각만 `readerboard-episode-checks` 에 남기며, `/api/uploads` 는 둘 중 늦은 확인을 씁니다(2026-12-09).
 
 ---
 
@@ -207,7 +208,8 @@ EventBridge Scheduler (매일 00:00 KST)             ← 11:30·23:30 수집기 
 
 | 항목 | 키 | 주요 속성 |
 |---|---|---|
-| 작품별 회차 목록 | `NovelId` | Episodes(회차 → [목록 날짜, …]), CheckedAt |
+| 작품별 회차 목록 | `NovelId` | Episodes(회차 → [목록 날짜, …]), CheckedAt(마지막으로 바뀐 확인) |
+| 확인 표지(`readerboard-episode-checks`) | `NovelId` | CheckedAt(바뀌지 않은 밤의 마지막 확인) |
 
 ### `NovelRanks` 의 특수 항목
 

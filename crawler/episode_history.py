@@ -205,20 +205,52 @@ def collect(fetch, history, prefetched=None, max_pages=120, fetch_down=None, out
             'complete': complete, 'pages_fetched': fetched, 'fetched_at': first_at}
 
 
-def update_record(table, novel_id, fn, conflict=None, attempts=2):
+# 확인할 때마다 바뀌는 필드 — 이것만 다르면 기록을 다시 쓰지 않는다(R4, DECISIONS 2026-12-09). `Scheduled` 는 같은 예약 회차를
+# 볼 때마다 관찰이 덧붙으므로 빼고, 처음 보는 예약(번호 · 제목 · 공개 시각)만 바뀐 것으로 본다.
+_VOLATILE = ('CheckedAt', 'CheckedCount', 'Version', 'Scheduled')
+
+
+def changed(old, new):
+    """기록을 다시 써야 하나 — 회차 · 사라짐 · `Complete` · `OldestDate` 가 바뀌었거나 처음 보는 예약 회차가 있으면."""
+    if old is None:
+        return True
+    rest = lambda h: {k: v for k, v in h.items() if k not in _VOLATILE}
+    known = {tuple(x[:3]) for x in old.get('Scheduled') or []}
+    return rest(old) != rest(new) or any(tuple(x[:3]) not in known for x in new.get('Scheduled') or [])
+
+
+def with_check(history, mark):
+    """마지막 확인 = 기록의 `CheckedAt` 과 확인 표지(`readerboard-episode-checks`)의 `CheckedAt` 중 늦은 것. 마지막 확인을 읽는 곳은
+    이 함수를 지난다 — 바뀌지 않은 밤엔 기록이 아니라 표지에만 확인 시각이 남는다(둘 다 `stamp` 꼴이라 문자열로 앞뒤를 가린다)."""
+    t = (mark or {}).get('CheckedAt')
+    return {**history, 'CheckedAt': t} if history and t and t > (history.get('CheckedAt') or '') else history
+
+
+def update_record(table, novel_id, fn, conflict=None, attempts=2, checks=None):
     """기록을 읽어 `fn(old) -> new` 로 고쳐 쓴다. 낙관적 잠금(`Version`): 그 사이 다른 곳이 고쳤으면 다시 읽어 한 번 더.
-    `table` 은 boto3 DynamoDB Table(또는 같은 모양). `conflict` 는 조건 실패 예외 클래스(기본: botocore ConditionalCheckFailed)."""
+    `table` 은 boto3 DynamoDB Table(또는 같은 모양). `conflict` 는 조건 실패 예외 클래스(기본: botocore ConditionalCheckFailed).
+    `checks`(확인 표지 테이블)를 주면 바뀌지 않은 밤(`changed` 가 거짓)엔 기록 대신 표지 `{NovelId, CheckedAt}`(1 WRU)만 쓴다 —
+    기록 쓰기는 항목 크기만큼 과금된다. 표지를 못 쓰면 예전처럼 기록을 쓴다(그 밤이 '모름'이 되지 않게). 반환: 기록을 썼나.
+
+    ponytail: 쓰는 쪽은 표지를 읽지 않아 `collect` 가 기록의 `CheckedAt`(마지막으로 바뀐 확인)까지 거슬러 받는다 — 그 사이엔 회차가
+    없어 받는 범위는 같고, 회차가 쪽 경계에 걸린 드문 경우에만 한 쪽을 더 받는다. 문제가 되면 `with_check(old, 표지)` 로 멈출 곳을 정한다."""
     if conflict is None:
         conflict = table.meta.client.exceptions.ConditionalCheckFailedException
     for i in range(attempts):
         old = table.get_item(Key={'NovelId': novel_id}, ConsistentRead=True).get('Item')
         new = {**fn(old), 'NovelId': novel_id}
+        if checks is not None and not changed(old, new):
+            try:
+                checks.put_item(Item={'NovelId': novel_id, 'CheckedAt': new['CheckedAt']})
+                return False
+            except Exception:  # noqa: BLE001 — 표지를 못 쓰면(권한 · 테이블 없음) 기록을 통째로 쓴다
+                pass
         try:
             if old is None:
                 table.put_item(Item=new, ConditionExpression='attribute_not_exists(NovelId)')
             else:
                 table.put_item(Item=new, ConditionExpression='Version = :v', ExpressionAttributeValues={':v': old.get('Version')})
-            return new
+            return True
         except conflict:
             if i == attempts - 1:
                 raise

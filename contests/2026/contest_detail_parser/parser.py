@@ -34,6 +34,7 @@ class Config:
     DMAP_TIME_BUDGET_SECONDS = float(os.environ.get('DMAP_TIME_BUDGET_SECONDS', '170'))
     # 연재 기록(설계 docs/superpowers/specs/2026-10-05-episode-upload-history-design.md)
     EPISODE_HISTORY_TABLE = os.environ.get('EPISODE_HISTORY_TABLE', 'readerboard-episode-history')
+    EPISODE_CHECKS_TABLE = os.environ.get('EPISODE_CHECKS_TABLE', 'readerboard-episode-checks')   # 바뀌지 않은 밤의 확인 표지(R4)
     
     # Novelpia URLs & Settings
     NOVELPIA_BASE_URL = "https://novelpia.com"
@@ -333,17 +334,26 @@ def _parse_one(session, novel_id, crawl_date, execution_id, crawled_at=None):
 _boto_lock = threading.Lock()
 
 
-def _history_table():
+def _thread_table(name):
     """스레드마다 따로 쓰는 테이블 객체(boto3 resource 는 스레드 사이에 나눠 쓰면 안 된다). 만들기는 잠금 아래 기본 세션으로 한다 —
     스레드마다 세션을 새로 만들면 서비스 모델을 다시 읽어 객체 하나에 약 30배(로컬 0.06초 대 0.002초)가 든다."""
-    t = getattr(_tls, 'history_table', None)
-    if t is None:
+    tables = _tls.__dict__.setdefault('tables', {})
+    if name not in tables:
         with _boto_lock:
-            t = _tls.history_table = boto3.resource('dynamodb', region_name=Config.AWS_REGION).Table(Config.EPISODE_HISTORY_TABLE)
-    return t
+            tables[name] = boto3.resource('dynamodb', region_name=Config.AWS_REGION).Table(name)
+    return tables[name]
 
 
-def _attach_history(session, novel_id, pages, crawled_at, write, execution_id, table=None, conflict=None, out_of_time=None, eps=None):
+def _history_table():
+    return _thread_table(Config.EPISODE_HISTORY_TABLE)
+
+
+def _checks_table():
+    return _thread_table(Config.EPISODE_CHECKS_TABLE)
+
+
+def _attach_history(session, novel_id, pages, crawled_at, write, execution_id, table=None, conflict=None, out_of_time=None, eps=None,
+                    checks=None):
     """연재 기록 갱신 — 매일 전 작품의 최신순 목록을 마지막 확인일까지 본다(회차 수가 같아도: 삭제 후 재업로드는 고유 번호가 달라
     여기서 잡힌다). 받은 쪽은 `pages` 에 더해 원본 묶음에 들어간다.
     처음 본 시각 = 상세를 받은 시각(`crawled_at`, 재시도에도 같다). `write=False`(그림자 실행)면 쓰지 않고 셈만 돌려준다.
@@ -368,9 +378,9 @@ def _attach_history(session, novel_id, pages, crawled_at, write, execution_id, t
     summary = {'new': sum(1 for e in r['seen'] if e[0] not in known and e[2]),
                'gone': sum(1 for k, v in known.items() if k not in seen_ids and v[2] is None and v[0] > (r['covered_from'] or '9999')),
                'pages': r['pages_fetched'], 'complete': r['complete']}
-    if write:
-        eh.update_record(table, novel_id, lambda cur: eh.merge(cur, r['seen'], seen_at, r['covered_from'], r['complete'], r['scheduled']),
-                         conflict=conflict)
+    if write:   # written: 기록을 썼나(바뀌지 않은 밤엔 확인 표지만 — R4)
+        summary['written'] = eh.update_record(table, novel_id, lambda cur: eh.merge(cur, r['seen'], seen_at, r['covered_from'], r['complete'],
+                                                                                    r['scheduled']), conflict=conflict, checks=checks)
     return summary
 
 
@@ -519,7 +529,7 @@ def history_dmap_batch(event, context):
     items = [x if isinstance(x, dict) else {'id': x} for x in event.get('Items') or []]
     ids = [str(x['id']).strip() for x in items]
     eps = {str(x['id']).strip(): int(x['eps']) for x in items if x.get('eps') is not None}
-    history = {'new': 0, 'gone': 0, 'pages': 0, 'errors': 0, 'skipped': 0, 'over_budget': 0}
+    history = {'new': 0, 'gone': 0, 'pages': 0, 'errors': 0, 'skipped': 0, 'over_budget': 0, 'written': 0, 'unchanged': 0}
 
     def one(novel_id):
         """한 편(스레드 안) → (요약 또는 None(오류), 받은 쪽) · 예산을 넘겨 시작하지 않았으면 None."""
@@ -528,7 +538,7 @@ def history_dmap_batch(event, context):
         pages = []
         try:
             return _attach_history(_session(), novel_id, pages, datetime.now(timezone.utc).isoformat(), write=write, execution_id=execution_id,
-                                   table=_history_table(), out_of_time=over_budget, eps=eps.get(novel_id)), pages
+                                   table=_history_table(), out_of_time=over_budget, eps=eps.get(novel_id), checks=_checks_table()), pages
         except Exception as e:  # noqa: BLE001
             _log(logging.WARNING, execution_id, f"Episode history update failed for {novel_id}: {e}", novel_id=novel_id)
             return None, pages
@@ -546,6 +556,8 @@ def history_dmap_batch(event, context):
                 history[k] += h[k]
             if not h['pages'] and eps.get(novel_id) == 0:
                 history['skipped'] += 1
+            if 'written' in h:
+                history['written' if h['written'] else 'unchanged'] += 1
         if pages:
             raw.append((novel_id, pages))
     raw_ok = (not _upload_raw(execution_id, raw, date, context, prefix=f"episode-history/contest{Config.CONTEST_YEAR}")

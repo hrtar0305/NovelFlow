@@ -147,6 +147,12 @@ data "aws_iam_policy_document" "contest_2026_parser" {
     actions   = ["dynamodb:GetItem", "dynamodb:PutItem"]
     resources = ["${local.ddb_table_arn}/${local.episode_history_table}"]
   }
+
+  # update_record(checks=): 바뀌지 않은 밤의 확인 표지(R4)
+  statement {
+    actions   = ["dynamodb:PutItem"]
+    resources = ["${local.ddb_table_arn}/${local.episode_checks_table}"]
+  }
 }
 
 module "contest_2026_parser" {

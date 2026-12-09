@@ -55,6 +55,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **연재(올린 날)는 연재 기록(`NovelFlowEpisodeHistory`, 실제 회차 목록)에서만 셉니다.** 회차 수 전날 대비 차이로 되돌리지 마세요 —
   삭제와 업로드가 겹치면 업로드가 가려집니다(378108). 화면은 `/api/uploads` 하나를 씁니다. 날짜는 목록 날짜(예약 공개는 공개일로 찍힘 — 실측),
   지운·다시 올린·BONUS 회차도 셉니다. 2025 공모전은 기록하지 않습니다(연재 줄을 숨김).
+  기록은 바뀐 밤에만 쓰고 나머지 밤의 확인 시각은 `readerboard-episode-checks` 표지에 남으므로(2026-12-09), **마지막 확인은 기록 `CheckedAt` 을 바로 읽지 말고
+  `episode_history.with_check(기록, 표지)` 로** 읽습니다 — 바로 읽으면 바뀌지 않던 작품의 최근 날이 '모름'이 됩니다.
 - **원본 HTML은 스크립트째로 남깁니다.** `<script>`를 빼면 용량이 반이 되지만(91→42KB)
   "여기엔 값어치가 없다"를 미리 굳히는 것이라 ELT의 취지에 어긋납니다. 대신 비밀값만
   치환합니다. 압축은 **반드시 묶어서 zstd** — gzip은 윈도 32KB라 묶어도 이득이 0입니다.

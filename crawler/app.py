@@ -1,6 +1,7 @@
 import boto3
 import logging
 import json
+import functools
 import os
 import re
 import requests
@@ -25,6 +26,7 @@ class Config:
     RAW_BUCKET = os.environ.get('RAW_HTML_BUCKET')
     # 연재 기록(작품별 회차 목록 누적). 순위권 작품만, 다시 들어오면 마지막 확인일부터 이어 받는다.
     EPISODE_HISTORY_TABLE = os.environ.get('EPISODE_HISTORY_TABLE', 'readerboard-episode-history')
+    EPISODE_CHECKS_TABLE = os.environ.get('EPISODE_CHECKS_TABLE', 'readerboard-episode-checks')   # 바뀌지 않은 밤의 확인 표지(R4)
     CREDENTIAL_PARAM_NAMES = [os.environ.get('NOVELPIA_ID_PARAM', '/readerboard/novelpia/id'),
                               os.environ.get('NOVELPIA_PASSWORD_PARAM', '/readerboard/novelpia/password')]
     # 로그인 쿠키를 상세 파서에 넘기는 곳. 상태 머신 입출력에 싣지 않는다 — Standard 실행 이력은
@@ -463,7 +465,13 @@ def _history_table():
     return _history_table_obj
 
 
-def _update_history(session, novel_id, today, raw_pages, detail_at, execution_id, table=None, s3=None, conflict=None, out_of_time=None):
+@functools.lru_cache(maxsize=None)
+def _checks_table():
+    return boto3.resource('dynamodb', region_name=Config.AWS_REGION).Table(Config.EPISODE_CHECKS_TABLE)
+
+
+def _update_history(session, novel_id, today, raw_pages, detail_at, execution_id, table=None, s3=None, conflict=None, out_of_time=None,
+                    checks=None):
     """연재 기록 갱신 — 최신순 목록을 마지막 확인일까지 본다(공모전 `_attach_history` 와 같은 규칙). 잔류율이 받은 최신순 쪽은
     다시 받지 않는다. 더 받은 쪽은 **SQS 원본에 얹지 않고**(메시지 256KB 한도 — 처음 보는 작품은 최대 120쪽) 원본 버킷
     `episode-history/{date}/{id}.json.gz` 에 따로 둔다. 처음 본 시각 = 상세를 받은 시각. 반환: {new, gone, pages, complete}."""
@@ -492,9 +500,9 @@ def _update_history(session, novel_id, today, raw_pages, detail_at, execution_id
                                                    Body=body, ContentType='application/gzip')
     known = (old or {}).get('Episodes') or {}
     seen_ids = {e[0] for e in r['seen']}
-    eh.update_record(table, novel_id, lambda cur: eh.merge(cur, r['seen'], seen_at, r['covered_from'], r['complete'], r['scheduled']),
-                     conflict=conflict)
-    return {'new': sum(1 for e in r['seen'] if e[0] not in known and e[2]),
+    written = eh.update_record(table, novel_id, lambda cur: eh.merge(cur, r['seen'], seen_at, r['covered_from'], r['complete'], r['scheduled']),
+                               conflict=conflict, checks=checks)
+    return {'written': written, 'new': sum(1 for e in r['seen'] if e[0] not in known and e[2]),
             'gone': sum(1 for k, v in known.items() if k not in seen_ids and v[2] is None and v[0] > (r['covered_from'] or '9999')),
             'pages': r['pages_fetched'], 'complete': r['complete']}
 
@@ -981,7 +989,7 @@ def parse_novel_details(event, context):
                     # 남은 시간 60초 아래면 더 받지 않는다(한 쪽 최악 ≈ 30초 + SQS 전송).
                     left = getattr(context, 'get_remaining_time_in_millis', None)
                     h = _update_history(session, novel_id, today, raw_pages, detail_at, execution_id,
-                                        out_of_time=(lambda: left() < 60_000) if left else None)
+                                        out_of_time=(lambda: left() < 60_000) if left else None, checks=_checks_table())
                     _log(logging.INFO, execution_id, "Updated episode history.", novel_id=novel_id, **h)
                 except Exception as h_e:  # noqa: BLE001 — 연재 기록은 부가 정보다. 실패해도 수집은 막지 않는다.
                     _log(logging.WARNING, execution_id, f"Failed to update episode history: {h_e}", novel_id=novel_id)
