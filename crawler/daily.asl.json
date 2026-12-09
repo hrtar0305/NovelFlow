@@ -277,13 +277,13 @@
                   "mention": true
                 }
               },
-              "Output": "{% $sift($states.input, function($v, $k) { $k != 'loginError' }) %}",
+              "Output": "{% $states.input ~> |$|{}, ['loginError']| %}",
               "Catch": [
                 {
                   "ErrorEquals": [
                     "States.ALL"
                   ],
-                  "Output": "{% $sift($states.input, function($v, $k) { $k != 'loginError' }) %}",
+                  "Output": "{% $states.input ~> |$|{}, ['loginError']| %}",
                   "Next": "GetRankingWithBrowser"
                 }
               ],
