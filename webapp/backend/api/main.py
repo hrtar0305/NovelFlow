@@ -81,6 +81,8 @@ CONTEST_TABLES = {
 }
 # 연재 기록(작품별 실제 회차 목록). 크롤러·2026 파서가 쓰고 여기선 읽기만 한다(DECISIONS 2026-10-05).
 history_table = dynamodb.Table(os.environ.get('EPISODE_HISTORY_TABLE', 'NovelFlowEpisodeHistory'))
+# 연재 기록 확인 표지 — 바뀌지 않은 밤엔 기록 대신 여기에 마지막 확인 시각만 남는다(R4, DECISIONS 2026-12-09)
+checks_table = dynamodb.Table(os.environ.get('EPISODE_CHECKS_TABLE', 'readerboard-episode-checks'))
 # 기성 작가 판정의 기준선: 그해 공모전 첫 참가작 번호. 이보다 작은 다른 작품이 있으면 기성이다.
 # 신인이 공모전에 두 작품을 함께 내도 기성이 되지 않게 '다른 작품이 있나'가 아니라 '그 전 작품이 있나'로 본다.
 CONTEST_FIRST_NOVEL_ID = {2026: 455325}
@@ -1144,6 +1146,12 @@ def get_uploads(novel_id: str, start: str, end: str, response: Response, source:
         item = _convert_decimals(history_table.get_item(Key={'NovelId': novel_id}).get('Item'))
     except Exception:
         raise _server_error("Unhandled error while handling request")
+    if item:
+        # 마지막 확인 = 기록과 표지 중 늦은 것. 표지를 못 읽으면 기록만으로 그린다 — 최근 며칠이 '모름'으로 보일 뿐 틀린 값은 아니다.
+        try:
+            item = episode_history.with_check(item, checks_table.get_item(Key={'NovelId': novel_id}).get('Item'))
+        except Exception:  # noqa: BLE001
+            logger.warning("episode check mark read failed for %s", novel_id, exc_info=True)
     out = episode_history.day_counts(item, s.strftime('%Y-%m-%d'), e.strftime('%Y-%m-%d'), cutoff) if item else \
         {'days': {}, 'known_from': None, 'known_until': None}
     # 첫 회차 날짜 — 그 앞은 '쉰 날'이 아니라 아직 없던 작품이다(다 받은 기록만 안다).

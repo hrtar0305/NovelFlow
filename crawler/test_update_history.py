@@ -49,7 +49,19 @@ class T(unittest.TestCase):
         self.assertEqual(t.item['Episodes']['3'], ['2026-10-05', '2026-10-05T21:02:00+09:00', None])
         self.assertIsNone(t.item['Episodes']['1'][2])        # 받은 범위(10-03 뒤) 밖이라 사라짐으로 적지 않는다
         self.assertTrue(t.item['Complete'])
-        self.assertEqual(r, {'new': 1, 'gone': 0, 'pages': 0, 'complete': True})
+        self.assertEqual(r, {'written': True, 'new': 1, 'gone': 0, 'pages': 0, 'complete': True})
+
+    def test_unchanged_ranked_work_writes_mark_only(self):
+        # 어제와 같은 목록이면 기록은 그대로 두고 확인 표지에 오늘 확인 시각만 남긴다(R4, DECISIONS 2026-12-09).
+        t = Table({'NovelId': '1', 'Episodes': {'1': ['2026-10-01', None, None], '2': ['2026-10-03', None, None]},
+                   'CheckedAt': '2026-10-04T21:02:00+09:00', 'CheckedCount': 2, 'Complete': True, 'OldestDate': '2026-10-01', 'Version': 1})
+        marks = {}
+        class Checks:
+            def put_item(self, Item): marks[Item['NovelId']] = Item
+        raw = [self.up(0, row(2, 'EP.2', '26.10.03') + row(1, 'EP.1', '26.10.01'))]
+        r = app._update_history(Session(['']), '1', '2026-10-05', raw, AT, 'x', table=t, s3=S3(), conflict=Table.Conflict, checks=Checks())
+        self.assertIs(r['written'], False)
+        self.assertEqual((t.puts, marks['1']['CheckedAt']), (0, '2026-10-05T21:02:00+09:00'))
 
     def test_reentry_fetches_gap_and_stores_extra_pages_outside_sqs(self):
         t = Table({'NovelId': '1', 'Episodes': {'0': ['2020-01-01', None, None]}, 'CheckedAt': '2026-09-20T21:02:00+09:00', 'Complete': True, 'Version': 3})

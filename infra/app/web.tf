@@ -415,12 +415,14 @@ locals {
     CONTEST_TABLE_2025    = "ContestStats2025"
     CONTEST_TABLE_2026    = "NovelFlowContest2026"
     EPISODE_HISTORY_TABLE = "NovelFlowEpisodeHistory"
+    EPISODE_CHECKS_TABLE  = "readerboard-episode-checks" # R4 — 옛 · 새 단계 모두 새 테이블 하나
   }
   web_tables_new = {
     DAILY_TABLE           = "readerboard-daily-ranks"
     CONTEST_TABLE_2025    = "readerboard-contest-2025"
     CONTEST_TABLE_2026    = "readerboard-contest-2026"
     EPISODE_HISTORY_TABLE = "readerboard-episode-history"
+    EPISODE_CHECKS_TABLE  = "readerboard-episode-checks"
   }
   web_tables = var.pipeline_stage == "live" ? local.web_tables_new : local.web_tables_old
 

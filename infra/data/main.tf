@@ -411,6 +411,28 @@ resource "aws_dynamodb_table" "episode_history" {
   }
 }
 
+# 연재 기록 확인 표지(R4, DECISIONS 2026-12-09) — 바뀌지 않은 밤엔 기록 대신 {NovelId, CheckedAt} 만 쓴다. 기록 테이블에 섞지 않는다
+# (연재 기록 설계 3.1, report_episode_events.py 가 기록을 스캔해 센다). 새로 만드는 테이블이라 import 가 없다.
+resource "aws_dynamodb_table" "episode_checks" {
+  name                        = "readerboard-episode-checks"
+  billing_mode                = "PAY_PER_REQUEST"
+  hash_key                    = "NovelId"
+  deletion_protection_enabled = true
+
+  attribute {
+    name = "NovelId"
+    type = "S"
+  }
+
+  point_in_time_recovery {
+    enabled = true
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
 # 2026 · 2025 공모전은 같은 모양(조회수 색인 하나)이다.
 locals {
   contest_tables = {
