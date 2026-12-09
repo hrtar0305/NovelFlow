@@ -18,6 +18,18 @@
 
 ---
 
+## 2026-12-09 — WAF `novelflow-web-plan` 의 설명은 바꾸지 않는다(태그만)
+
+**결정:** 웹 전환(Terraform 계획 Task 10b)에서 WAF web ACL `novelflow-web-plan` 은 태그(`Project` · `ManagedBy`)만 붙이고 설명(description)은 빈 값 그대로 둔다.
+2026-12-08 Terraform 항목 ①의 "설명 · 태그만 readerboard 로" 중 설명 부분을 거둔다. CloudFront 배포의 설명(comment) · 태그는 ②대로 바꾼다.
+**이유:** 운영 ACL 에는 `OnSourceDDoSProtectionConfig`(`ALBLowReputationMode = ACTIVE_UNDER_DDOS`)가 있는데 AWS provider 6.75 의 `aws_wafv2_web_acl` 은
+이 설정을 모른다. 설명이 바뀌면 provider 가 `UpdateWebACL` 을 설정 전체로 부르는데(이 API 는 보내지 않은 값을 기본값으로 바꾼다) 그 요청에 이 설정이 빠진다.
+기본값이 지금 값과 같고 ALB 에만 쓰이는 설정이라 실제 영향은 없을 것으로 보지만, Free 요금제에 딸린 ACL 에 그 추측을 걸 만큼 설명이 값지지 않다.
+태그만 바뀌면 provider 는 `TagResource` 만 부르고 `UpdateWebACL` 은 부르지 않는다(provider 소스의 `d.HasChanges` 목록에 태그가 없음 — 2026-12-09 확인).
+**영향:** `infra/app/web.tf` 에서 이 ACL 의 설명 · 규칙 · 기본 동작 등 태그 밖의 값을 바꾸면 같은 `UpdateWebACL` 이 불린다. 그럴 일이 생기면 그때의 provider 가
+`OnSourceDDoSProtectionConfig` 를 다루는지 먼저 보고, 다루지 않으면 apply 뒤 `aws wafv2 get-web-acl` 로 그 값과 요금제 연결을 확인한다.
+**상태:** 유효
+
 ## 2026-12-08 — 인프라를 Terraform 으로 정의한다
 
 **결정:** AWS 리소스를 `infra/`의 Terraform 으로 정의한다. 스택은 `bootstrap`(상태 버킷 · GitHub OIDC · CI plan 역할) ·
@@ -53,7 +65,7 @@
   형식(필드 · 타입 · 개수)과, 값이 바뀔 수 없는 것(고정한 지난 날짜의 웹 API 응답 sha256)만 같아야 한다. 기준값은 2026-12-08 운영에서 떴다(`docs/superpowers/specs/e2e-baseline/`).
 - 설계: `docs/superpowers/specs/2026-12-08-readerboard-terraform-design.md`, 계획: `docs/superpowers/plans/2026-12-08-readerboard-terraform.md`.
 
-**상태:** 유효
+**상태:** 유효 (① 의 WAF 설명 부분은 → 2026-12-09)
 
 ## 2026-08-25 — 포트폴리오 기간 동안 성인작을 목록에서 아예 제외 (차단 목록)
 

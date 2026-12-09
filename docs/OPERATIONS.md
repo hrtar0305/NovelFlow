@@ -9,8 +9,8 @@
 | `crawler/`, `contests/2025/contest_detail_parser/` | Docker 이미지 → Amazon ECR → Lambda |
 | `contests/2026/` (수집기·팬아웃·파서·적재·상태 머신·스케줄) | `bash contests/2026/deploy.sh [infra\|code\|orchestration\|schedule\|alarm]` — 파서는 이미지, 나머지는 zip. 버전은 git 태그 `contest2026-vX.Y.Z`, `code` 가 이미지 태그·Lambda 설명에 남긴다 |
 | `data-pipeline/`, `contests/2025/contest_id_collector/` | zip 배포 (`package/`에 의존성 벤더링) |
-| `webapp/backend/` | Lambda (Mangum) — zip 또는 이미지 |
-| `webapp/frontend/` | `npm run build` → S3 → CloudFront |
+| `webapp/backend/` | Lambda `readerboard-web-api`(Mangum, zip) — `make -C infra apply STACK=app` |
+| `webapp/frontend/` | `make -C infra web` — `npm run build` → S3 → CloudFront 무효화 |
 
 ## 크롤러 (Docker/ECR)
 
@@ -89,54 +89,50 @@ aws lambda update-function-code --function-name np-trend-crawler-consolidate-dat
 ## 웹 (백엔드 · 프론트) — web-v2.0.0 부터
 
 main 에 합친 뒤 태그(`web-vX.Y.Z`)를 걸고, 백엔드 → 프론트 순서로 올린다(새 백엔드가 먼저 있어야 새 화면이 부르는 API 가 있다).
+2026-12 Terraform 이전(2단계)부터 웹 리소스는 `infra/app/web.tf` 가 관리한다. 처음 한 번 `make -C infra init STACK=app`(과 프론트용 `STACK=data`).
 
-> **Terraform 이전 중 주의(워머):** `utils/lambda_warmer.py` 는 이제 API 키를 SSM(환경 변수 `API_KEY_PARAM`)에서 읽으며 새 Lambda
-> `readerboard-web-warmer`(Terraform 배포) 용입니다. 옛 `np-trend-utils-lambda-warmer` 에는 올리지 마세요 — `API_KEY_PARAM` 이 없어
-> 키를 읽지 못하고, 그러면 핑을 보내지 않은 채 호출은 200 으로 끝나며 오류는 CloudWatch 로그에만 남습니다(워밍이 조용히 멈춰 콜드 스타트가 돌아옵니다).
->
-> **Terraform 이전 중 주의(백엔드):** 이전 기간(Task 17 까지)에는 `webapp/backend/api/` 를 바꿔 올린 뒤 `make apply STACK=app` 도 해야 합니다.
-> 하지 않으면 `module.web_api` 의 코드 차이가 관계없는 PR 의 app plan 댓글에 계속 남습니다.
+**백엔드** — Lambda `readerboard-web-api`(zip, Python 3.13, arm64, 핸들러 `api.main.handler`). `make -C infra apply STACK=app` 이
+`webapp/backend/api/*.py` 와 `requirements.lambda.txt` 의 arm64 휠을 묶어(`infra/scripts/build.py`) 올린다 — plan 에 `module.web_api` 만 바뀌는지 보고 승인한다.
+함수 설명에는 묶음 해시가 찍힌다(손으로 `--description` 을 바꾸면 다음 apply 가 되돌린다).
+- 환경 변수도 Terraform 이 넣는다(`infra/app/web.tf`): 테이블 이름, `HIDE_ADULT_CONTENT=true`, 수상작 ID.
+  **수상작 ID 는 SSM `/readerboard/web/award-ids`**(String, JSON `{"GRAND_PRIZE_IDS_2026": "id,id", ...}`)에서 읽는다 — 값을 바꾼 뒤 `make -C infra apply STACK=app`.
+  함수 환경 변수를 콘솔에서 고치지 않는다(다음 apply 가 되돌린다). 로컬 실행은 `webapp/backend/.env`.
 
-**백엔드** — Lambda `np-trend-webapp-api`(zip, Python 3.13, arm64, 핸들러 `api.main.handler`). Docker 없이 arm64 휠로 묶는다:
+API Gateway(REST `33jdh3age1` `readerboard-web-api`, 스테이지 `prod`)는 API 키를 요구하고 CloudFront 가 원본 헤더 `x-api-key` 로 키 `readerboard-web` 을 붙인다 — 직접 부르면 403.
+사용량 계획 `readerboard-web`(초당 10 · 순간 20 · **월 1만 건**)은 비용 상한으로 일부러 둔 값이다(넘으면 그달 API 가 429 — 추세를 보고 조정).
 
-```bash
-B=/tmp/backend-build && rm -rf $B && mkdir -p $B/asset/api
-pip install -r webapp/backend/requirements.lambda.txt -t $B/asset/package \
-  --platform manylinux2014_aarch64 --implementation cp --python-version 3.13 --only-binary=:all:
-cp webapp/backend/api/*.py $B/asset/api/          # api/ 아래 모듈 전부(main 이 analysis_report · episode_history 를 import)
-(cd $B/asset && zip -qr ../deployment_package.zip . -x "*/__pycache__/*")
-aws lambda update-function-code --function-name np-trend-webapp-api --zip-file fileb://$B/deployment_package.zip
-aws lambda update-function-configuration --function-name np-trend-webapp-api --description "web-vX.Y.Z"
-```
+**워머** — Lambda `readerboard-web-warmer`(`utils/lambda_warmer.py`, 백엔드와 같이 `make -C infra apply STACK=app`), 스케줄 `web-warmer`(그룹 `readerboard`, 5분마다).
+키 `readerboard-warmer`(사용량 계획 `readerboard-warmer`, 일 300건 — 5분 핑 288건이 다 쓴다) 값을 SSM `/readerboard/web/warmer-key` 에서 읽는다.
+키를 못 읽으면 핑을 보내지 않은 채 호출은 200 으로 끝나고 오류는 CloudWatch 로그에만 남는다(워밍이 조용히 멈춰 콜드 스타트가 돌아온다).
 
-API Gateway(REST `33jdh3age1`, 스테이지 `prod`)는 API 키를 요구하고 CloudFront 가 원본 헤더 `x-api-key` 로 붙인다 — 직접 부르면 403.
-사용량 계획 `Webapp-Usage-Plan`(초당 10 · 순간 20 · **월 1만 건**)은 비용 상한으로 일부러 둔 값이다(넘으면 그달 API 가 429 — 추세를 보고 조정).
-
-**프론트** — S3 `np-trend-frontend-assets` + CloudFront `E1PP4QRS4HH998`:
+**프론트** — S3 `readerboard-web-<계정 ID>`(data 스택 출력 `web_bucket`) + CloudFront `E1PP4QRS4HH998`:
 
 ```bash
-cd webapp/frontend && npm run build
-aws s3 sync dist/assets s3://np-trend-frontend-assets/assets --delete --cache-control "public, max-age=31536000, immutable"
-aws s3 cp dist/index.html s3://np-trend-frontend-assets/index.html --cache-control "no-cache" --content-type text/html
-aws cloudfront create-invalidation --distribution-id E1PP4QRS4HH998 --paths "/*"
+make -C infra web     # infra/scripts/deploy_web.sh — webapp/frontend/.env.production · .env 가 있는 체크아웃에서
 ```
+
+순서는 `npm run build` → `dist/assets` 를 `assets/` 에 `sync --delete`(`public, max-age=31536000, immutable`) → `index.html`(`no-cache`, `text/html`) → 무효화 `/*`.
+`.env*` 가 없으면 스크립트가 올리기 전에 멈춘다(빈 설정으로 빌드한 화면이 바로 운영에 나가지 않게).
 
 **CloudFront 설정(2026-10-18)**
 - 정액 요금제 **Free**(초과 요금 없음, 월 요청 100만 · 전송 100GB, 계속 넘으면 성능 조정 — 늘면 Pro $15). 구독은 web ACL 을 배포에 **먼저 붙인 뒤**
   `pricing-plan-manager create-subscription`(최신 boto3, CLI 2.27 에는 없음)으로 했다. Free · Pro 는 직접 만든 캐시 정책 · 원본 요청 정책을 받지 않는다 —
   `/api/*` 는 관리형 CachingOptimized(쿼리 문자열을 버림)라 API 값은 **경로로** 받는다.
 - WAF web ACL `novelflow-web-plan`(us-east-1): IP당 5분 1,000건 차단(모든 경로 — `/api/` 만 고르는 조건은 Free 에 없다).
-- 화면 주소(확장자 없는 경로)는 CloudFront Function `novelflow-spa-rewrite`(기본 동작, viewer-request)가 `/index.html` 로 바꾼다.
+  이름은 이전 뒤에도 그대로다(바꾸려면 Free 요금제를 해지했다 다시 가입해야 한다 — DECISIONS 2026-12-08 Terraform 항목 ①). 설명도 그대로, 태그만 붙였다(DECISIONS 2026-12-09).
+- 원본: 프론트 버킷은 OAC `readerboard-web` 으로 읽고(버킷 정책은 이 배포의 ARN 만 허용), `/api/*` 는 API Gateway.
+- 화면 주소(확장자 없는 경로)는 CloudFront Function `readerboard-spa-rewrite`(코드 `infra/app/spa-rewrite.js`, 기본 동작, viewer-request)가 `/index.html` 로 바꾼다.
   배포 전체의 오류 응답(403/404 → `/index.html` 200)은 **쓰지 않는다** — 그러면 WAF 차단(403)과 API 404 까지 200 HTML 이 되어 막힘이 보이지 않았다.
   기본 문서 `index.html`.
 
 **부하 테스트(2026-10-18, k6 · 서울 한 곳)** — 결과는 DECISIONS 같은 날 항목. 다시 할 때: 시험 IP 를 IP 세트로 만들어 web ACL 맨 앞에 허용 규칙으로
 잠깐 넣는다(안 넣으면 5분 1,000건에서 막힌다), 끝나면 규칙과 IP 세트를 지운다. 원본 시험은 매번 다른 주소(캐시 불가)로 — API 월 한도를 쓴다.
+web ACL 은 Terraform 이 관리하므로 시험 중에는 `apply STACK=app` 을 하지 않는다(손으로 넣은 규칙을 지운다).
 
 ## 재배포 체크리스트
 
-- [ ] **백엔드(`main.py`) 변경** → 백엔드 Lambda 재배포 (자동 배포 없음).
-- [ ] **프론트 변경** → 위 「웹」 절차대로(build → assets sync --delete → index.html no-cache → invalidation).
+- [ ] **백엔드(`webapp/backend/api/`) 변경** → `make -C infra apply STACK=app` (자동 배포 없음).
+- [ ] **프론트 변경** → `make -C infra web`(build → assets sync --delete → index.html no-cache → invalidation).
 - [ ] **크롤러/파서 로직 변경** → Docker 재빌드 → ECR push → Lambda 이미지 갱신.
 - [ ] **적재 로직(`data_ingestion.py`·`tag_stats.py`) 변경** → zip 재생성(두 파일 모두) → Lambda 갱신.
 - [ ] 스코어링/집계 로직을 바꿨다면 과거 데이터와의 호환성 확인.
@@ -231,7 +227,7 @@ purge 는 Lambda 가 아니라 **상태 머신 첫 단계**(`aws-sdk:sqs:purgeQu
 
 - 노벨피아 로그인: AWS Parameter Store `/NP-Trend/NOVELPIA_ID`, `/NP-Trend/NOVELPIA_PASS`.
 - 공모전 스캔 상태: `/NP-Trend/Contest2025/LastCheckedID`, `/NP-Trend/Contest2025/RecheckIDs`.
-- 백엔드 수상작 ID: 환경변수 (`webapp/backend/.env.example` 참고).
+- 백엔드 수상작 ID: 운영은 SSM `/readerboard/web/award-ids`(위 「웹」), 로컬은 환경변수(`webapp/backend/.env.example` 참고).
 - 프론트: `VITE_API_BASE_URL`, Algolia 키 (`webapp/frontend/.env.example` 참고).
 
 ## 연재 기록 (NovelFlowEpisodeHistory)
