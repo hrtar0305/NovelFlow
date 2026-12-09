@@ -95,6 +95,7 @@ def image_files(d: Path) -> list:
 
 
 def image_tag(key: str) -> str:
+    # 내용 해시는 떠 있는 베이스 이미지 · OS 패키지 · 전이 의존성 핀을 덮지 않는다 — 같은 태그를 다시 빌드하면 달라질 수 있다.
     return input_hash(image_files(IMAGES[key]), "image:" + key)[:16]
 
 

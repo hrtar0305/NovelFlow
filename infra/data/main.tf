@@ -82,9 +82,192 @@ resource "aws_s3_bucket_ownership_controls" "web" {
   }
 }
 
+# ---------------------------------------------------------------- 파이프라인 버킷 (3단계, Task 12)
+
+# 옛 np-trend-data-ranking · novelflow-raw-html-… · novelflow-contest-2026-… 의 새 짝(인벤토리 §3).
+# 셋 다 버전 관리 켬 · 퍼블릭 차단 · SSE-S3 · BucketOwnerEnforced. 수명 주기는 2026 버킷만 둔다(옛 버킷도 나머지는 없음).
+# 이름은 app 스택이 이름 규칙으로 찾는다(data 소스 없음).
+locals {
+  pipeline_buckets = {
+    daily        = "readerboard-daily-${data.aws_caller_identity.current.account_id}"
+    raw          = "readerboard-raw-html-${data.aws_caller_identity.current.account_id}"
+    contest_2026 = "readerboard-contest-2026-${data.aws_caller_identity.current.account_id}"
+  }
+}
+
+resource "aws_s3_bucket" "pipeline" {
+  for_each = local.pipeline_buckets
+  bucket   = each.value
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "aws_s3_bucket_public_access_block" "pipeline" {
+  for_each                = local.pipeline_buckets
+  bucket                  = aws_s3_bucket.pipeline[each.key].id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "pipeline" {
+  for_each = local.pipeline_buckets
+  bucket   = aws_s3_bucket.pipeline[each.key].id
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+    bucket_key_enabled = true
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "aws_s3_bucket_ownership_controls" "pipeline" {
+  for_each = local.pipeline_buckets
+  bucket   = aws_s3_bucket.pipeline[each.key].id
+
+  rule {
+    object_ownership = "BucketOwnerEnforced"
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "aws_s3_bucket_versioning" "pipeline" {
+  for_each = local.pipeline_buckets
+  bucket   = aws_s3_bucket.pipeline[each.key].id
+
+  versioning_configuration {
+    status = "Enabled"
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+# 2026 버킷만: 이전 버전 30일 뒤 만료(최근 10개 유지), 미완료 멀티파트 7일.
+resource "aws_s3_bucket_lifecycle_configuration" "contest_2026" {
+  bucket = aws_s3_bucket.pipeline["contest_2026"].id
+
+  rule {
+    id     = "expire-noncurrent"
+    status = "Enabled"
+
+    filter {}
+
+    noncurrent_version_expiration {
+      noncurrent_days           = 30
+      newer_noncurrent_versions = 10
+    }
+
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
+  }
+
+  # 버전 관리가 먼저 켜진 뒤에 수명 주기를 건다.
+  depends_on = [aws_s3_bucket_versioning.pipeline]
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+# ---------------------------------------------------------------- ECR (3단계, Task 12)
+
+# 이름은 infra/scripts/build.py 가 푸시하는 readerboard/{key} 와 같아야 한다.
+# MUTABLE · 푸시 스캔 끔 · 최신 2개만 유지(롤백은 git 태그에서 다시 빌드 — 인벤토리 §6).
+locals {
+  ecr_repos = toset(["crawler", "contest-2026-parser"])
+}
+
+resource "aws_ecr_repository" "pipeline" {
+  for_each             = local.ecr_repos
+  name                 = "readerboard/${each.key}"
+  image_tag_mutability = "MUTABLE"
+
+  image_scanning_configuration {
+    scan_on_push = false
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "aws_ecr_lifecycle_policy" "pipeline" {
+  for_each   = local.ecr_repos
+  repository = aws_ecr_repository.pipeline[each.key].name
+
+  policy = jsonencode({
+    rules = [{
+      rulePriority = 1
+      description  = "keep only the newest 2 images (rollback = rebuild from git tag)"
+      selection = {
+        tagStatus   = "any"
+        countType   = "imageCountMoreThan"
+        countNumber = 2
+      }
+      action = { type = "expire" }
+    }]
+  })
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+# 옛 저장소 정책과 같다: 같은 계정 Lambda 가 이미지를 당겨 간다.
+resource "aws_ecr_repository_policy" "pipeline" {
+  for_each   = local.ecr_repos
+  repository = aws_ecr_repository.pipeline[each.key].name
+
+  policy = jsonencode({
+    Version = "2008-10-17"
+    Statement = [{
+      Sid       = "LambdaECRImageRetrievalPolicy"
+      Effect    = "Allow"
+      Principal = { Service = "lambda.amazonaws.com" }
+      Action    = ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer"]
+      Condition = {
+        StringLike = {
+          "aws:sourceArn" = "arn:aws:lambda:ap-northeast-2:${data.aws_caller_identity.current.account_id}:function:*"
+        }
+      }
+    }]
+  })
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
 # ---------------------------------------------------------------- 출력 (버킷 이름은 계정 ID 를 담아 가린다)
 
 output "web_bucket" {
   value     = aws_s3_bucket.web.bucket
   sensitive = true
+}
+
+output "pipeline_buckets" {
+  value     = local.pipeline_buckets
+  sensitive = true
+}
+
+output "ecr_repositories" {
+  value = [for r in aws_ecr_repository.pipeline : r.name]
 }
