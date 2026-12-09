@@ -84,12 +84,15 @@ resource "aws_sqs_queue" "search_sync_dlq" {
   sqs_managed_sse_enabled    = true
 }
 
-# ---------------------------------------------------------------- 크롤러 Lambda 2개 (이미지 하나를 공유, 명령만 다름)
+# ---------------------------------------------------------------- 크롤러 Lambda 2개 (zip 하나를 공유, 핸들러만 다름)
 
 locals {
-  crawler_image = "${local.ecr_registry}/readerboard/crawler:${var.images["crawler"]}"
-  # 두 함수가 같은 Config(crawler/app.py)를 읽는다 — 한 벌로 넘긴다.
+  # 브라우저 로그인 대체 경로(DECISIONS 2026-12-09): 2026-12-09 까지 운영한 Playwright 이미지를 digest 로 고정한다.
+  # 다시 빌드하지 않는다(Dockerfile 은 지웠다). ECR 수명 주기는 최신 2개를 남기고 새로 푸시하지 않으므로 지워지지 않는다.
+  crawler_browser_image = "${local.ecr_registry}/readerboard/crawler@sha256:1d4da86a6108e79d4be2597b63ab4106b295e82b0daef37bcdfe0c38889a31ff"
+  # 세 함수가 같은 Config(crawler/app.py)를 읽는다 — 한 벌로 넘긴다.
   crawler_env = {
+    TZ                      = "Asia/Seoul" # Dockerfile 이 두던 값 — 코드가 지역 시간에 기대는 곳이 있어도 동작이 같게
     SQS_QUEUE_URL           = aws_sqs_queue.daily_details.url
     RAW_HTML_BUCKET         = local.raw_bucket
     EPISODE_HISTORY_TABLE   = local.episode_history_table
@@ -132,7 +135,23 @@ module "daily_get_ranking" {
   source = "../modules/lambda"
 
   name               = "readerboard-daily-get-ranking"
-  image_uri          = local.crawler_image
+  package            = var.packages["crawler"]
+  handler            = "app.get_ranking_list"
+  architecture       = "x86_64"
+  timeout            = 300
+  memory_size        = 256 # 1024 는 Chromium 몫이었다(최대 사용 643MB)
+  policy_json        = data.aws_iam_policy_document.daily_get_ranking.json
+  log_retention_days = 365
+  environment        = local.crawler_env
+}
+
+# requests 로그인이 LoginFailed 로 끝나면 상태 머신이 이 함수로 다시 받는다(crawler/daily.asl.json GetRankingWithBrowser).
+# 입출력 · SSM 쿠키 저장 · 권한은 위 함수와 같다. 지켜보는 기간(~2026-12-24) 뒤 걷는다 — 스펙 1.1a.
+module "daily_get_ranking_browser" {
+  source = "../modules/lambda"
+
+  name               = "readerboard-daily-get-ranking-browser"
+  image_uri          = local.crawler_browser_image
   image_command      = ["app.get_ranking_list"]
   architecture       = "x86_64"
   timeout            = 300
@@ -177,8 +196,8 @@ module "daily_get_novel_data" {
   source = "../modules/lambda"
 
   name               = "readerboard-daily-get-novel-data"
-  image_uri          = local.crawler_image
-  image_command      = ["app.parse_novel_details"]
+  package            = var.packages["crawler"]
+  handler            = "app.parse_novel_details"
   architecture       = "x86_64"
   timeout            = 300
   memory_size        = 256
@@ -454,7 +473,7 @@ data "aws_iam_policy_document" "daily_sfn" {
   # GetRanking · ConsolidateAndSaveData(함수 ARN 직접), NotifyDuplicateRun · NotifyRecovered(lambda:invoke)
   statement {
     actions   = ["lambda:InvokeFunction"]
-    resources = [module.daily_get_ranking.arn, module.daily_consolidate.arn, module.notify.arn]
+    resources = [module.daily_get_ranking.arn, module.daily_get_ranking_browser.arn, module.daily_consolidate.arn, module.notify.arn]
   }
 
   # AcquireRunLock: RUN_LOCK#<date>
@@ -499,12 +518,13 @@ resource "aws_sfn_state_machine" "daily" {
   role_arn = aws_iam_role.daily_sfn.arn
 
   definition = jsonencode(jsondecode(templatefile("${path.module}/../../crawler/daily.asl.json", {
-    daily_ranks_table               = local.daily_ranks_table
-    notify_function_arn             = module.notify.arn
-    details_queue_url               = aws_sqs_queue.daily_details.url
-    get_ranking_function_arn        = module.daily_get_ranking.arn
-    consolidate_function_arn        = module.daily_consolidate.arn
-    daily_details_state_machine_arn = aws_sfn_state_machine.daily_details.arn
+    daily_ranks_table                = local.daily_ranks_table
+    notify_function_arn              = module.notify.arn
+    details_queue_url                = aws_sqs_queue.daily_details.url
+    get_ranking_function_arn         = module.daily_get_ranking.arn
+    get_ranking_browser_function_arn = module.daily_get_ranking_browser.arn
+    consolidate_function_arn         = module.daily_consolidate.arn
+    daily_details_state_machine_arn  = aws_sfn_state_machine.daily_details.arn
   })))
 
   depends_on = [aws_iam_role_policy.daily_sfn]
