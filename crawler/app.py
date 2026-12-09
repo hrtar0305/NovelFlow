@@ -7,7 +7,6 @@ import requests
 import time
 from datetime import datetime, timezone
 from urllib.parse import urljoin
-from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError, expect
 from bs4 import BeautifulSoup
 
 import raw_store
@@ -34,16 +33,14 @@ class Config:
     AUTH_COOKIE_PARAM_NAME = os.environ.get('AUTH_COOKIE_PARAM', '/readerboard/daily/auth-cookies')
     AWS_REGION = "ap-northeast-2"
 
-    # Playwright & Browser
-    BROWSER_ARGS = ['--disable-gpu', '--no-sandbox', '--single-process', '--disable-dev-shm-usage']
     USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/108.0.0.0 Safari/537.36"
-    VIEWPORT_SIZE = {"width": 1920, "height": 1080}
-    DEFAULT_NAVIGATION_TIMEOUT = 30000  # 30 seconds
-    DEFAULT_ACTION_TIMEOUT = 30000      # 30 seconds
+    REQUEST_TIMEOUT = 30  # 로그인 · 성인 모드 요청(초)
 
     # Novelpia URLs & Settings
     NOVELPIA_BASE_URL = "https://novelpia.com"
-    BASE_URL = "https://novelpia.com/mybook"
+    HOME_URL = "https://novelpia.com/"  # 로그인 폼(form#login_box)이 HTML 에 있는 곳 — /mybook 은 스크립트로 띄워 HTML 에 없다
+    BASE_URL = "https://novelpia.com/mybook"  # 성인 스위치를 읽는 곳
+    ADULT_MODE_URL = "https://novelpia.com/proc/member_adt_mode"
     RANK_MORE_URL = "https://novelpia.com/proc/rank_more"
     NOVEL_URL_TEMPLATE = "https://novelpia.com/novel/{}"
     EPISODE_LIST_URL = "https://novelpia.com/proc/episode_list"
@@ -57,14 +54,8 @@ class Config:
 
     # CSS Selectors
     class Selectors:
-        BANNER_CLOSE_SELECTORS = [
-            "div.event-plus-close"
-        ]
-        TOGGLE_MENU = "#toggle-menu"
         ADULT_SWITCH = "#pc-sidemenu img.switch-adult"
-        LOGIN_EMAIL = "#login_box input[name='email']"
-        LOGIN_PASSWORD = "#login_box input[name='wd']"
-        LOGIN_SUBMIT = "#login_box button[type='submit']"
+        LOGIN_FORM = "form#login_box"
         RANKING_CONTAINER = "#top100_page"
         NOVEL_BOX = ".novelbox"
         ALERT_MODAL = "#alert_modal"
@@ -114,59 +105,103 @@ def get_credentials(execution_id):
         _log(logging.ERROR, execution_id, f"Failed to get credentials: {e}")
         raise
 
-# --- Playwright Helpers for get_ranking_list ---
-def _perform_login(page, username, password, execution_id):
-    """Handles the login process on Novelpia.
+# --- 로그인 · 성인 모드 (requests) ---
+class LoginFailed(RuntimeError):
+    """로그인 · 성인 모드 · 쿠키 왕복 실패. 상태 머신은 이 오류 이름(`LoginFailed`)을 보고 브라우저 로그인 판
+    (`readerboard-daily-get-ranking-browser`)으로 넘어간다 — 노벨피아 장애 같은 다른 오류는 넘기지 않는다."""
 
-    여기서는 제출까지만 한다. **로그인 성공 판정은 `_ensure_adult_mode` 가 한다** — 성인 스위치는
-    서버가 그리는 값이라 로그인한 성인 인증 세션에서만 '성인'이 되고, 비로그인 세션에서 켜려고 하면
-    로그인 창이 뜰 뿐 '성인'이 되지 않는다(`adt_mode` → `/proc/member_adt_mode` 가 'login').
+
+_ALERT_RE = re.compile(r"""alert\(\s*(['"])(.+?)\1\s*\)""", re.S)
+
+
+def _alert_text(html):
+    """응답의 첫 `alert('…')` 문구(200자). 로그인 실패 사유를 로그에 남기려는 것 — Playwright 판의 경고창 기록과 같은 역할."""
+    m = _ALERT_RE.search(html or '')
+    return m.group(2)[:200] if m else None
+
+
+def _adult_switch_alt(session):
+    """`/mybook` 의 성인 스위치 alt('성인' · '일반'). 서버가 그리는 값이라 로그인한 성인 인증 세션에서만 '성인'이 된다."""
+    r = session.get(Config.BASE_URL, timeout=Config.REQUEST_TIMEOUT)
+    r.raise_for_status()
+    switch = BeautifulSoup(r.text, 'html.parser').select_one(Config.Selectors.ADULT_SWITCH)
+    return switch.get('alt') if switch else None
+
+
+def _login_session(username, password, execution_id, session=None):
+    """홈의 로그인 폼으로 로그인하고 성인 모드까지 켠 세션을 돌려준다.
+
+    로그인 성공 판정은 `_ensure_adult_mode` 가 한다 — 비로그인 세션에서 켜려고 하면 `/proc/member_adt_mode` 가 'login' 을 돌려준다.
+    2026-12-09 실측: GET / → form#login_box(action /proc/login, 숨은 필드 redirectrurl) 에 email · wd 를 더해 POST 하면 로그인 쿠키가 생긴다.
     """
+    session = session or requests.Session()
+    session.headers.update({"User-Agent": Config.USER_AGENT})
     _log(logging.INFO, execution_id, "Performing login...")
-    page.goto(Config.BASE_URL, wait_until="commit")
-    page.locator(Config.Selectors.LOGIN_EMAIL).fill(username)
-    page.locator(Config.Selectors.LOGIN_PASSWORD).fill(password)
-
-    # 경고창은 닫되 문구는 남긴다. 로그인 실패 경고가 조용히 닫히면 원인을 알 수 없다.
-    def _on_dialog(dialog):
-        _log(logging.WARNING, execution_id, "Dialog during setup.", dialog_type=dialog.type,
-             dialog_message=(dialog.message or "")[:200])
-        dialog.accept()
-    page.on("dialog", _on_dialog)
-    page.locator(Config.Selectors.LOGIN_SUBMIT).click()
+    home = session.get(Config.HOME_URL, timeout=Config.REQUEST_TIMEOUT)
+    home.raise_for_status()
+    form = BeautifulSoup(home.text, 'html.parser').select_one(Config.Selectors.LOGIN_FORM)
+    if form is None:
+        raise LoginFailed("Login form (form#login_box) not found on the home page.")
+    data = {i['name']: i.get('value', '') for i in form.select('input[type=hidden]') if i.get('name')}
+    data.update(email=username, wd=password)
+    r = session.post(urljoin(Config.NOVELPIA_BASE_URL, form.get('action') or '/proc/login'), data=data,
+                     headers={"Referer": Config.HOME_URL, "Origin": Config.NOVELPIA_BASE_URL},
+                     timeout=Config.REQUEST_TIMEOUT)
+    r.raise_for_status()
+    alert = _alert_text(r.text)
+    if alert:
+        _log(logging.WARNING, execution_id, "Alert in login response.", dialog_message=alert)
     _log(logging.INFO, execution_id, "Login submitted. Verified by the adult mode check.")
+    _ensure_adult_mode(session, execution_id)
+    return session
 
-def _ensure_adult_mode(page, execution_id):
-    """Checks and enables adult mode if it's off."""
-    # Locate the switch once to check its initial state.
-    adult_switch_locator = page.locator(Config.Selectors.ADULT_SWITCH)
-    
-    # --- Defensive Banner Closing ---
-    # Try to close any known banners that might be overlaying the UI.
-    for i, selector in enumerate(Config.Selectors.BANNER_CLOSE_SELECTORS):
-        try:
-            banner_close_button = page.locator(selector)
-            if banner_close_button.is_visible(timeout=2000):
-                _log(logging.INFO, execution_id, f"Overlay banner #{i+1} detected. Attempting to close.")
-                banner_close_button.click(timeout=5000)
-        except PlaywrightTimeoutError:
-            pass # Banner not found, which is fine.
 
-    # '성인'임을 **확인했을 때만** 통과한다. 예전에는 '일반'이 아니면 모두 켜진 것으로 봤는데,
-    # 라벨이 바뀌거나 값을 못 읽으면 성인 모드가 꺼진 채 진행돼 랭킹에서 성인작이 통째로 빠졌다
-    # (docs/DECISIONS.md 「인증 쿠키 도입 목적」 — 로그인 실패는 즉시 실패해야 한다).
-    alt = adult_switch_locator.get_attribute('alt')
+def _ensure_adult_mode(session, execution_id):
+    """성인 모드를 확인하고 꺼져 있으면 켠다.
+
+    '성인'임을 **확인했을 때만** 통과한다. 라벨이 바뀌거나 값을 못 읽었는데 진행하면 성인 모드가 꺼진 채
+    랭킹에서 성인작이 통째로 빠진다(docs/DECISIONS.md 「인증 쿠키 도입 목적」 — 로그인 실패는 즉시 실패해야 한다).
+    """
+    alt = _adult_switch_alt(session)
     if alt == '성인':
         _log(logging.INFO, execution_id, "Adult mode is already ON.")
-    elif alt == '일반':
-        _log(logging.INFO, execution_id, "Adult mode is OFF. Enabling via UI click...")
-        page.locator(Config.Selectors.TOGGLE_MENU).click()
-        adult_switch_locator.click()
-        _log(logging.INFO, execution_id, "Switch clicked. Waiting for UI to update...")
-        expect(page.locator(Config.Selectors.ADULT_SWITCH)).to_have_attribute('alt', '성인', timeout=20000)
-        _log(logging.INFO, execution_id, "Verification successful. Adult mode is now ON.")
-    else:
-        raise RuntimeError(f"Unexpected adult switch alt={alt!r}; cannot confirm adult mode.")
+        return
+    if alt != '일반':
+        raise LoginFailed(f"Unexpected adult switch alt={alt!r}; cannot confirm adult mode.")
+    _log(logging.INFO, execution_id, "Adult mode is OFF. Enabling...")
+    r = session.post(Config.ADULT_MODE_URL, data={'option': 'on'},
+                     headers={"Referer": Config.HOME_URL, "X-Requested-With": "XMLHttpRequest"},
+                     timeout=Config.REQUEST_TIMEOUT)
+    r.raise_for_status()
+    body = r.text.strip()
+    if body != 'OK':   # 'login'(비로그인) · 'auth'(본인 인증 필요) 등
+        raise LoginFailed(f"Adult mode toggle rejected: {body[:20]!r}")
+    alt = _adult_switch_alt(session)
+    if alt != '성인':
+        raise LoginFailed(f"Adult mode still {alt!r} after toggle.")
+    _log(logging.INFO, execution_id, "Verification successful. Adult mode is now ON.")
+
+
+def _jar_cookies(session):
+    """requests 쿠키 항아리를 `_serialize_auth_cookies` 입력 꼴(name · value · domain · path)로."""
+    return [{'name': c.name, 'value': c.value, 'domain': c.domain, 'path': c.path} for c in session.cookies]
+
+
+def _authed_session(auth_cookies, execution_id):
+    """직렬화한 쿠키만으로 새 세션을 만들고 성인 모드가 살아 있는지 다시 본다.
+
+    랭킹을 이 세션으로 받으므로, SSM 으로 상세 파서 · 공모전 카나리아에 넘길 쿠키 꼴을 `test_mode` 호출이 함께 확인한다.
+    쿠키가 새 세션에서 안 먹으면 성인작이 조용히 빠지므로 실패로 올린다."""
+    if not auth_cookies:
+        raise LoginFailed("No novelpia cookies after login.")
+    session = requests.Session()
+    session.headers.update({"User-Agent": Config.USER_AGENT})
+    _apply_auth_cookies(session, auth_cookies, execution_id)
+    alt = _adult_switch_alt(session)
+    if alt != '성인':
+        raise LoginFailed(f"Adult mode not carried by the serialized cookies (alt={alt!r}).")
+    return session
+
 
 def _parse_score(score_text):
     """Converts score text to an integer."""
@@ -321,95 +356,53 @@ def get_ranking_list(event, context):
     # purge 는 최대 60초가 걸리고 그 사이 들어온 메시지를 지울 수 있는데, 여기서 purge 하면
     # 약 20초 뒤부터 상세 파서 결과가 큐에 들어와 그 창 안에 놓인다.
 
+    if test_mode and input_payload.get('fail_login'):
+        # 시험 훅: 브라우저 로그인 대체 경로(상태 머신 GetRankingWithBrowser)를 실행 하나로 확인한다. 옛 이미지는 이 키를 모른다.
+        raise LoginFailed("Test hook: fail_login")
+
     username, password = get_credentials(execution_id)
     today = datetime.now(Config.SEOUL_TIMEZONE).strftime("%Y-%m-%d")
     target_novel_count = input_payload.get('target_novel_count', 500)
     if not (1 <= target_novel_count <= 1000):
         raise ValueError("Invalid target number of novels. Must be between 1 and 1000.")
-    
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True, args=Config.BROWSER_ARGS)
-        pw_context = None
-        try:
-            # Create context once to maintain login session across retries
-            pw_context = browser.new_context(user_agent=Config.USER_AGENT, viewport=Config.VIEWPORT_SIZE)
-            pw_context.set_default_navigation_timeout(Config.DEFAULT_NAVIGATION_TIMEOUT)
-            pw_context.set_default_timeout(Config.DEFAULT_ACTION_TIMEOUT)
 
-            # --- Perform login and setup only once ---
-            setup_page = pw_context.new_page()
+    try:
+        login_session = _login_session(username, password, execution_id)
+        auth_cookies = _serialize_auth_cookies(_jar_cookies(login_session))
+        requests_session = _authed_session(auth_cookies, execution_id)
+        _log(logging.INFO, execution_id, "Requests session created with login cookies.", cookie_count=len(auth_cookies))
+
+        for attempt in range(Config.MAX_INTERNAL_RETRIES):
             try:
-                def block_unnecessary_resources(route):
-                    blocked_domains = [
-                        "rubiconproject.com",
-                        "google-analytics.com",
-                        "googletagmanager.com",
-                        "googleadservices.com",
-                        "doubleclick.net",
-                        "facebook.net",
-                        "facebook.com",
-                        "moloco.com",
-                        "creativecdn.com",
-                        "pangle-ads.com",
-                        "tiktok.com",
-                    ]
-                    request = route.request
-                    if (request.resource_type in ["image", "font", "media"] or 
-                            any(domain in request.url for domain in blocked_domains)):
-                        route.abort()
-                    else:
-                        route.continue_()
-                setup_page.route("**/*", block_unnecessary_resources)
-                _perform_login(setup_page, username, password, execution_id)
-                _ensure_adult_mode(setup_page, execution_id)
-            finally:
-                setup_page.close() # Close the setup page immediately after use
-            
-            # --- Extract cookies from Playwright and set up requests session ---
-            _log(logging.INFO, execution_id, "Extracting cookies from Playwright context...")
-            cookies = pw_context.cookies()
-            auth_cookies = _serialize_auth_cookies(cookies)
-            requests_session = requests.Session()
-            requests_session.headers.update({"User-Agent": Config.USER_AGENT})
-            _apply_auth_cookies(requests_session, auth_cookies, execution_id)
-            _log(logging.INFO, execution_id, "Requests session created with login cookies.", cookie_count=len(auth_cookies))
+                novels = _fetch_rankings_with_requests(requests_session, target_novel_count, today, execution_id)
 
-            # --- Retry loop for fetching data with requests ---
-            for attempt in range(Config.MAX_INTERNAL_RETRIES):
-                try:
-                    novels = _fetch_rankings_with_requests(requests_session, target_novel_count, today, execution_id)
-                    
-                    _log(logging.INFO, execution_id, f"Successfully fetched {len(novels)} novels.", novel_count=len(novels), date=today)
-                    
-                    if test_mode:
-                        _log(logging.INFO, execution_id, "Test mode enabled. Returning fetched novels directly.")
-                        return {
-                            "status": "TEST_SUCCESS_REQUESTS",
-                            "fetched_count": len(novels),
-                            "fetched_novels": novels
-                        }
+                _log(logging.INFO, execution_id, f"Successfully fetched {len(novels)} novels.", novel_count=len(novels), date=today)
+
+                if test_mode:
+                    _log(logging.INFO, execution_id, "Test mode enabled. Returning fetched novels directly.")
                     return {
-                        "novels": novels,
-                        "target_novel_count": target_novel_count,
-                        "date": today,
-                        # 쿠키 자체가 아니라 Parameter Store 버전만 넘긴다(Config.AUTH_COOKIE_PARAM_NAME).
-                        "auth_cookies_version": _store_auth_cookies(auth_cookies, execution_id),
+                        "status": "TEST_SUCCESS_REQUESTS",
+                        "fetched_count": len(novels),
+                        "fetched_novels": novels
                     }
+                return {
+                    "novels": novels,
+                    "target_novel_count": target_novel_count,
+                    "date": today,
+                    # 쿠키 자체가 아니라 Parameter Store 버전만 넘긴다(Config.AUTH_COOKIE_PARAM_NAME).
+                    "auth_cookies_version": _store_auth_cookies(auth_cookies, execution_id),
+                }
 
-                except (ValueError, requests.exceptions.RequestException) as e:
-                    if attempt < Config.MAX_INTERNAL_RETRIES - 1:
-                        _log(logging.WARNING, execution_id, f"Attempt {attempt + 1}/{Config.MAX_INTERNAL_RETRIES} failed: {e}. Retrying...")
-                    else:
-                        _log(logging.ERROR, execution_id, f"Attempt {attempt + 1}/{Config.MAX_INTERNAL_RETRIES} failed. All internal retry attempts failed.")
-                        raise
+            except (ValueError, requests.exceptions.RequestException) as e:
+                if attempt < Config.MAX_INTERNAL_RETRIES - 1:
+                    _log(logging.WARNING, execution_id, f"Attempt {attempt + 1}/{Config.MAX_INTERNAL_RETRIES} failed: {e}. Retrying...")
+                else:
+                    _log(logging.ERROR, execution_id, f"Attempt {attempt + 1}/{Config.MAX_INTERNAL_RETRIES} failed. All internal retry attempts failed.")
+                    raise
 
-        except Exception as e:
-            _log(logging.ERROR, execution_id, f"A non-recoverable error occurred in get_ranking_list: {e}", exc_info=True)
-            raise
-        finally:
-            if pw_context:
-                pw_context.close()
-            browser.close()
+    except Exception as e:
+        _log(logging.ERROR, execution_id, f"A non-recoverable error occurred in get_ranking_list: {e}", exc_info=True)
+        raise
 
 # =====================================================================================
 # LAMBDA HANDLER 2: Parse Novel Details

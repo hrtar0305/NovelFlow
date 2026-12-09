@@ -43,6 +43,7 @@ jobs:
             start: tests
           - dir: crawler
             req: requirements.txt
+            extra: boto3
             start: .
           - dir: data-pipeline
             req: requirements.txt
@@ -54,7 +55,7 @@ jobs:
             start: .
           - dir: utils
             start: .
-          # 공모전 폴더는 boto3 를 Lambda 런타임에 기대어 requirements 에 적지 않았다.
+          # 크롤러 · 공모전 폴더는 boto3 를 Lambda 런타임에 기대어 requirements 에 적지 않았다(zip 에 넣지 않음).
           - dir: contests/2026/contest_detail_parser
             req: requirements.txt
             extra: boto3
