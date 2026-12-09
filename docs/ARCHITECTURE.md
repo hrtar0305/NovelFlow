@@ -67,7 +67,7 @@ DynamoDB Streams
          raw/{date}.jsonl.zst              약 4MB/일 · 편당 8.9KB
 
 공모전   2026 파서가 Map 묶음 단위로 묶어 PUT   (2025 파서는 같은 코드가 있지만 꺼져 있음)
-         contest/2026/{date}/{request_id}.jsonl.zst   편당 약 4KB (10/01~08 실측 93MB · 22,313편)
+         contest/2026/{date}/{request_id}[-n].jsonl.zst   편당 약 4KB (10/01~08 실측 93MB · 22,313편) — 묶음이 50편을 넘으면 50편씩 -1, -2 …
 ```
 
 묶는 단위가 다른 이유는 규모입니다. 공모전 수천 편의 비압축 원본은 수 GB라(4,719편 기준 3.5GB)

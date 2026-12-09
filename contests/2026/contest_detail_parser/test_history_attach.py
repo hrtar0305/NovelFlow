@@ -59,7 +59,7 @@ class NoEpisodes(unittest.TestCase):
 class HistoryPass(unittest.TestCase):
     """연재 기록은 자정 수집(작품 값)이 끝난 뒤 따로 돈다 — 값을 찍는 시각이 기록 요청만큼 퍼지지 않게(2026-10-06)."""
 
-    def run_batch(self, eps, dry_run=False, tables=None):
+    def run_batch(self, eps, dry_run=False, tables=None, workers=1):
         sess = Session([row(2, 'EP.2', '26.10.04') + row(1, 'EP.1', '26.10.03')])
         tables = tables or {}
         orig = (P.requests.Session, P._history_table, P._upload_raw_batch)
@@ -70,7 +70,7 @@ class HistoryPass(unittest.TestCase):
         items = [{'id': k, 'eps': v} for k, v in eps.items()]   # 적재 단계가 쓴 history-items.json 꼴
         try:
             out = P.history_dmap_batch({'Items': items, 'BatchInput': {'execution_id': 't', 'date': '2026-10-04', 'history': True,
-                                                                     'dry_run': dry_run, 'raw': True}}, None)
+                                                                     'dry_run': dry_run, 'raw': True, 'workers': workers}}, None)
         finally:
             P.requests.Session, P._history_table, P._upload_raw_batch = orig
         return out, sess, tables, uploads
@@ -94,6 +94,19 @@ class HistoryPass(unittest.TestCase):
         finally:
             P.requests.Session, P._history_table, P._upload_raw_batch = orig
         self.assertEqual((len(sess.calls), out['history']['skipped']), (1, 0))
+
+    def test_workers_same_totals(self):
+        # 묶음 안 동시 받기(R3, 2026-12-09) — 스레드 수가 달라도 셈과 원본 묶음이 같다.
+        class Keyed(Table):   # 작품마다 따로 — 공유 가짜 테이블이면 스레드 순서에 따라 셈이 달라진다
+            def __init__(self): super().__init__(); self.rows = {}
+            def get_item(self, Key, ConsistentRead=False): return {'Item': dict(self.rows[Key['NovelId']])} if Key['NovelId'] in self.rows else {}
+            def put_item(self, Item, **kw): self.rows[Item['NovelId']], self.puts = Item, self.puts + 1
+        eps = {'455996': 2, '455997': 0, '455998': 2, '455999': 2}
+        one, four = (self.run_batch(eps, tables={'t': Keyed()}, workers=w) for w in (1, 4))
+        self.assertEqual(one[0]['history']['new'], 6)
+        self.assertEqual(one[0], four[0])
+        self.assertEqual([u[0][1] for u in one[3]], [u[0][1] for u in four[3]])
+        self.assertEqual(one[3][0][1]['prefix'], four[3][0][1]['prefix'])
 
     def test_dry_run_writes_nothing(self):
         out, sess, tables, uploads = self.run_batch({'455999': 2}, dry_run=True)
