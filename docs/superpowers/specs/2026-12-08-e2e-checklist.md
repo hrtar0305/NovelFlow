@@ -92,7 +92,7 @@ sha256 은 키 순서와 **행(dict) 목록의 순서**를 보지 않는다 — 
 | 알람 상태 알림 | Task 7 Step 5 의 가짜 `ALARM → OK` 이벤트로 `aws lambda invoke --function-name readerboard-notify` | Discord 에 멘션 없는 한 건(SSM 웹훅 읽기 · 전송 확인) | 1단계 apply 뒤 |
 | 파이프라인 실패 알림(실제 경로) | 데일리 「늦은 재실행 거절」 실행 | 규칙 `readerboard-pipeline-failure` → Discord(멘션) + 이메일 한 건씩 | 전환 뒤 첫 주 중 한 번 |
 | 사용량 보고 | Discord 의 매일 09:30 KST 보고(스케줄 `usage-watch`, 옛 `novelflow-usage-watch` 와 같은 `cron(30 9 * * ? *)` · Asia/Seoul) | 매일 한 건, 지출 칸은 새 예산이 채워진 다음 날부터 | 1단계 다음 날 · 7일 |
-| 알람 5개 | `aws cloudwatch describe-alarms --alarm-name-prefix readerboard- --query 'MetricAlarms[].[AlarmName,StateValue]'` | 5개, live 뒤 첫 성공부터 OK. no-success 알람은 누락을 위반으로 보므로(지금 설정) live 전에는 ALARM 일 수 있다 — 그 사이 알림이 오면 Task 13 설정을 본다 | 3단계 apply 뒤 · 7일 |
+| 알람 5개 | `aws cloudwatch describe-alarms --alarm-name-prefix readerboard- --query 'MetricAlarms[].[AlarmName,StateValue]'` | 5개. live 전에는 no-success 알람이 누락을 위반으로 보지 않아(Task 13 — `actions_enabled` 는 이메일만 막고 Discord 규칙은 못 막는다) OK 또는 INSUFFICIENT_DATA. live PR 에서 누락 = 위반으로 바뀌므로, 마지막 성공(리허설)에서 26시간이 지나도록 첫 live 성공이 없으면 그 사이 ALARM → OK 가 한 번 온다 | 3단계 apply 뒤 · 7일 |
 | 옛 알림 끔 | `aws events describe-rule --name novelflow-pipeline-failure --query State`(·`novelflow-alarm-state`) | DISABLED, 옛 파이프라인 실패도 새 규칙으로 온다(설계와 달라진 점 3) | 1단계 Step 6 뒤 |
 
 ## 보안
