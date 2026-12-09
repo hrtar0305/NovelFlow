@@ -79,27 +79,23 @@ import {
   id       = "835ae555-a984-456e-a585-816308ffcd20/novelflow-web-plan/CLOUDFRONT"
 }
 
-# 2단계: 웹 API Gateway · CloudFront · WAF 를 지금 값 그대로 가져온다(Task 8, 변경 0).
-# 이름 변경 · 새 함수 · 새 버킷으로의 전환은 Task 10b. 가져온 뒤에도 import 블록은 남긴다(CI plan 에 가져오기가 보이게).
-# 아직 관리하지 않는 것: 옛 함수 np-trend-webapp-api(와 그 API Gateway 호출 권한), 옛 CloudFront Function · OAC,
+# 2단계: 웹 API Gateway · CloudFront · WAF 는 운영 중인 것을 가져왔다(Task 8). 가져온 뒤에도 import 블록은 남긴다(CI plan 에 가져오기가 보이게).
+# Task 10b 에서 새 함수 readerboard-web-api · 새 버킷 · 새 Function · 새 OAC 로 옮기고 이름을 readerboard 로 바꿨다(WAF 이름만 예외).
+# 관리하지 않는 것(4단계에서 지움): 옛 함수 np-trend-webapp-api · 옛 워머와 그 스케줄, 옛 버킷, 옛 CloudFront Function · OAC,
 # GET / 의 메서드 · 통합 응답(AWS_PROXY 라 쓰이지 않음), 옛 배포 273ocx 등 배포 이력.
-# 새 함수 · 워머 · Function · OAC · 버킷 정책은 맨 아래(Task 10a) — 만들기만 하고 아직 아무것도 그쪽을 가리키지 않는다.
 
 locals {
-  # 옛 API 함수 — Task 10b 에서 새 함수로 바꾼다.
-  web_api_invoke_uri = "arn:aws:apigateway:${local.region}:lambda:path/2015-03-31/functions/arn:aws:lambda:${local.region}:${local.acct}:function:np-trend-webapp-api/invocations"
-
   # AWS 관리형 캐시 · 오리진 요청 정책(모든 계정에서 같은 ID)
   cf_managed_caching_optimized  = "658327ea-f89d-4fab-a63d-7e88639e58f6"
   cf_managed_cors_custom_origin = "59781a5b-3903-41f3-afcb-af62929ccde1"
-  cf_origin_s3                  = "np-trend-frontend-assets.s3.ap-northeast-2.amazonaws.com-mf3r4wx8xw4"
+  cf_origin_s3                  = "web-bucket"
   cf_origin_api                 = "33jdh3age1.execute-api.ap-northeast-2.amazonaws.com"
 }
 
 # ---------------------------------------------------------------- API Gateway (REST)
 
 resource "aws_api_gateway_rest_api" "web" {
-  name = "NP-Trend-Webapp-API-Gateway"
+  name = "readerboard-web-api"
 
   endpoint_configuration {
     types = ["REGIONAL"]
@@ -138,7 +134,7 @@ resource "aws_api_gateway_integration" "root_get" {
   http_method             = aws_api_gateway_method.root_get.http_method
   type                    = "AWS_PROXY"
   integration_http_method = "POST"
-  uri                     = local.web_api_invoke_uri
+  uri                     = module.web_api.invoke_arn
   content_handling        = "CONVERT_TO_TEXT"
 }
 
@@ -148,7 +144,7 @@ resource "aws_api_gateway_integration" "proxy_any" {
   http_method             = aws_api_gateway_method.proxy_any.http_method
   type                    = "AWS_PROXY"
   integration_http_method = "POST"
-  uri                     = local.web_api_invoke_uri
+  uri                     = module.web_api.invoke_arn
   content_handling        = "CONVERT_TO_TEXT"
 
   request_parameters = {
@@ -195,21 +191,30 @@ resource "aws_api_gateway_method_settings" "prod_all" {
 
 # ---------------------------------------------------------------- 키 · 사용량 계획
 
-# 키 값은 AWS 가 만든 그대로(설정에 두지 않음). CloudFront 오리진 헤더가 web 키 값을 참조한다.
+# 키 값은 AWS 가 만든 그대로(설정에 두지 않음). CloudFront 오리진 헤더가 web 키 값을, 워머가 SSM 에 옮긴 warmer 키 값을 쓴다.
+# name 은 그 자리에서 바뀐다(교체되면 값이 새로 생겨 둘 다 끊긴다 — 이름을 바꿀 때 plan 이 update 인지 볼 것).
 resource "aws_api_gateway_api_key" "web" {
-  name = "NP-Trend-Webapp-API-Key"
+  name = "readerboard-web"
   # provider 기본값("Managed by Terraform")을 막고 지금처럼 빈 설명으로 둔다.
   description = ""
+
+  lifecycle {
+    prevent_destroy = true # 교체 · 삭제는 키 값이 새로 생기거나(키) Free 요금제가 떨어지는(WAF · 배포) 사고다 — plan 에서 막는다
+  }
 }
 
 resource "aws_api_gateway_api_key" "warmer" {
-  name = "NP-Trend-Warmer-API-Key"
+  name = "readerboard-warmer"
   # provider 기본값("Managed by Terraform")을 막고 지금처럼 빈 설명으로 둔다.
   description = ""
+
+  lifecycle {
+    prevent_destroy = true # 교체 · 삭제는 키 값이 새로 생기거나(키) Free 요금제가 떨어지는(WAF · 배포) 사고다 — plan 에서 막는다
+  }
 }
 
 resource "aws_api_gateway_usage_plan" "web" {
-  name = "Webapp-Usage-Plan"
+  name = "readerboard-web"
 
   api_stages {
     api_id = aws_api_gateway_rest_api.web.id
@@ -228,7 +233,7 @@ resource "aws_api_gateway_usage_plan" "web" {
 }
 
 resource "aws_api_gateway_usage_plan" "warmer" {
-  name = "WarmerOnly"
+  name = "readerboard-warmer"
 
   api_stages {
     api_id = aws_api_gateway_rest_api.web.id
@@ -260,12 +265,20 @@ resource "aws_api_gateway_usage_plan_key" "warmer" {
 
 # ---------------------------------------------------------------- WAF (us-east-1, CloudFront Free 요금제에 딸림)
 
-# 이름 · 설명 · 규칙은 지금 값 그대로 둔다 — 설명 · 태그는 Task 10b 에서 바꾼다(이름은 끝까지 그대로, Task 4b 결정 1).
+# 이름은 끝까지 그대로(Task 4b 결정 1 — 바꾸려면 Free 요금제를 해지했다 다시 가입해야 한다).
+# 태그 밖의 값(설명 · 규칙 등)을 바꾸면 provider 가 UpdateWebACL 을 설정 전체로 부르는데, provider 6.75 는 이 ACL 의
+# OnSourceDDoSProtectionConfig 를 몰라 그 요청에서 빠진다 — 그래서 설명도 빈 값 그대로(DECISIONS 2026-12-09).
+# 태그만 바꾸면 TagResource 만 불린다. us_east_1 별칭에는 default_tags 가 없어 태그를 여기 적는다.
 resource "aws_wafv2_web_acl" "web" {
   provider = aws.us_east_1
 
   name  = "novelflow-web-plan"
   scope = "CLOUDFRONT"
+
+  tags = {
+    Project   = "Readerboard"
+    ManagedBy = "terraform"
+  }
 
   default_action {
     allow {}
@@ -299,6 +312,10 @@ resource "aws_wafv2_web_acl" "web" {
     metric_name                = "novelflow-web-plan"
     sampled_requests_enabled   = true
   }
+
+  lifecycle {
+    prevent_destroy = true # 교체 · 삭제는 키 값이 새로 생기거나(키) Free 요금제가 떨어지는(WAF · 배포) 사고다 — plan 에서 막는다
+  }
 }
 
 # ---------------------------------------------------------------- CloudFront
@@ -310,15 +327,18 @@ resource "aws_cloudfront_distribution" "web" {
   price_class         = "PriceClass_All"
   default_root_object = "index.html"
   web_acl_id          = aws_wafv2_web_acl.web.arn
+  comment             = "Readerboard web"
 
   tags = {
-    Name = "NP-Trend-Distribution"
+    Name = "readerboard-web"
   }
 
+  # 새 버킷(data 스택)은 이름 규칙으로 가리킨다. 버킷 정책(아래 aws_s3_bucket_policy.web)은 Task 10a 에서 먼저 걸어 두었다 —
+  # 그 정책이 이 배포의 ARN 을 참조하므로 depends_on 을 걸면 순환이 된다.
   origin {
     origin_id                = local.cf_origin_s3
-    domain_name              = "np-trend-frontend-assets.s3.ap-northeast-2.amazonaws.com"
-    origin_access_control_id = "E211ZG90E92H0L"
+    domain_name              = "${local.web_bucket}.s3.${local.region}.amazonaws.com"
+    origin_access_control_id = aws_cloudfront_origin_access_control.web.id
   }
 
   origin {
@@ -349,7 +369,7 @@ resource "aws_cloudfront_distribution" "web" {
 
     function_association {
       event_type   = "viewer-request"
-      function_arn = "arn:aws:cloudfront::${local.acct}:function/novelflow-spa-rewrite"
+      function_arn = aws_cloudfront_function.spa_rewrite.arn
     }
   }
 
@@ -373,9 +393,13 @@ resource "aws_cloudfront_distribution" "web" {
   viewer_certificate {
     cloudfront_default_certificate = true
   }
+
+  lifecycle {
+    prevent_destroy = true # 교체 · 삭제는 키 값이 새로 생기거나(키) Free 요금제가 떨어지는(WAF · 배포) 사고다 — plan 에서 막는다
+  }
 }
 
-# ================================================================ 새 웹 리소스 (Task 10a — 만들기만, 전환은 Task 10b)
+# ================================================================ 새 웹 리소스 (Task 10a 에서 만들고 10b 에서 위 리소스를 이쪽으로 돌림)
 
 # 사람이 넣는 String(JSON 객체 {변수 이름: "id,id,..."}). 키(변수 이름)는 비밀이 아니고 값만 가린다 —
 # value 는 통째로 sensitive 라 그대로 풀면 환경 변수 전체(테이블 이름까지)가 plan 에서 가려진다 — 그래서 insecure_value 로 풀고
@@ -440,7 +464,7 @@ module "web_api" {
   })
 }
 
-# 이게 없으면 통합을 새 함수로 바꾸는 순간(Task 10b) API 전체가 500 이다.
+# 이게 없으면 통합이 가리키는 이 함수를 API Gateway 가 부르지 못해 API 전체가 500 이다.
 resource "aws_lambda_permission" "web_api" {
   statement_id  = "apigateway"
   action        = "lambda:InvokeFunction"
@@ -482,7 +506,7 @@ module "web_warmer" {
   log_retention_days = 30
 
   environment = {
-    # 옛 워머와 같은 GET / (스테이지 주소 + /). 키는 WarmerOnly 계획의 워머 키.
+    # 옛 워머와 같은 GET / (스테이지 주소 + /). 키는 readerboard-warmer 계획의 워머 키.
     API_ENDPOINT  = "${aws_api_gateway_stage.prod.invoke_url}/"
     API_KEY_PARAM = local.warmer_key_param
   }
@@ -506,13 +530,14 @@ resource "aws_iam_role_policy" "web_warmer_scheduler" {
   })
 }
 
-# DISABLED: 옛 워머(NP-Trend-Warmer-Schedule)와 함께 돌면 WarmerOnly 계획(일 300건)을 둘이 나눠 써 429 가 난다. 켜는 것은 Task 10b.
+# 옛 워머 스케줄(NP-Trend-Warmer-Schedule)은 이 스케줄을 켠 apply 직후 손으로 끈다 — 둘이 함께 돌면
+# readerboard-warmer 계획(일 300건)을 나눠 써 약 1시간 뒤부터 429 가 난다(옛 것만으로 하루 288건).
 # 재시도 0 은 옛 스케줄과 같다(놓친 핑은 5분 뒤 다음 핑이 대신한다).
 resource "aws_scheduler_schedule" "web_warmer" {
   name                = "web-warmer"
   group_name          = aws_scheduler_schedule_group.readerboard.name
   schedule_expression = "rate(5 minutes)"
-  state               = "DISABLED"
+  state               = "ENABLED"
 
   flexible_time_window {
     mode = "OFF"
@@ -531,7 +556,7 @@ resource "aws_scheduler_schedule" "web_warmer" {
 
 # ---------------------------------------------------------------- 프론트 (CloudFront Function · OAC · 버킷 정책)
 
-# 코드는 옛 novelflow-spa-rewrite(LIVE)를 그대로 받은 것. 배포에 붙이는 것은 Task 10b.
+# 코드는 옛 novelflow-spa-rewrite(LIVE)를 그대로 받은 것.
 resource "aws_cloudfront_function" "spa_rewrite" {
   name    = "readerboard-spa-rewrite"
   runtime = "cloudfront-js-2.0"
@@ -548,7 +573,7 @@ resource "aws_cloudfront_origin_access_control" "web" {
   signing_protocol                  = "sigv4"
 }
 
-# 버킷(data 스택)은 이름 규칙으로 가리킨다. 지금 배포는 옛 버킷을 옛 OAC 로 읽으므로 이 정책과 무관하다.
+# 버킷(data 스택)은 이름 규칙으로 가리킨다. 배포가 새 OAC 로 이 버킷을 읽는다.
 data "aws_iam_policy_document" "web_bucket" {
   statement {
     actions   = ["s3:GetObject"]

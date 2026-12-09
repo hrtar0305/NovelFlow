@@ -29,7 +29,7 @@ provider "aws" {
 }
 
 # CloudFront 용 WAF(CLOUDFRONT 범위)는 us-east-1 에만 있다.
-# default_tags 를 두지 않는다: novelflow-web-plan 은 Free 요금제에 딸린 ACL 이라 태그도 Task 10b 에서 일부러 바꾼다.
+# default_tags 를 두지 않는다: novelflow-web-plan 은 Free 요금제에 딸린 ACL 이라 태그를 web.tf 에 직접 적는다(바뀌는 것이 눈에 보이게).
 provider "aws" {
   alias  = "us_east_1"
   region = "us-east-1"
