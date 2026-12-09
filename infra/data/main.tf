@@ -85,7 +85,7 @@ resource "aws_s3_bucket_ownership_controls" "web" {
 # ---------------------------------------------------------------- 파이프라인 버킷 (3단계, Task 12)
 
 # 옛 np-trend-data-ranking · novelflow-raw-html-… · novelflow-contest-2026-… 의 새 짝(인벤토리 §3).
-# 셋 다 버전 관리 켬 · 퍼블릭 차단 · SSE-S3 · BucketOwnerEnforced. 수명 주기는 2026 버킷만 둔다(옛 버킷도 나머지는 없음).
+# 셋 다 버전 관리 켬 · 퍼블릭 차단 · SSE-S3 · BucketOwnerEnforced. 수명 주기는 아래(2026-12-09 비용 정리로 세 버킷 모두).
 # 이름은 app 스택이 이름 규칙으로 찾는다(data 소스 없음).
 locals {
   pipeline_buckets = {
@@ -159,7 +159,10 @@ resource "aws_s3_bucket_versioning" "pipeline" {
   }
 }
 
-# 2026 버킷만: 이전 버전 30일 뒤 만료(최근 10개 유지), 미완료 멀티파트 7일.
+# 세 버킷 모두: 이전 버전 30일 뒤 만료(최근 10개 유지), 미완료 멀티파트 7일.
+# 2026 버킷: DMap 결과(dmap-results/ · history-results/)는 그 실행의 통합 단계만 읽으므로 30일 뒤 지운다.
+#   키가 실행마다 새로워 위 규칙(최근 10개 유지)으로는 이전 버전이 영영 안 지워진다 — 그래서 이전 버전도 1일 뒤 지운다.
+#   원본 재계산은 원본 묶음과 runs/ 를 읽고 이 결과는 읽지 않는다.
 resource "aws_s3_bucket_lifecycle_configuration" "contest_2026" {
   bucket = aws_s3_bucket.pipeline["contest_2026"].id
 
@@ -179,7 +182,72 @@ resource "aws_s3_bucket_lifecycle_configuration" "contest_2026" {
     }
   }
 
+  dynamic "rule" {
+    for_each = toset(["dmap-results/", "history-results/"])
+    content {
+      id     = "expire-${trimsuffix(rule.value, "/")}"
+      status = "Enabled"
+
+      filter {
+        prefix = rule.value
+      }
+
+      expiration {
+        days = 30
+      }
+
+      noncurrent_version_expiration {
+        noncurrent_days = 1
+      }
+    }
+  }
+
   # 버전 관리가 먼저 켜진 뒤에 수명 주기를 건다.
+  depends_on = [aws_s3_bucket_versioning.pipeline]
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+# 데일리 · 원본 버킷: 2026 버킷과 같은 이전 버전 만료 · 미완료 멀티파트 정리.
+# 원본 버킷은 90일 뒤 Glacier Instant Retrieval 로 — 읽는 곳은 원본 재계산 · scripts/ 의 소급뿐이고 밀리초로 그대로 읽힌다.
+# 128KB 미만 객체(연재 기록 원본 평균 40KB 등)는 S3 기본값(transition_default_minimum_object_size)으로 옮기지 않는다.
+resource "aws_s3_bucket_lifecycle_configuration" "daily_raw" {
+  for_each = toset(["daily", "raw"])
+  bucket   = aws_s3_bucket.pipeline[each.key].id
+
+  rule {
+    id     = "expire-noncurrent"
+    status = "Enabled"
+
+    filter {}
+
+    noncurrent_version_expiration {
+      noncurrent_days           = 30
+      newer_noncurrent_versions = 10
+    }
+
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
+  }
+
+  dynamic "rule" {
+    for_each = each.key == "raw" ? ["glacier-ir-after-90d"] : []
+    content {
+      id     = rule.value
+      status = "Enabled"
+
+      filter {}
+
+      transition {
+        days          = 90
+        storage_class = "GLACIER_IR"
+      }
+    }
+  }
+
   depends_on = [aws_s3_bucket_versioning.pipeline]
 
   lifecycle {
@@ -386,8 +454,10 @@ resource "aws_dynamodb_table" "contest" {
     projection_type = "ALL"
   }
 
+  # 2025 는 2026-10-12 수집을 끝낸 읽기 전용 테이블이라 PITR 대신 S3 내보내기 한 벌로 지킨다
+  # (원본 버킷 archive/contest-2025-export/ — DECISIONS 2026-12-09 「비트래픽 비용」).
   point_in_time_recovery {
-    enabled = true
+    enabled = each.key != "2025"
   }
 
   lifecycle {
