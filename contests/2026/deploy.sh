@@ -17,7 +17,7 @@
 # (git describe — 태그 뒤 커밋이 있으면 `-N-g<sha>`, 커밋 안 한 변경이 있으면 `-dirty`) 파서 이미지 태그와
 # 2026 Lambda 4개의 설명(description)에 남긴다 — 콘솔에서 지금 무엇이 배포돼 있는지 보인다.
 set -euo pipefail
-[[ "${ALLOW_LEGACY_DEPLOY:-}" == 1 ]] || { echo "옛 스택 배포 경로입니다 — 전환일 전 긴급 수정만, 9f29ef9 에서 ALLOW_LEGACY_DEPLOY=1 로 (docs/OPERATIONS.md 참고)" >&2; exit 1; }
+[[ "${ALLOW_LEGACY_DEPLOY:-}" == 1 ]] || { echo "이 판의 코드는 옛 스택과 맞지 않습니다 — 전환일 전 긴급 수정은 9f29ef9 를 체크아웃해 그 판의 deploy.sh 로 하세요(docs/OPERATIONS.md). 그래도 이 판으로 돌리려면 ALLOW_LEGACY_DEPLOY=1" >&2; exit 1; }
 cd "$(dirname "$0")"
 VERSION=$(git describe --tags --match 'contest2026-v*' --dirty --always 2>/dev/null || echo unknown)
 DESC="NovelFlow contest 2026 $VERSION"
