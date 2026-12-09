@@ -11,6 +11,7 @@ bucket=$("$TF" -chdir=data output -raw web_bucket)
 dist=$("$TF" -chdir=app output -raw web_distribution_id)
 
 cd ../webapp/frontend
+[ -f .env.production ] && [ -f .env ] || { echo "webapp/frontend/.env.production · .env 가 없습니다 — .env* 가 있는 체크아웃에서 실행하세요" >&2; exit 1; }
 npm run build
 aws s3 sync dist/assets "s3://$bucket/assets" --delete --only-show-errors \
   --cache-control "public, max-age=31536000, immutable"

@@ -31,6 +31,8 @@
 
 ## 설계와 달라진 점 (계획하며 정한 것)
 
+0. **백엔드 환경 변수 기본값은 옛 테이블 이름으로 둔다**(`NovelRanks` · `ContestStats2025` · `NovelFlowContest2026` · `NovelFlowEpisodeHistory`): 옛 Lambda 가 전환 전까지 계속 동작해야 하고, 새 Lambda 는 Terraform 환경 변수로 `readerboard-*` 를 받는다. 기본값은 Task 17 에서 새 이름으로 바꾼다.
+
 1. **수상작 ID 는 매개변수 하나**: `/readerboard/web/award-ids`(String, JSON 객체 `{변수 이름: 값}`). SSM 은 빈 문자열을 못 담아서 변수마다 매개변수를 두면 빈 변수에서 데이터 소스가 깨진다. 4KB 를 넘으면 복사 스크립트가 멈춘다.
 2. **ECR 수명 주기는 최신 2개**: 이미지를 푸시한 뒤 `apply` 가 실패하거나 미뤄지면, 최신 1개 규칙이 지금 Lambda 가 쓰는 이미지를 지워 그날 밤 수집이 깨질 수 있다. 같은 저장소의 이미지는 계층을 나눠 써서 추가 비용이 거의 없다.
 3. **옛 알림 규칙의 대상을 바꾸지 않는다**: 새 규칙 `readerboard-pipeline-failure` · `readerboard-alarm-state` 의 패턴에 새 이름 접두(`readerboard-`)와 옛 이름 목록을 함께 넣고, 새 규칙이 확인되면 옛 규칙 두 개를 끈다. 관리하지 않는 옛 리소스를 고치지 않아도 된다.
@@ -374,7 +376,7 @@ def test_cookie_tier_preserved(self):              # auth-cookies 의 put_parame
 - Create: `utils/test_lambda_warmer.py`
 
 **Interfaces:**
-- Produces: 백엔드 환경 변수 `DAILY_TABLE`(기본 `readerboard-daily-ranks`), `CONTEST_TABLE_2025`(기본 `readerboard-contest-2025`), `CONTEST_TABLE_2026`(기본 `readerboard-contest-2026`), `EPISODE_HISTORY_TABLE`(기본 `readerboard-episode-history`). 환영 문구 `Welcome to Readerboard API`. 워머 환경 변수 `API_ENDPOINT`, `API_KEY_PARAM`.
+- Produces: 백엔드 환경 변수 `DAILY_TABLE`(기본 `NovelRanks`), `CONTEST_TABLE_2025`(기본 `ContestStats2025`), `CONTEST_TABLE_2026`(기본 `NovelFlowContest2026`), `EPISODE_HISTORY_TABLE`(기본 `NovelFlowEpisodeHistory`). 기본값은 **옛 테이블 이름 그대로** 둔다 — 옛 Lambda 가 계속 동작해야 하며, 새 Lambda 는 Terraform 환경 변수로 `readerboard-*` 이름을 받는다(Task 17 에서 기본값을 새 이름으로 바꾼다). 환영 문구 `Welcome to Readerboard API`. 워머 환경 변수 `API_ENDPOINT`, `API_KEY_PARAM`.
 
 - [ ] **Step 1: 실패하는 테스트** — `test_key_read_from_ssm_once`(가짜 ssm, 두 번 호출해도 1회, 헤더 `x-api-key` 에 그 값), `test_missing_param_logs_and_returns_200`(지금 동작 유지: 워머는 실패해도 200).
 - [ ] **Step 2~4:** FAIL → 구현 → `cd utils && python -m unittest discover -p 'test_*.py'`, `cd webapp/backend && python -m unittest discover -s tests -p 'test_*.py'` PASS.
@@ -397,7 +399,7 @@ def test_cookie_tier_preserved(self):              # auth-cookies 의 put_parame
   - `aws_api_gateway_deployment` 에 `lifecycle { create_before_destroy = true }`(Task 8 에서 두지 않았으면 여기서) — 없으면 통합이 바뀌어 배포가 교체될 때 스테이지가 참조 중인 옛 배포를 먼저 지우려다 실패한다.
 - `deploy_web.sh`: OPERATIONS 「프론트」 그대로 — `npm run build` → `aws s3 sync dist/assets s3://<bucket>/assets --delete --cache-control 'public, max-age=31536000, immutable'` → `index.html` `no-cache` → 무효화 `/*`. 버킷 · 배포 ID 는 `terraform output`.
 
-- [ ] **Step 1: 데이터 스택** — PR 머지 뒤 `make init STACK=data && make apply STACK=data`(버킷만 생성) → `make web` 으로 새 버킷에 프론트 올림.
+- [ ] **Step 1: 데이터 스택** — apply 순서는 `data` → `app` → `make web` 이다(`deploy_web.sh` 가 app 출력 `web_distribution_id` 를 읽는다). PR 머지 뒤 `make init STACK=data && make apply STACK=data`(버킷만 생성) → `make web` 으로 새 버킷에 프론트 올림.
 - [ ] **Step 2:** `make plan STACK=app` → 생성만(가져온 리소스 변경 0) → `make apply STACK=app`.
 - [ ] **Step 3: 새 API Lambda 직접 확인** — `aws lambda invoke` 로 API Gateway 프록시 이벤트(`/api/novels/rankings?date=<어제>`, `/api/available-dates`, 작품 상세 1개, 태그, 공모전 2026)를 옛 함수 · 새 함수에 똑같이 보내 본문을 정렬 비교(`python -m json.tool --sort-keys`). Expected: 다섯 개 모두 같음. 다르면 10b 로 가지 않는다.
   E2E(체크리스트 「웹」): `python scripts/e2e_shape.py snapshot --target old --out <스크래치>/old-now.json` 과 `snapshot --target mixed --out <스크래치>/mixed-now.json` 을 잇달아 떠서 `compare old-now.json mixed-now.json` 이 차이 없음(같은 테이블을 옛 · 새 함수가 읽으므로 차이는 새 함수 문제)이고, `compare docs/superpowers/specs/e2e-baseline/2026-12-08.json <스크래치>/mixed-now.json` 도 차이 없음(여기만 차이면 기준값 쪽 변화 — 체크리스트 「기준값을 다시 뜨는 경우」).
@@ -546,6 +548,7 @@ def test_drop_rehearsal_copy(self):                   # 태그 있음 + 보호 �
 - Modify: `docs/OPERATIONS.md`(배포 절 → "머지 → `make apply`", 크롤러 · zip · 웹 절을 Makefile 명령으로, 콘솔에서 Lambda 설정을 바꾸지 않는다 · 비밀값 갱신 방법 · 이름 표), `docs/ARCHITECTURE.md`, `CLAUDE.md`(배포 · 리소스 이름 규칙 · `deploy.sh` 언급 · 배포 태그 `app-v*`/`data-v*`), `README.md`, `docs/DECISIONS.md`(Task 2 항목에 결과 추가가 아니라 새 항목이 필요하면 새로)
 - Delete: `contests/2026/deploy.sh`, `scripts/setup_episode_history.sh`
 
+- [ ] **Step 0:** `webapp/backend/api/main.py` 환경 변수 기본값 4개를 `readerboard-*` 새 이름으로 바꾼다(Task 9 에서 옛 이름으로 둔 것).
 - [ ] **Step 1:** `grep -rnE 'deploy\.sh|NpTrend|np-trend|NovelFlow[A-Z]|novelflow-|NovelRanks|ContestStats2025' docs/OPERATIONS.md docs/ARCHITECTURE.md CLAUDE.md README.md` → 역사 설명 외 0.
 - [ ] **Step 2: Commit** → PR → 머지 → 첫 배포 태그 `app-v1.0.0` · `data-v1.0.0`.
 
@@ -557,7 +560,7 @@ def test_drop_rehearsal_copy(self):                   # 태그 있음 + 보호 �
 
 **Files:**
 - Create: `infra/scripts/retire_legacy.py`, `infra/scripts/test_retire_legacy.py`
-- Modify: `utils/discord_notify.py`(옛 키 제거), `infra/app/notify.tf`(`legacy_*` 제거), `infra/app/web.tf`(웹 API 역할에서 옛 테이블 제거), `infra/app/main.tf` · `terraform.tfvars`(`pipeline_stage` 제거 — 항상 live 로 고정. `count` 를 없애면 주소가 `[0]` 에서 바뀌므로 S3 알림 · 적재 권한 · ESM · 스트림 데이터 소스마다 `moved { from = X[0]  to = X }` 를 함께 넣는다 — 없으면 알림 · ESM 이 지워졌다 다시 생긴다)
+- Modify: `utils/discord_notify.py`(옛 키 제거), `infra/app/notify.tf`(`legacy_*` 제거), `infra/app/web.tf`(웹 API 역할에서 옛 테이블 제거, `local.web_tables` 의 `var.pipeline_stage` 조건을 없애고 새 이름만 남김), `infra/app/main.tf` · `terraform.tfvars`(`pipeline_stage` 제거 — 항상 live 로 고정. `count` 를 없애면 주소가 `[0]` 에서 바뀌므로 S3 알림 · 적재 권한 · ESM · 스트림 데이터 소스마다 `moved { from = X[0]  to = X }` 를 함께 넣는다 — 없으면 알림 · ESM 이 지워졌다 다시 생긴다)
 
 **Interfaces:**
 - Produces: `LEGACY` — 서비스별 옛 이름 목록(Lambda 18, 상태 머신 4, 큐 5, 스케줄 6, 규칙 2, 알람 5, SNS 1, ECR 3, 테이블 4, 버킷 5(프론트 포함 — 테스트 테이블 · 버킷 2개씩은 Task 7 Step 7 에서 이미 지움), SSM 4 + `/NP-Trend/Contest2025/*`, IAM 역할 · 정책, ECS 클러스터 · 작업 정의 · CFN 스택, 옛 CloudFront Function · OAC), 임시 버킷 `readerboard-migration-<acct>`. `plan(clients) -> list[tuple[str, str, bool]]`(종류, 이름, 있음). `--execute` 없으면 목록만. 운영 테이블 4개는 지우기 전 온디맨드 백업 `final-<날짜>` → 백업 `AVAILABLE` 대기 → 삭제 방지 끄기 → 삭제. `final-*` 이 생기면 `pre-migration-*` 백업을 지운다. 버전 관리 버킷은 모든 버전을 지운 뒤 버킷 삭제. 이름이 `kei-health` 로 시작하면 어떤 경우에도 대상에서 뺀다. WAF `novelflow-web-plan` 은 목록에 넣지 않는다(이름 그대로 운영 — Task 4b 결정 1).
