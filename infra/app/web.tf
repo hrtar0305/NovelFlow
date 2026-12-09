@@ -81,8 +81,9 @@ import {
 
 # 2단계: 웹 API Gateway · CloudFront · WAF 를 지금 값 그대로 가져온다(Task 8, 변경 0).
 # 이름 변경 · 새 함수 · 새 버킷으로의 전환은 Task 10b. 가져온 뒤에도 import 블록은 남긴다(CI plan 에 가져오기가 보이게).
-# 아직 관리하지 않는 것: 옛 함수 np-trend-webapp-api(와 그 API Gateway 호출 권한), CloudFront Function · OAC,
+# 아직 관리하지 않는 것: 옛 함수 np-trend-webapp-api(와 그 API Gateway 호출 권한), 옛 CloudFront Function · OAC,
 # GET / 의 메서드 · 통합 응답(AWS_PROXY 라 쓰이지 않음), 옛 배포 273ocx 등 배포 이력.
+# 새 함수 · 워머 · Function · OAC · 버킷 정책은 맨 아래(Task 10a) — 만들기만 하고 아직 아무것도 그쪽을 가리키지 않는다.
 
 locals {
   # 옛 API 함수 — Task 10b 에서 새 함수로 바꾼다.
@@ -372,4 +373,206 @@ resource "aws_cloudfront_distribution" "web" {
   viewer_certificate {
     cloudfront_default_certificate = true
   }
+}
+
+# ================================================================ 새 웹 리소스 (Task 10a — 만들기만, 전환은 Task 10b)
+
+# 사람이 넣는 String(JSON 객체 {변수 이름: "id,id,..."}). 키(변수 이름)는 비밀이 아니고 값만 가린다 —
+# value 는 통째로 sensitive 라 그대로 풀면 환경 변수 전체(테이블 이름까지)가 plan 에서 가려진다 — 그래서 insecure_value 로 풀고
+# 값마다 sensitive() 로 감싼다(notify.tf 의 DISCORD_MENTION_USER_ID 와 같은 효과).
+data "aws_ssm_parameter" "award_ids" {
+  name = "/readerboard/web/award-ids"
+}
+
+locals {
+  # 3단계 전환(pipeline_stage = live) 전까지는 옛 테이블을 읽는다.
+  web_tables_old = {
+    DAILY_TABLE           = "NovelRanks"
+    CONTEST_TABLE_2025    = "ContestStats2025"
+    CONTEST_TABLE_2026    = "NovelFlowContest2026"
+    EPISODE_HISTORY_TABLE = "NovelFlowEpisodeHistory"
+  }
+  web_tables_new = {
+    DAILY_TABLE           = "readerboard-daily-ranks"
+    CONTEST_TABLE_2025    = "readerboard-contest-2025"
+    CONTEST_TABLE_2026    = "readerboard-contest-2026"
+    EPISODE_HISTORY_TABLE = "readerboard-episode-history"
+  }
+  web_tables = var.pipeline_stage == "live" ? local.web_tables_new : local.web_tables_old
+
+  award_ids = { for k, v in jsondecode(data.aws_ssm_parameter.award_ids.insecure_value) : k => sensitive(v) }
+
+  web_bucket       = "readerboard-web-${local.acct}"
+  warmer_key_param = "/readerboard/web/warmer-key"
+  ddb_table_arn    = "arn:aws:dynamodb:${local.region}:${local.acct}:table"
+}
+
+# ---------------------------------------------------------------- 웹 API Lambda
+
+# 전환 기간에는 옛 · 새 테이블을 모두 읽는다(값을 바꾸는 PR 하나로 테이블만 옮겨 가게). 옛 이름은 4단계에서 뺀다.
+data "aws_iam_policy_document" "web_api" {
+  statement {
+    actions = ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:BatchGetItem", "dynamodb:Scan"]
+    resources = flatten([
+      for t in concat(values(local.web_tables_old), values(local.web_tables_new)) : [
+        "${local.ddb_table_arn}/${t}",
+        "${local.ddb_table_arn}/${t}/index/*",
+      ]
+    ])
+  }
+}
+
+module "web_api" {
+  source = "../modules/lambda"
+
+  name               = "readerboard-web-api"
+  package            = var.packages["web-api"]
+  handler            = "api.main.handler"
+  architecture       = "arm64"
+  timeout            = 30
+  memory_size        = 2048
+  policy_json        = data.aws_iam_policy_document.web_api.json
+  log_retention_days = 30
+
+  environment = merge(local.web_tables, local.award_ids, {
+    # 성인작 제외 장치(CLAUDE.md 「변경 전 반드시 확인」 — 2026-12-06 부터 운영에서 켬)
+    HIDE_ADULT_CONTENT = "true"
+  })
+}
+
+# 이게 없으면 통합을 새 함수로 바꾸는 순간(Task 10b) API 전체가 500 이다.
+resource "aws_lambda_permission" "web_api" {
+  statement_id  = "apigateway"
+  action        = "lambda:InvokeFunction"
+  function_name = module.web_api.function_name
+  principal     = "apigateway.amazonaws.com"
+  source_arn    = "${aws_api_gateway_rest_api.web.execution_arn}/*/*"
+}
+
+# ---------------------------------------------------------------- 워머
+
+data "aws_iam_policy_document" "web_warmer" {
+  statement {
+    actions   = ["ssm:GetParameter"]
+    resources = ["${local.ssm_arn}${local.warmer_key_param}"]
+  }
+
+  statement {
+    actions   = ["kms:Decrypt"]
+    resources = ["arn:aws:kms:${local.region}:${local.acct}:key/*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+      values   = ["ssm.${local.region}.amazonaws.com"]
+    }
+  }
+}
+
+module "web_warmer" {
+  source = "../modules/lambda"
+
+  name               = "readerboard-web-warmer"
+  package            = var.packages["web-warmer"]
+  handler            = "lambda_warmer.lambda_handler"
+  architecture       = "arm64"
+  timeout            = 30
+  memory_size        = 128
+  policy_json        = data.aws_iam_policy_document.web_warmer.json
+  log_retention_days = 30
+
+  environment = {
+    # 옛 워머와 같은 GET / (스테이지 주소 + /). 키는 WarmerOnly 계획의 워머 키.
+    API_ENDPOINT  = "${aws_api_gateway_stage.prod.invoke_url}/"
+    API_KEY_PARAM = local.warmer_key_param
+  }
+}
+
+resource "aws_iam_role" "web_warmer_scheduler" {
+  name               = "readerboard-web-warmer-scheduler"
+  assume_role_policy = data.aws_iam_policy_document.scheduler_assume.json
+}
+
+resource "aws_iam_role_policy" "web_warmer_scheduler" {
+  name = "invoke"
+  role = aws_iam_role.web_warmer_scheduler.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = "lambda:InvokeFunction"
+      Resource = module.web_warmer.arn
+    }]
+  })
+}
+
+# DISABLED: 옛 워머(NP-Trend-Warmer-Schedule)와 함께 돌면 WarmerOnly 계획(일 300건)을 둘이 나눠 써 429 가 난다. 켜는 것은 Task 10b.
+# 재시도 0 은 옛 스케줄과 같다(놓친 핑은 5분 뒤 다음 핑이 대신한다).
+resource "aws_scheduler_schedule" "web_warmer" {
+  name                = "web-warmer"
+  group_name          = aws_scheduler_schedule_group.readerboard.name
+  schedule_expression = "rate(5 minutes)"
+  state               = "DISABLED"
+
+  flexible_time_window {
+    mode = "OFF"
+  }
+
+  target {
+    arn      = module.web_warmer.arn
+    role_arn = aws_iam_role.web_warmer_scheduler.arn
+    input    = "{}"
+
+    retry_policy {
+      maximum_retry_attempts = 0
+    }
+  }
+}
+
+# ---------------------------------------------------------------- 프론트 (CloudFront Function · OAC · 버킷 정책)
+
+# 코드는 옛 novelflow-spa-rewrite(LIVE)를 그대로 받은 것. 배포에 붙이는 것은 Task 10b.
+resource "aws_cloudfront_function" "spa_rewrite" {
+  name    = "readerboard-spa-rewrite"
+  runtime = "cloudfront-js-2.0"
+  comment = "SPA routing: extensionless paths -> /index.html"
+  publish = true
+  code    = file("${path.module}/spa-rewrite.js")
+}
+
+resource "aws_cloudfront_origin_access_control" "web" {
+  name                              = "readerboard-web"
+  description                       = "Readerboard frontend bucket"
+  origin_access_control_origin_type = "s3"
+  signing_behavior                  = "always"
+  signing_protocol                  = "sigv4"
+}
+
+# 버킷(data 스택)은 이름 규칙으로 가리킨다. 지금 배포는 옛 버킷을 옛 OAC 로 읽으므로 이 정책과 무관하다.
+data "aws_iam_policy_document" "web_bucket" {
+  statement {
+    actions   = ["s3:GetObject"]
+    resources = ["arn:aws:s3:::${local.web_bucket}/*"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["cloudfront.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "AWS:SourceArn"
+      values   = [aws_cloudfront_distribution.web.arn]
+    }
+  }
+}
+
+resource "aws_s3_bucket_policy" "web" {
+  bucket = local.web_bucket
+  policy = data.aws_iam_policy_document.web_bucket.json
+}
+
+# make web(scripts/deploy_web.sh)이 무효화에 쓴다. 버킷 이름은 data 스택 출력 web_bucket.
+output "web_distribution_id" {
+  value = aws_cloudfront_distribution.web.id
 }
