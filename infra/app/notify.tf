@@ -108,8 +108,8 @@ module "notify" {
   environment = {
     DISCORD_WEBHOOK_PARAM   = local.webhook_param
     DISCORD_MENTION_USER_ID = sensitive(data.aws_ssm_parameter.mention_user_id.value)
-    # RUN_LOCK 안내 문구가 가리키는 테이블. 지금 잠금이 있는 옛 테이블 — 3단계 전환 때 readerboard-contest-2026 으로 바꾼다.
-    CONTEST_2026_TABLE = "NovelFlowContest2026"
+    # RUN_LOCK 안내 문구가 가리키는 테이블. live 전에는 지금 잠금이 있는 옛 테이블.
+    CONTEST_2026_TABLE = var.pipeline_stage == "live" ? "readerboard-contest-2026" : "NovelFlowContest2026"
   }
 }
 
