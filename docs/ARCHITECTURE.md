@@ -20,7 +20,7 @@ EventBridge (매일 오후 9시 KST)
         ├─▶ SQS 큐 Purge (SDK 통합) → Wait 65초   ← purge 완료 전 메시지는 지워질 수 있다
         ├─▶ Lambda: get_ranking_list (crawler/app.py)
         │     ├ Parameter Store에서 로그인 정보 조회
-        │     ├ Playwright로 노벨피아 로그인 + 연령 제한 작품 표시 ON
+        │     ├ requests로 노벨피아 로그인 + 연령 제한 작품 표시 ON(실패하면 GetRankingWithBrowser — 옛 Playwright 이미지 함수, 당분간)
         │     ├ 쿠키를 requests 세션에 주입 → 상위 500개 랭킹 크롤링
         │     └ 소설 목록(ID, 순위, 점수) + 쿠키 버전 반환(쿠키 본체는 SSM SecureString /NP-Trend/AUTH_COOKIES)
         │

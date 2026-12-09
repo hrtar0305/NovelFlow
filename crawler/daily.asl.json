@@ -1,5 +1,5 @@
 {
-  "Comment": "Crawl Novelpia daily rankings, parse details in parallel, and handle errors. 하루의 값은 제시간 값이다(사용자 결정 2026-10-04): 실행이 단계별 재시도를 다 쓰고도 실패하면 60초 뒤 purge 부터 한 번 더 한다(CrawlAttempt 자동 재시도, 날짜 잠금은 그 앞에서 한 번만). 어느 시도든 기록 날짜(실행 시작의 KST 날짜) 21:15 KST 이후에는 받지 않는다(2026-10-27 22:00 → 21:15)(LateRunRefused, 재시도 없음). 재시도로 복구하면 Discord 에 멘션 없이 알린다. 시험: {\"test_mode\": true} 는 마감·잠금·purge 없이 랭킹 목록만 받아 보고 끝난다(쓰기 없음). 여기에 \"fail_first_attempt\": true 를 더하면 첫 시도를 일부러 실패시켜 자동 재시도 경로를 태운다.",
+  "Comment": "Crawl Novelpia daily rankings, parse details in parallel, and handle errors. 하루의 값은 제시간 값이다(사용자 결정 2026-10-04): 실행이 단계별 재시도를 다 쓰고도 실패하면 60초 뒤 purge 부터 한 번 더 한다(CrawlAttempt 자동 재시도, 날짜 잠금은 그 앞에서 한 번만). 어느 시도든 기록 날짜(실행 시작의 KST 날짜) 21:15 KST 이후에는 받지 않는다(2026-10-27 22:00 → 21:15)(LateRunRefused, 재시도 없음). 재시도로 복구하면 Discord 에 멘션 없이 알린다. 시험: {\"test_mode\": true} 는 마감·잠금·purge 없이 랭킹 목록만 받아 보고 끝난다(쓰기 없음). 여기에 \"fail_first_attempt\": true 를 더하면 첫 시도를 일부러 실패시켜 자동 재시도 경로를, \"fail_login\": true 를 더하면 requests 로그인을 일부러 실패시켜 브라우저 로그인 대체 경로를 태운다.",
   "StartAt": "ResolveRunDate",
   "States": {
     "ResolveRunDate": {
@@ -229,10 +229,82 @@
               "Retry": [
                 {
                   "ErrorEquals": [
+                    "LoginFailed"
+                  ],
+                  "IntervalSeconds": 5,
+                  "MaxAttempts": 1
+                },
+                {
+                  "ErrorEquals": [
                     "States.TaskFailed"
                   ],
                   "IntervalSeconds": 5,
                   "MaxAttempts": 5,
+                  "BackoffRate": 2
+                }
+              ],
+              "Next": "TestModeDone?",
+              "Catch": [
+                {
+                  "ErrorEquals": [
+                    "LoginFailed"
+                  ],
+                  "ResultPath": "$.loginError",
+                  "Next": "NotifyBrowserFallback"
+                }
+              ],
+              "Comment": "requests 로그인(zip). 로그인 · 성인 모드 · 쿠키 왕복 실패(LoginFailed)는 5초 뒤 한 번 더 해 보고, 그래도 실패하면 브라우저 로그인 판으로 넘어간다(DECISIONS 2026-12-09, 스펙 1.1a). 그 밖의 오류(노벨피아 장애 등)는 지금처럼 이 단계에서 다시 받는다 — 브라우저로 로그인해도 받기 코드는 같아 고쳐지지 않는다."
+            },
+            "NotifyBrowserFallback": {
+              "Type": "Task",
+              "QueryLanguage": "JSONata",
+              "Comment": "requests 로그인 실패를 알리고(멘션) 브라우저 판으로 넘어간다. 알림 실패는 받기를 막지 않는다. 다음 단계 입력에서 오류 필드는 뺀다.",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Arguments": {
+                "FunctionName": "${notify_function_arn}",
+                "InvocationType": "Event",
+                "Payload": {
+                  "notice": {
+                    "level": "warn",
+                    "pipeline": "데일리 랭킹",
+                    "date": "{% $runDate %}",
+                    "title": "requests 로그인 실패 — 브라우저 로그인으로 다시 받는 중",
+                    "lines": "{% [ 'requests 로그인(zip 판)이 두 번 실패해 Playwright 이미지 판(readerboard-daily-get-ranking-browser)으로 넘어갔습니다. 이 판이 성공하면 오늘 값은 그대로 저장됩니다.', '되풀이되면 requests 로그인을 고쳐야 합니다(노벨피아 로그인 방식이 바뀌었을 수 있음).' ] %}",
+                    "errors": "{% [ { 'label': 'requests 로그인 오류', 'error': $string($states.input.loginError.Error), 'cause': $substring($string($states.input.loginError.Cause), 0, 1500) } ] %}",
+                    "test": "{% $states.input.test_mode = true %}",
+                    "run": "{% $states.context.Execution.Name %}"
+                  },
+                  "mention": true
+                }
+              },
+              "Output": "{% $states.input ~> |$|{}, ['loginError']| %}",
+              "Catch": [
+                {
+                  "ErrorEquals": [
+                    "States.ALL"
+                  ],
+                  "Output": "{% $states.input ~> |$|{}, ['loginError']| %}",
+                  "Next": "GetRankingWithBrowser"
+                }
+              ],
+              "Next": "GetRankingWithBrowser"
+            },
+            "GetRankingWithBrowser": {
+              "Type": "Task",
+              "Comment": "브라우저 로그인 대체 경로 — 2026-12-09 까지 운영한 Playwright 이미지(digest 고정). 입출력은 GetRanking 과 같다. 이것도 실패하면 병렬 단계의 Catch → 자동 재실행 1회.",
+              "Resource": "${get_ranking_browser_function_arn}",
+              "Parameters": {
+                "input.$": "$",
+                "execution_id.$": "$$.Execution.Id"
+              },
+              "ResultPath": "$.getRankingOutput",
+              "Retry": [
+                {
+                  "ErrorEquals": [
+                    "States.TaskFailed"
+                  ],
+                  "IntervalSeconds": 5,
+                  "MaxAttempts": 2,
                   "BackoffRate": 2
                 }
               ],

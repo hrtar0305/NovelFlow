@@ -158,10 +158,10 @@ data "aws_iam_policy_document" "contest_2026_parser" {
 module "contest_2026_parser" {
   source = "../modules/lambda"
 
-  name          = "readerboard-contest-2026-parser"
-  image_uri     = "${local.ecr_registry}/readerboard/contest-2026-parser:${var.images["contest-2026-parser"]}"
-  image_command = ["parser.parse_dmap_batch"]
-  architecture  = "x86_64"
+  name         = "readerboard-contest-2026-parser"
+  package      = var.packages["contest-2026-parser"]
+  handler      = "parser.parse_dmap_batch"
+  architecture = "x86_64"
   # EXPRESS 자식 한도(5분)보다 짧게 — 파서는 시간 예산 안에서 끝낸다(deploy.sh)
   timeout            = 290
   memory_size        = 512
@@ -169,6 +169,7 @@ module "contest_2026_parser" {
   log_retention_days = 365
 
   environment = {
+    TZ                    = "Asia/Seoul" # Dockerfile 이 두던 값
     RAW_HTML_BUCKET       = local.raw_bucket
     RAW_HTML_PREFIX       = "contest"
     CONTEST_YEAR          = "2026"

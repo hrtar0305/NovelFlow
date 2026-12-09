@@ -2,7 +2,6 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 import build
 
@@ -39,18 +38,17 @@ class BuildTest(unittest.TestCase):
     def test_tfvars_shape(self):
         out = build.tfvars(zips=False)
         self.assertEqual(set(out["packages"]), set(build.PACKAGES))
-        self.assertEqual(set(out["images"]), set(build.IMAGES))
+        self.assertEqual(set(out), {"packages"})
         for p in out["packages"].values():
             self.assertTrue(p["zip"].startswith("../build/"))
             self.assertEqual(len(p["hash"]), 64)
         json.dumps(out)
 
-    def test_images_skip_when_tag_exists(self):
-        ecr = mock.Mock()  # describe_images 가 예외 없이 돌아오면 이미 있는 태그
-        with mock.patch.object(build.subprocess, "run") as run:
-            build.push_image("crawler", "abc", ecr=ecr)
-        run.assert_not_called()
-
+    def test_former_images_are_packages(self):
+        self.assertEqual(set(build.PACKAGES["crawler"].files), {"app.py", "raw_store.py", "episode_history.py"})
+        self.assertEqual(set(build.PACKAGES["contest-2026-parser"].files),
+                         {"parser.py", "app.py", "extract.py", "raw_store.py", "episode_history.py"})
+        self.assertEqual({build.PACKAGES[k].platform for k in ("crawler", "contest-2026-parser")}, {build.X86})
 
 if __name__ == "__main__":
     unittest.main()

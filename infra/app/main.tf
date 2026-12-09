@@ -41,11 +41,6 @@ variable "packages" {
   default = {}
 }
 
-variable "images" {
-  type    = any
-  default = {}
-}
-
 # 파이프라인 연결 단계: built(만들기만) → rehearsal → live. 값을 바꾸는 것도 PR 이다.
 variable "pipeline_stage" {
   type = string

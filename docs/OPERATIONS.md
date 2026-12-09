@@ -6,7 +6,8 @@
 
 | 컴포넌트 | 방식 |
 |----------|------|
-| `crawler/`, `contests/2025/contest_detail_parser/` | Docker 이미지 → Amazon ECR → Lambda |
+| `crawler/`, `contests/2026/` | Terraform app 스택(zip) — `make -C infra apply STACK=app`. 아래 「크롤러 · 2026 공모전 파서」 |
+| `contests/2025/contest_detail_parser/` | Docker 이미지(옛 스택, 2026-10-12 수집 종료) |
 | `contests/2026/` (수집기·팬아웃·파서·적재·상태 머신·스케줄) | `bash contests/2026/deploy.sh [infra\|code\|orchestration\|schedule\|alarm]` — 파서는 이미지, 나머지는 zip. 버전은 git 태그 `contest2026-vX.Y.Z`, `code` 가 이미지 태그·Lambda 설명에 남긴다 |
 | `data-pipeline/`, `contests/2025/contest_id_collector/` | zip 배포 (`package/`에 의존성 벤더링) |
 | `webapp/backend/` | Lambda `readerboard-web-api`(Mangum, zip) — `make -C infra apply STACK=app` |
@@ -17,60 +18,18 @@
 >
 > `scripts/` 의 기본값은 이제 새 `readerboard-*` 리소스를 가리킵니다. 전환일까지 옛 리소스에 쓰려면 옛 이름을 명시해서 넘기거나 `9f29ef9` 의 스크립트를 쓰세요.
 
-## 크롤러 (Docker/ECR)
+## 크롤러 · 2026 공모전 파서 (zip)
 
-> ⚠️ **`docker build` 로 만든 이미지를 Lambda가 거부합니다.** BuildKit이 기본으로 만드는
-> OCI index(`application/vnd.oci.image.index.v1+json`)를 Lambda는 받지 않습니다
-> (`InvalidParameterValueException: image manifest ... is not supported`).
-> 반드시 아래처럼 Docker v2 schema 2로 만들어 푸시하세요.
+2026-12-09 부터 모든 Lambda 가 zip 입니다(DECISIONS 2026-12-09 「모든 Lambda 는 zip」). `infra/scripts/build.py` 가 묶고 Terraform 이 올립니다.
 
 ```bash
-cd crawler
-R=<ACCOUNT_ID>.dkr.ecr.ap-northeast-2.amazonaws.com
-aws ecr get-login-password --region ap-northeast-2 | \
-  docker login --username AWS --password-stdin $R
-
-docker buildx build --platform linux/amd64 \
-  --provenance=false --sbom=false \
-  --output "type=image,name=$R/np-trend/crawler:<TAG>,oci-mediatypes=false,push=true" .
-
-# ⚠️ crawler 이미지는 Lambda 두 개가 공유한다. 반드시 둘 다 갱신할 것.
-for FN in np-trend-crawler-get-ranking np-trend-crawler-get-novel-data; do
-  aws lambda update-function-code --function-name $FN --image-uri $R/np-trend/crawler:<TAG>
-done
+make -C infra apply STACK=app   # zips → apply. 수집 시간(20:45~21:20 · 23:45~01:00 KST) 밖에서
 ```
 
-> ⚠️ **ECR 은 최신 이미지만 남기는 운영이라, 한쪽만 갱신하면 다른 쪽이 삭제된 다이제스트를
-> 가리키게 됩니다.** 그 상태로 스케줄이 돌면 파이프라인 첫 단계부터 실패합니다.
-> 갱신 후 아래로 전수 확인하세요.
->
-> ```bash
-> for f in $(aws lambda list-functions --query 'Functions[?PackageType==`Image`].FunctionName' --output text); do
->   echo "$f  $(aws lambda get-function --function-name $f --query 'Code.ImageUri' --output text)"
-> done
-> ```
->
-> 같은 이유로 **이전 이미지로의 롤백은 보장되지 않습니다** — 되돌리려면 이전 커밋에서
-> 다시 빌드해야 합니다.
-
-확인: `aws ecr batch-get-image --repository-name np-trend/crawler --image-ids imageTag=<TAG> --query 'images[0].imageManifestMediaType'`
-가 `application/vnd.docker.distribution.manifest.v2+json` 이어야 합니다.
-
-<details><summary>참고: 예전 방식(현재는 실패)</summary>
-
-```bash
-docker build -t np-trend/crawler .
-
-aws ecr get-login-password --region ap-northeast-2 | \
-  docker login --username AWS --password-stdin \
-  <ACCOUNT_ID>.dkr.ecr.ap-northeast-2.amazonaws.com
-
-docker tag np-trend/crawler:latest \
-  <ACCOUNT_ID>.dkr.ecr.ap-northeast-2.amazonaws.com/np-trend/crawler:<TAG>
-docker push \
-  <ACCOUNT_ID>.dkr.ecr.ap-northeast-2.amazonaws.com/np-trend/crawler:<TAG>
-```
-</details>
+- crawler zip 은 Lambda 두 개(`readerboard-daily-get-ranking` · `-get-novel-data`)가 핸들러만 달리 씁니다.
+- **브라우저 로그인 대체 경로(당분간):** `readerboard-daily-get-ranking-browser` 는 2026-12-09 까지 운영한 Playwright 이미지를 digest 로 고정한 함수입니다.
+  requests 로그인이 `LoginFailed` 로 끝나면 상태 머신(`GetRankingWithBrowser`)이 이 함수로 다시 받고 Discord 에 멘션으로 알립니다. 다시 빌드하지 않습니다.
+  경로 확인: 상태 머신 `readerboard-daily` 를 `{"test_mode": true, "fail_login": true}` 로 실행 → `TestRunDone`, 알림 1건(시험 표시). 쓰기는 없습니다.
 
 ## zip 배포 (data-pipeline 등)
 
@@ -138,7 +97,7 @@ web ACL 은 Terraform 이 관리하므로 시험 중에는 `apply STACK=app` 을
 
 - [ ] **백엔드(`webapp/backend/api/`) 변경** → `make -C infra apply STACK=app` (자동 배포 없음).
 - [ ] **프론트 변경** → `make -C infra web`(build → assets sync --delete → index.html no-cache → invalidation).
-- [ ] **크롤러/파서 로직 변경** → Docker 재빌드 → ECR push → Lambda 이미지 갱신.
+- [ ] **크롤러/파서 로직 변경** → `make -C infra apply STACK=app`(zip, 수집 시간 밖).
 - [ ] **적재 로직(`data_ingestion.py`·`tag_stats.py`) 변경** → zip 재생성(두 파일 모두) → Lambda 갱신.
 - [ ] 스코어링/집계 로직을 바꿨다면 과거 데이터와의 호환성 확인.
 
