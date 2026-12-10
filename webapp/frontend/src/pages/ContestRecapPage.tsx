@@ -192,7 +192,7 @@ function EventChart() {
       </ul>
       <div className="rc-ev__plot">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img"
-          aria-label="11월 1일부터 12월 5일까지 세 그룹의 하루 조회 중앙값. 11월 5~11일 평균을 100으로 둔 지수">
+          aria-label={`11월 1일부터 ${Number(e.dates[n - 1].slice(5, 7))}월 ${Number(e.dates[n - 1].slice(8))}일까지 세 그룹의 하루 조회 중앙값. 11월 5~11일 평균을 100으로 둔 지수`}>
           {[100, ...Array.from({ length: yMax / 100 }, (_, i) => (i + 1) * 100)].filter((g, i, a) => a.indexOf(g) === i).map(g =>
             <line key={g} className={g === 100 ? 'rc-ev__base' : 'rc-ev__grid'} x1={0} x2={100} y1={y(g)} y2={y(g)} vectorEffect="non-scaling-stroke" />)}
           {marks.map(m => <line key={m.l} className="rc-ev__mark" x1={x(m.i)} x2={x(m.i)} y1={0} y2={100} vectorEffect="non-scaling-stroke" />)}
