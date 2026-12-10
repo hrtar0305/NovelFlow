@@ -294,7 +294,7 @@ export default function ContestRecapPage() {
         <Foot>예선 자격 = 10/29 기록 기준 20화 이상. 조회 비중은 11/26 기록이 있는 {formatInt(O.finAlive)}편의 누적 조회 합({formatInt(O.finViewTotal)}회) 기준입니다.</Foot>
       </Chapter>
 
-      <Chapter id="schedule" title="66일의 일정" big={formatInt(R.days)} unit="일"
+      <Chapter id="schedule" title={`${R.days}일의 일정`} big={formatInt(R.days)} unit="일"
         cap="개막부터 수상 발표 뒤까지 기록한 기간">
         <Timeline />
         <Foot>막대 하나가 하루치(다음 날 자정에 수집한 값)입니다. 신규 등록 막대는 첫날 값이 커서 높이를 제곱근으로 줄였습니다.</Foot>
@@ -453,7 +453,7 @@ export default function ContestRecapPage() {
         </Foot>
       </Chapter>
 
-      <Chapter id="gone" title="발표 뒤 사라진 작품" big={formatInt(dl.total)} unit="편"
+      <Chapter id="gone" title="본선 발표 뒤 사라진 작품" big={formatInt(dl.total)} unit="편"
         cap={<>본선 밖 {formatInt(dl.nonFinalists)}편 중 {formatDateDot(R.asOf).slice(5)} 기록에서 사라진 작품</>}
         facts={[[`${dl.finalists}편`, '사라진 본선작']]}>
         <ul className="rc-bars">

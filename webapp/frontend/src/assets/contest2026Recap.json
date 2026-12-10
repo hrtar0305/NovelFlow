@@ -1,6 +1,6 @@
 {
- "asOf": "2026-12-05",
- "days": 66,
+ "asOf": "2026-12-09",
+ "days": 70,
  "overview": {
   "entries": 5439,
   "authors": 4573,
@@ -8,7 +8,7 @@
   "finalists": 50,
   "awarded": 43,
   "finalistsAwarded": 37,
-  "episodes": 89648,
+  "episodes": 91105,
   "finViewTotal": 41867303,
   "finViewFinalistShare": 0.491,
   "finAlive": 4207
@@ -80,7 +80,11 @@
    "2026-12-02",
    "2026-12-03",
    "2026-12-04",
-   "2026-12-05"
+   "2026-12-05",
+   "2026-12-06",
+   "2026-12-07",
+   "2026-12-08",
+   "2026-12-09"
   ],
   "viewGain": [
    89166,
@@ -148,7 +152,11 @@
    973810,
    1056950,
    1294836,
-   1253107
+   1253107,
+   1332974,
+   1371946,
+   1277111,
+   1214813
   ],
   "newEntries": [
    1806,
@@ -180,6 +188,10 @@
    38,
    55,
    55,
+   0,
+   0,
+   0,
+   0,
    0,
    0,
    0,
@@ -502,8 +514,8 @@
    "random": 1.7,
    "finMedian": 6.0,
    "restMedian": 7.0,
-   "controlledCoef": -0.6,
-   "controlledP": 0.0056
+   "controlledCoef": -0.59,
+   "controlledP": 0.0068
   },
   {
    "key": "author_prior_novels",
@@ -586,7 +598,7 @@
    "entries": 3491,
    "eligible": 873,
    "finalists": 27,
-   "expected": 26.4,
+   "expected": 26.2,
    "lo": 19,
    "hi": 34,
    "medianView": 520,
@@ -596,97 +608,97 @@
   {
    "tag": "현대판타지",
    "entries": 1683,
-   "eligible": 500,
+   "eligible": 499,
    "finalists": 18,
-   "expected": 18.7,
+   "expected": 18.6,
    "lo": 13,
    "hi": 25,
-   "medianView": 707,
+   "medianView": 701,
    "shareEntries": 0.3094,
    "shareFinalists": 0.36
   },
   {
    "tag": "현대",
    "entries": 1602,
-   "eligible": 477,
+   "eligible": 476,
    "finalists": 18,
-   "expected": 18.3,
+   "expected": 18.1,
    "lo": 12,
    "hi": 25,
-   "medianView": 417,
+   "medianView": 416,
    "shareEntries": 0.2945,
    "shareFinalists": 0.36
   },
   {
    "tag": "하렘",
-   "entries": 1460,
-   "eligible": 400,
+   "entries": 1461,
+   "eligible": 401,
    "finalists": 23,
    "expected": 26.0,
    "lo": 19,
    "hi": 33,
-   "medianView": 2319,
-   "shareEntries": 0.2684,
+   "medianView": 2326,
+   "shareEntries": 0.2686,
    "shareFinalists": 0.46
   },
   {
    "tag": "일상",
-   "entries": 774,
-   "eligible": 249,
+   "entries": 777,
+   "eligible": 250,
    "finalists": 5,
    "expected": 8.0,
    "lo": 4,
    "hi": 13,
-   "medianView": 674,
-   "shareEntries": 0.1423,
+   "medianView": 677,
+   "shareEntries": 0.1429,
    "shareFinalists": 0.1
   },
   {
    "tag": "로맨스",
-   "entries": 760,
+   "entries": 761,
    "eligible": 244,
    "finalists": 3,
    "expected": 4.5,
    "lo": 1,
    "hi": 8,
    "medianView": 197,
-   "shareEntries": 0.1397,
+   "shareEntries": 0.1399,
    "shareFinalists": 0.06
   },
   {
    "tag": "성장",
-   "entries": 612,
-   "eligible": 232,
+   "entries": 613,
+   "eligible": 234,
    "finalists": 5,
    "expected": 5.6,
    "lo": 2,
    "hi": 9,
-   "medianView": 520,
-   "shareEntries": 0.1125,
+   "medianView": 536,
+   "shareEntries": 0.1127,
    "shareFinalists": 0.1
   },
   {
    "tag": "라이트노벨",
-   "entries": 852,
-   "eligible": 213,
-   "finalists": 8,
-   "expected": 7.7,
+   "entries": 855,
+   "eligible": 217,
+   "finalists": 9,
+   "expected": 8.6,
    "lo": 4,
-   "hi": 12,
-   "medianView": 797,
-   "shareEntries": 0.1566,
-   "shareFinalists": 0.16
+   "hi": 13,
+   "medianView": 826,
+   "shareEntries": 0.1572,
+   "shareFinalists": 0.18
   },
   {
    "tag": "먼치킨",
-   "entries": 591,
-   "eligible": 185,
+   "entries": 590,
+   "eligible": 184,
    "finalists": 14,
-   "expected": 13.2,
+   "expected": 12.9,
    "lo": 8,
    "hi": 18,
-   "medianView": 1680,
-   "shareEntries": 0.1087,
+   "medianView": 1637,
+   "shareEntries": 0.1085,
    "shareFinalists": 0.28
   },
   {
@@ -751,14 +763,14 @@
   },
   {
    "tag": "중세",
-   "entries": 580,
+   "entries": 579,
    "eligible": 135,
    "finalists": 4,
    "expected": 3.2,
    "lo": 1,
    "hi": 6,
    "medianView": 509,
-   "shareEntries": 0.1066,
+   "shareEntries": 0.1065,
    "shareFinalists": 0.08
   },
   {
@@ -792,7 +804,7 @@
    "finalists": 4,
    "expected": 2.7,
    "lo": 1,
-   "hi": 5,
+   "hi": 6,
    "medianView": 553,
    "shareEntries": 0.0789,
    "shareFinalists": 0.08
@@ -839,7 +851,7 @@
    "eligible": 96,
    "finalists": 3,
    "expected": 4.2,
-   "lo": 2,
+   "lo": 1,
    "hi": 7,
    "medianView": 1795,
    "shareEntries": 0.0563,
@@ -847,26 +859,26 @@
   },
   {
    "tag": "아카데미",
-   "entries": 347,
+   "entries": 348,
    "eligible": 94,
    "finalists": 4,
    "expected": 4.2,
    "lo": 2,
    "hi": 7,
    "medianView": 992,
-   "shareEntries": 0.0638,
+   "shareEntries": 0.064,
    "shareFinalists": 0.08
   },
   {
    "tag": "회귀",
-   "entries": 237,
-   "eligible": 79,
+   "entries": 238,
+   "eligible": 80,
    "finalists": 2,
    "expected": 1.3,
    "lo": 0,
    "hi": 4,
-   "medianView": 842,
-   "shareEntries": 0.0436,
+   "medianView": 890,
+   "shareEntries": 0.0438,
    "shareFinalists": 0.04
   },
   {
@@ -894,18 +906,6 @@
    "shareFinalists": 0.06
   },
   {
-   "tag": "피폐",
-   "entries": 211,
-   "eligible": 61,
-   "finalists": 2,
-   "expected": 2.8,
-   "lo": 0,
-   "hi": 6,
-   "medianView": 2502,
-   "shareEntries": 0.0388,
-   "shareFinalists": 0.04
-  },
-  {
    "tag": "이세계",
    "entries": 191,
    "eligible": 61,
@@ -916,6 +916,18 @@
    "medianView": 509,
    "shareEntries": 0.0351,
    "shareFinalists": 0.0
+  },
+  {
+   "tag": "피폐",
+   "entries": 211,
+   "eligible": 61,
+   "finalists": 2,
+   "expected": 2.8,
+   "lo": 0,
+   "hi": 6,
+   "medianView": 2502,
+   "shareEntries": 0.0388,
+   "shareFinalists": 0.04
   },
   {
    "tag": "사이다",
@@ -967,14 +979,14 @@
   },
   {
    "tag": "구원",
-   "entries": 119,
-   "eligible": 44,
+   "entries": 118,
+   "eligible": 43,
    "finalists": 0,
    "expected": 0.9,
    "lo": 0,
    "hi": 3,
-   "medianView": 994,
-   "shareEntries": 0.0219,
+   "medianView": 913,
+   "shareEntries": 0.0217,
    "shareFinalists": 0.0
   },
   {
@@ -1062,18 +1074,6 @@
    "shareFinalists": 0.06
   },
   {
-   "tag": "환생",
-   "entries": 128,
-   "eligible": 35,
-   "finalists": 2,
-   "expected": 0.8,
-   "lo": 0,
-   "hi": 3,
-   "medianView": 1421,
-   "shareEntries": 0.0235,
-   "shareFinalists": 0.04
-  },
-  {
    "tag": "전쟁",
    "entries": 80,
    "eligible": 35,
@@ -1083,6 +1083,18 @@
    "hi": 2,
    "medianView": 470,
    "shareEntries": 0.0147,
+   "shareFinalists": 0.04
+  },
+  {
+   "tag": "환생",
+   "entries": 128,
+   "eligible": 35,
+   "finalists": 2,
+   "expected": 0.8,
+   "lo": 0,
+   "hi": 3,
+   "medianView": 1421,
+   "shareEntries": 0.0235,
    "shareFinalists": 0.04
   },
   {
@@ -1098,18 +1110,6 @@
    "shareFinalists": 0.04
   },
   {
-   "tag": "게임",
-   "entries": 115,
-   "eligible": 33,
-   "finalists": 1,
-   "expected": 1.1,
-   "lo": 0,
-   "hi": 3,
-   "medianView": 878,
-   "shareEntries": 0.0211,
-   "shareFinalists": 0.02
-  },
-  {
    "tag": "로맨스판타지",
    "entries": 92,
    "eligible": 33,
@@ -1122,15 +1122,27 @@
    "shareFinalists": 0.0
   },
   {
+   "tag": "게임",
+   "entries": 115,
+   "eligible": 33,
+   "finalists": 1,
+   "expected": 1.1,
+   "lo": 0,
+   "hi": 3,
+   "medianView": 878,
+   "shareEntries": 0.0211,
+   "shareFinalists": 0.02
+  },
+  {
    "tag": "괴담",
-   "entries": 108,
+   "entries": 109,
    "eligible": 32,
    "finalists": 1,
    "expected": 1.6,
    "lo": 0,
    "hi": 3,
    "medianView": 1258,
-   "shareEntries": 0.0199,
+   "shareEntries": 0.02,
    "shareFinalists": 0.02
   },
   {
@@ -1164,7 +1176,7 @@
    "finalists": 1,
    "expected": 0.3,
    "lo": 0,
-   "hi": 1,
+   "hi": 2,
    "medianView": 1153,
    "shareEntries": 0.0164,
    "shareFinalists": 0.02
@@ -1519,7 +1531,11 @@
    "2026-12-02",
    "2026-12-03",
    "2026-12-04",
-   "2026-12-05"
+   "2026-12-05",
+   "2026-12-06",
+   "2026-12-07",
+   "2026-12-08",
+   "2026-12-09"
   ],
   "baseFrom": "2026-11-05",
   "baseTo": "2026-11-11",
@@ -1558,7 +1574,11 @@
    9247,
    10336,
    14602,
-   16214
+   16214,
+   16987,
+   16677,
+   15767,
+   14503
   ],
   "n_awarded": 37,
   "unawarded": [
@@ -1596,7 +1616,11 @@
    6753,
    4998,
    3237,
-   1971
+   1971,
+   2109,
+   2697,
+   2816,
+   2847
   ],
   "n_unawarded": 13,
   "matched": [
@@ -1634,27 +1658,31 @@
    2940,
    2750,
    2242,
-   2382
+   2382,
+   2506,
+   2524,
+   2454,
+   2612
   ],
   "n_matched": 50,
   "matchedDeletedLater": 0,
   "change": {
    "awarded": {
     "final": 1.75,
-    "award": 1.38
+    "award": 1.51
    },
    "unawarded": {
     "final": 3.04,
-    "award": 0.48
+    "award": 0.42
    },
    "matched": {
     "final": 1.41,
-    "award": 0.81
+    "award": 0.82
    }
   }
  },
  "deletions": {
-  "total": 1500,
+  "total": 1585,
   "finalists": 0,
   "beforeAnnounce": 5,
   "nonFinalists": 5389,
@@ -1667,7 +1695,7 @@
    {
     "from": "2026-11-19",
     "to": "2026-11-25",
-    "n": 361
+    "n": 360
    },
    {
     "from": "2026-11-26",
@@ -1676,8 +1704,8 @@
    },
    {
     "from": "2026-12-03",
-    "to": "2026-12-05",
-    "n": 84
+    "to": "2026-12-09",
+    "n": 170
    }
   ]
  }
