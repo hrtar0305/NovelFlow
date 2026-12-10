@@ -688,6 +688,11 @@ html { scrollbar-color: var(--np-border-strong) var(--np-canvas); }
   background: var(--np-award-mark); color: var(--np-on-award-mark); }
 /* 수집하지 않은 날짜로 들어와 최신일로 옮겼다는 한 줄(MissingDateNote) — 경고 띠가 아니라 머리말 아래 글 한 줄 */
 .date-note { margin: 0.35rem 0 0; font-size: 0.8125rem; color: var(--np-text-secondary); }
+/* 공모전 늦은 날 안내 — 머리의 데이터 한 줄에 붙는다. 아이콘 칸 높이를 첫 줄 높이(1.6em)로 맞춰 여러 줄이어도 첫 줄 가운데에 선다. */
+.late-note { display: flex; gap: 0.5rem; margin: 0.5rem 0 0; padding: 0.45rem 0.75rem; border-radius: 8px;
+  background: color-mix(in srgb, var(--np-warning) 9%, transparent); border: 1px solid color-mix(in srgb, var(--np-warning) 35%, transparent);
+  font-size: 0.8125rem; line-height: 1.6; color: var(--np-text-secondary); }
+.late-note__icon { display: flex; align-items: center; height: 1.6em; flex: none; color: var(--np-warning); }
 
 /* ── 분석 재구성 (2026-12-06) ── 결론 줄 · 점 그림(연재 속도와 순위 · 작품 견주기) — 결산의 '기대 범위 + 실제'와 같은 문법(막대 = 가운데 절반, 눈금 = 중앙값, 점 = 그 값) */
 .an-lines { margin: 1.25rem 0 0; padding: 0; list-style: none; max-width: 46rem; }

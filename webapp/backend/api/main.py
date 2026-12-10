@@ -67,20 +67,21 @@ handler = Mangum(app)
 
 # DynamoDB 리소스 초기화
 dynamodb = boto3.resource('dynamodb', region_name='ap-northeast-2')
-table = dynamodb.Table(os.environ.get('DAILY_TABLE', 'NovelRanks'))
+# 기본값은 Terraform 이전(2026-12-09) 뒤의 테이블 이름 — 운영 Lambda 는 Terraform 이 넷 다 넘긴다. 기본값은 로컬 실행용.
+table = dynamodb.Table(os.environ.get('DAILY_TABLE', 'readerboard-daily-ranks'))
 
 # 스레드에서 쓰는 조회는 이쪽으로. **`resource`·`Table` 은 스레드 안전하지 않고
 # botocore `client` 는 안전하다**(AWS 문서). 커넥션 풀 기본값이 10이라 동시 16으로
 # 도는 구간에서 그대로 두면 절반이 커넥션을 기다린다.
 ddb_client = boto3.client('dynamodb', region_name='ap-northeast-2',
                           config=BotoConfig(max_pool_connections=32))
-# 연도 → 공모전 테이블. 2026 부터는 NovelFlow 이름(DECISIONS 2026-10-01). 없는 연도는 404.
+# 연도 → 공모전 테이블. 없는 연도는 404.
 CONTEST_TABLES = {
-    2025: dynamodb.Table(os.environ.get('CONTEST_TABLE_2025', 'ContestStats2025')),
-    2026: dynamodb.Table(os.environ.get('CONTEST_TABLE_2026', 'NovelFlowContest2026')),
+    2025: dynamodb.Table(os.environ.get('CONTEST_TABLE_2025', 'readerboard-contest-2025')),
+    2026: dynamodb.Table(os.environ.get('CONTEST_TABLE_2026', 'readerboard-contest-2026')),
 }
 # 연재 기록(작품별 실제 회차 목록). 크롤러·2026 파서가 쓰고 여기선 읽기만 한다(DECISIONS 2026-10-05).
-history_table = dynamodb.Table(os.environ.get('EPISODE_HISTORY_TABLE', 'NovelFlowEpisodeHistory'))
+history_table = dynamodb.Table(os.environ.get('EPISODE_HISTORY_TABLE', 'readerboard-episode-history'))
 # 연재 기록 확인 표지 — 바뀌지 않은 밤엔 기록 대신 여기에 마지막 확인 시각만 남는다(R4, DECISIONS 2026-12-09)
 checks_table = dynamodb.Table(os.environ.get('EPISODE_CHECKS_TABLE', 'readerboard-episode-checks'))
 # 기성 작가 판정의 기준선: 그해 공모전 첫 참가작 번호. 이보다 작은 다른 작품이 있으면 기성이다.
@@ -786,14 +787,12 @@ def _get_latest_contest_date(tbl) -> str | None:
     dates = _get_contest_available_dates_desc(tbl)
     return dates[0] if dates else None
 
+def _get_contest_dates_item(tbl) -> dict:
+    """`CONTEST_AVAILABLE_DATES` 항목 — `dates`(집합)와, 2026 부터 `late`(수집이 늦은 날의 안내, 적재가 씀)."""
+    return tbl.get_item(Key={'ID': 'CONTEST_AVAILABLE_DATES', 'Date': 'METADATA'}).get('Item') or {}
+
 def _get_contest_available_dates_desc(tbl) -> list[str]:
-    db_response = tbl.get_item(
-        Key={'ID': 'CONTEST_AVAILABLE_DATES', 'Date': 'METADATA'}
-    )
-    item = db_response.get('Item')
-    if item and 'dates' in item:
-        return sorted(list(item['dates']), reverse=True)
-    return []
+    return sorted(_get_contest_dates_item(tbl).get('dates', []), reverse=True)
 
 def _get_previous_contest_date(target_date: str, tbl) -> str | None:
     dates = _get_contest_available_dates_desc(tbl)
@@ -814,6 +813,13 @@ def _contest_item_view_change(item: dict, previous_item: dict | None) -> int:
 # --- Pydantic Response Models ---
 class AvailableDatesResponse(BaseModel):
     available_dates: List[str] = Field(..., description="데이터가 존재하는 모든 날짜 목록 (내림차순 정렬)", example=["2025-08-20", "2025-08-19"])
+
+class LateDateNote(BaseModel):
+    cause: str = Field(..., description="수집이 늦어진 원인 — novelpia(노벨피아 서버) · system(수집 시스템)")
+    count: int = Field(..., description="자정 30분 뒤에 받은 작품 수")
+
+class ContestAvailableDatesResponse(AvailableDatesResponse):
+    late: Dict[str, LateDateNote] = Field(default_factory=dict, description="수집이 늦어 값에 오차가 있을 수 있는 날 — 화면이 그날과 다음 수집일에 안내한다")
 
 class _NovelBase(BaseModel):
     """데일리 랭킹 행과 작품 상세가 함께 쓰는 필드."""
@@ -1322,17 +1328,18 @@ async def get_author_novels(author_id: str, response: Response):
     response.headers["Cache-Control"] = "public, max-age=300, s-maxage=300"
     return _apply_content_policy_all(latest_novels)
 
-@app.get("/api/contests/{year}/available-dates", response_model=AvailableDatesResponse)
+@app.get("/api/contests/{year}/available-dates", response_model=ContestAvailableDatesResponse)
 def get_contest_available_dates(year: int, response: Response):
     """
-    공모전 데이터가 존재하는 모든 날짜 목록을 조회합니다.
+    공모전 데이터가 존재하는 모든 날짜 목록과, 수집이 늦어 값에 오차가 있을 수 있는 날(`late`)을 조회합니다.
     """
     tbl = _contest_table_for(year)
     try:
-        dates = _get_contest_available_dates_desc(tbl)
+        item = _get_contest_dates_item(tbl)
+        dates = sorted(item.get('dates', []), reverse=True)
         if dates:
             response.headers["Cache-Control"] = "public, max-age=300, s-maxage=300"
-            return AvailableDatesResponse(available_dates=dates)
+            return ContestAvailableDatesResponse(available_dates=dates, late=_convert_decimals(item.get('late') or {}))
         raise HTTPException(status_code=404, detail="No available dates found for contest.")
     except ClientError as e:
         raise _server_error("DynamoDB query failed")
