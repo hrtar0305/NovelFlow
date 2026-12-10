@@ -172,7 +172,7 @@ _CUT = object()   # 묶음 끝 다시 받기에서 예산을 넘겨 시작하지
 
 
 def _workers(bi):
-    """묶음 안 동시 받기 수. 다시 받는 라운드(round ≥ 1, 10편 · 동시 3)는 하나씩 — 빠진 작품을 천천히 받는다는 뜻을 지킨다."""
+    """묶음 안 동시 받기 수. 다시 받는 라운드(round ≥ 1, 10편 · 동시 수는 Reconcile 이 정함)는 하나씩 — 빠진 작품을 천천히 받는다는 뜻을 지킨다."""
     return 1 if int(bi.get('round') or 0) else max(1, int(bi.get('workers') or 1))
 
 

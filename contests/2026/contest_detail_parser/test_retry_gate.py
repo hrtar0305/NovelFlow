@@ -134,6 +134,35 @@ class Rounds(unittest.TestCase):
         self.assertFalse(self.reconcile(4, '2026-10-20T15:00:00', dry_run=True)['retry'])
 
 
+class RetryPace(unittest.TestCase):
+    """다시 받기의 동시 수 — 빠진 작품이 거의 다 시간 예산에 밀려 시도도 못 한 것이면 첫 라운드 동시 수로(2026-12-11 자정: 2,201편을 동시 3으로 약 50분)."""
+    def reconcile(self, failed, concurrency=20):
+        ids = [str(i) for i in range(1, 21)]
+        store = {f'runs/{DATE}/e/expected.json': ids,
+                 f'runs/{DATE}/e/collected.json': {'items': [], 'errors': {}, 'raw_failed': 0, 'children_failed': 0}}
+        with mock.patch.object(C, '_run_prefix', return_value=f'runs/{DATE}/e'), \
+             mock.patch.object(C, '_get_json', side_effect=lambda k, d=None: store.get(k, d)), \
+             mock.patch.object(C, '_put_json'), mock.patch.object(C, '_now', return_value=kst('2026-10-09T00:05:00')), \
+             mock.patch.object(C, '_dmap_rows', return_value=([], failed, 0, 0)):
+            return C.reconcile_dmap({'execution_id': 'e', 'date': DATE, 'round': 1, 'manifest': {}, 'concurrency': concurrency})
+
+    def test_untried_for_budget_goes_at_first_round_pace(self):
+        # 19편은 시도도 못 함, 1편만 실제 실패(5%) — 서버가 거부한 게 아니라 느린 것이다
+        failed = [{'id': str(i), 'error': 'TimeBudget'} for i in range(1, 20)] + [{'id': '20', 'error': 'ReadTimeout: x'}]
+        self.assertEqual((lambda o: (o['batch'], o['concurrency']))(self.reconcile(failed)), (10, 20))
+
+    def test_real_failures_keep_the_slow_pace(self):
+        # 실제 실패(빈 페이지 · 연결 오류 · 시도 뒤 예산 초과 · 묶음 통째 실패)가 10%를 넘으면 과부하일 수 있다 — 동시 3
+        failed = [{'id': str(i), 'error': 'TimeBudget'} for i in range(1, 17)] + \
+                 [{'id': '17', 'error': 'UnusableResponse: empty'}, {'id': '18', 'error': 'TimeBudget (after ReadTimeout: x)'}]
+        self.assertEqual(self.reconcile(failed)['concurrency'], 3)   # 17 · 18 실패 + 19 · 20 묶음 실패 = 4/20
+
+    def test_without_first_round_pace_stays_slow(self):
+        # 상태 머신이 첫 라운드 동시 수를 넘기지 않으면(배포 순서가 어긋난 옛 판) 예전처럼 3
+        failed = [{'id': str(i), 'error': 'TimeBudget'} for i in range(1, 21)]
+        self.assertEqual(self.reconcile(failed, concurrency=None)['concurrency'], 3)
+
+
 class Budget(unittest.TestCase):
     def test_unretried_for_budget_goes_back_to_reconcile(self):
         # 재시도 라운드에서 예산을 넘기면 placeholder 로 굳히지 않고 '받지 못함'으로 돌려 reconcile 이 다시 받게 한다.
