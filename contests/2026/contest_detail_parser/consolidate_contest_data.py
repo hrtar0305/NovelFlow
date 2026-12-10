@@ -846,11 +846,13 @@ def handler_dmap(event, context):
         # 원본이 없는 그날 행(자정에 받지 못한 FetchFailed 자리표시 — 원본은 받은 작품만 남는다)은 다시 쓰지 않고 그대로 둔다.
         ledger['untouched_rows'] = sorted(set(prod) - {str(i['ID']) for i in unique})
     _process_and_upload_data(table, execution_id, unique)
-    ledger['late_note'] = _late_note(ledger, errors)
-    try:
-        _store_late_note(table, date, ledger['late_note'])
-    except Exception as e:  # noqa: BLE001 — 화면 안내라 적재를 막지 않는다(장부의 late_note 로 다시 쓸 수 있다)
-        _log(logging.ERROR, execution_id, f"Could not store late note: {e}")
+    # 원본 재계산은 자정 수집의 안내를 덮지 않는다 — 작품별 오류 · 첫 시도 오류가 없어 원인이 늘 '수집 시스템'으로 나온다.
+    if not reprocess:
+        ledger['late_note'] = _late_note(ledger, errors)
+        try:
+            _store_late_note(table, date, ledger['late_note'])
+        except Exception as e:  # noqa: BLE001 — 화면 안내라 적재를 막지 않는다(장부의 late_note 로 다시 쓸 수 있다)
+            _log(logging.ERROR, execution_id, f"Could not store late note: {e}")
     _put_json(_ledger_key(date, reprocess), {**ledger, 'written': True})   # 결손이 없어도 남긴다 — 그날 무엇을 했는지의 기록
     if reprocess:
         # gone_ids 는 '지금' 보이지 않는 참가작이다(수집기가 오늘 표시 수와 견준다) — 과거 날짜를 다시 계산하며 덮지 않는다.

@@ -271,6 +271,19 @@ class Gate(unittest.TestCase):
         self.assertEqual(written[f'failures/{DATE}.json']['late_note'], {'cause': 'novelpia', 'count': 3})
         self.assertTrue(any('다음 날 안내' in l for l in out['notice']['lines']))
 
+    def test_reprocess_leaves_the_midnight_note(self):
+        # 원본 재계산은 작품별 오류가 없어 원인을 가릴 수 없다 — 자정 수집이 남긴 안내를 그대로 둔다(리뷰 #37)
+        ids = [str(i) for i in range(100)]
+        items = [{**real(k), 'CrawledAt': '2026-10-08T15:41:00+00:00'} for k in ids]
+        store = {f'runs/{DATE}/e/expected.json': ids,
+                 f'runs/{DATE}/e/collected.json': {'items': items, 'errors': {}, 'raw_failed': 0, 'children_failed': 0}}
+        with mock.patch.object(C, '_run_prefix', return_value=f'runs/{DATE}/e'), \
+             mock.patch.object(C, '_get_json', side_effect=lambda k, d=None: store.get(k, d)), \
+             mock.patch.object(C, '_put_json'), mock.patch.object(C, '_rows_for_date', return_value={}), \
+             mock.patch.object(C.boto3, 'resource') as res, mock.patch.object(C, '_process_and_upload_data'):
+            C.handler_dmap({'execution_id': 'e', 'date': DATE, 'reprocess': True}, None)
+        res.return_value.Table.return_value.update_item.assert_not_called()
+
     def test_on_time_day_clears_a_stale_note(self):
         # 다시 적재해 늦은 작품이 기준 밑이면 예전 안내를 지운다
         ids = [str(i) for i in range(100)]
