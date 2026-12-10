@@ -266,6 +266,14 @@ purge 는 Lambda 가 아니라 **상태 머신 첫 단계**(`aws-sdk:sqs:purgeQu
 `novelflow-alarm-state` 규칙은 알람 ARN 목록을 패턴으로 가진다 — `put-rule` 은 패턴을 통째로 바꾸므로, 알람을 더할 때는 목록 전체를 다시 적는다
 (`contests/2026/deploy.sh` 의 `collector_alarm` 이 그 목록을 가진다). 데일리 성인작 0편 경고는 알람이 아니라 consolidate 가 알림 Lambda 를 직접 부른다.
 
+## 제시간 감시 (`readerboard-deadline-watch`, 2026-12-11)
+
+데일리 21:10 · 2026 공모전 00:30(KST)에 그 밤 실행이 끝났는지 보고, 끝나지 않았으면 Discord 로 **멘션**한다(`utils/deadline_watch.py`,
+예약 `deadline-daily` · `deadline-contest-2026`). 진행 중이면 시작 시각 · 경과 · 지금 단계(공모전은 다시 받기 라운드와 남은 작품 수)를,
+실패 · 시작 안 됨이면 그 사실을 싣는다. 끝났으면 보내지 않는다. 중복 실행이라 건너뛴 실행 · 시험 실행 · 마감 한 시간 전보다 먼저 시작한 실행은 세지 않는다.
+손으로 확인: `aws lambda invoke --function-name readerboard-deadline-watch --payload '{"pipeline":"daily"}' --cli-binary-format raw-in-base64-out out.json`
+(끝난 밤이면 `notified: false`, 아니면 실제로 멘션이 간다).
+
 ## 사용 한도 감시 (`novelflow-usage-watch`, 2026-10-18)
 
 > **Terraform 이전 중(2단계 이름 변경) 주의:** 지금의 `utils/usage_watch.py` 는 새 Lambda `readerboard-usage-watch` 용입니다
@@ -296,7 +304,9 @@ Algolia 는 사용량 조회 권한(usage ACL) 키가 SSM `/NovelFlow/ALGOLIA_US
 1. 스케줄을 끈다 — `aws scheduler update-schedule ... --state DISABLED`(2026 은 `NovelFlowContest2026Daily`·`NovelFlowContest2026Prep` 둘 다).
 2. 그 공모전의 **성공 부재 알람을 지운다** — 남겨 두면 마지막 실행 26시간 뒤 ALARM 이 되어 Discord 멘션·이메일이 간다.
    `deploy.sh` 의 `novelflow-alarm-state` 규칙 목록에서도 뺀다. 2026 은 `novelflow-contest-2026-no-success-26h`, `novelflow-contest-2026-collector-errors`.
-3. Lambda·상태 머신·큐는 지우지 않아도 돈이 들지 않는다(실행이 없으면 0). 데이터와 화면은 그대로 둔다.
+3. 제시간 감시의 그 공모전 마감 알림을 뺀다 — 남겨 두면 매일 00:30 에 '시작되지 않음' 멘션이 간다. 2026 은 `infra/app/notify.tf`
+   `aws_scheduler_schedule.deadline_watch` 의 `contest-2026` 항목을 지우는 PR.
+4. Lambda·상태 머신·큐는 지우지 않아도 돈이 들지 않는다(실행이 없으면 0). 데이터와 화면은 그대로 둔다.
 
 ## 데이터 수집 안내 페이지의 수치
 

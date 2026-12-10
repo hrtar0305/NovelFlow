@@ -629,8 +629,14 @@ def _notice(date, ledger, test=False, run=None):
     if len(new_gone) > WARN_NEW_INACCESSIBLE:
         warn = True
         lines.append(f"하루 사이 삭제·비공개 안내가 뜬 작품 **{len(new_gone):,}편** — 평소보다 많습니다(예: {', '.join(new_gone[:5])}).")
+    late_items = ledger.get('late_items') or []
     if ledger['recovered']:
-        lines.append(f"처음엔 실패했다가 다시 받아 살린 작품 {ledger['recovered']:,}편 — 데이터에는 문제 없습니다.")
+        lines.append(f"처음엔 실패했다가 다시 받아 살린 작품 {ledger['recovered']:,}편"
+                     + (" — 데이터에는 문제 없습니다." if not late_items else "."))
+    if late_items:
+        warn = True
+        lines.append(f"자정 {LATE_ITEM_MINUTES}분 뒤에 받은 작품 **{len(late_items):,}편** — 늦은 만큼 조회수가 더 쌓인 값이라 "
+                     "이날 조회 변화 · 일간 순위가 실제보다 조금 클 수 있습니다.")
     if ledger['raw_failed']:
         warn = True
         lines.append(f"원본 HTML 저장에 실패한 {ledger['raw_failed']:,}편 — 이 작품들은 나중에 원본으로 다시 계산할 수 없습니다.")

@@ -314,6 +314,97 @@ resource "aws_scheduler_schedule" "usage_watch" {
   }
 }
 
+# ---------------------------------------------------------------- 제시간 감시 (2026-12-11)
+# 데일리 21:10 · 공모전 00:30 에 그 밤 실행이 끝나지 않았으면 멘션 — 실패는 실패 알림이 알리지만 느린 밤은 알림이 없었다.
+
+locals {
+  deadline_machines = [aws_sfn_state_machine.daily.arn, aws_sfn_state_machine.contest_2026.arn]
+}
+
+data "aws_iam_policy_document" "deadline_watch" {
+  statement {
+    actions   = ["states:ListExecutions"]
+    resources = local.deadline_machines
+  }
+
+  statement {
+    actions   = ["states:DescribeExecution", "states:GetExecutionHistory"]
+    resources = [for arn in local.deadline_machines : "${replace(arn, ":stateMachine:", ":execution:")}:*"]
+  }
+
+  statement {
+    actions   = ["lambda:InvokeFunction"]
+    resources = [module.notify.arn]
+  }
+}
+
+module "deadline_watch" {
+  source = "../modules/lambda"
+
+  name               = "readerboard-deadline-watch"
+  package            = var.packages["deadline-watch"]
+  handler            = "deadline_watch.handler"
+  architecture       = "arm64"
+  timeout            = 60
+  memory_size        = 128
+  policy_json        = data.aws_iam_policy_document.deadline_watch.json
+  log_retention_days = 365
+
+  environment = {
+    NOTIFY_FUNCTION            = module.notify.function_name
+    DAILY_STATE_MACHINE        = aws_sfn_state_machine.daily.arn
+    CONTEST_2026_STATE_MACHINE = aws_sfn_state_machine.contest_2026.arn
+  }
+}
+
+resource "aws_iam_role" "deadline_watch_scheduler" {
+  name                 = "readerboard-deadline-watch-scheduler"
+  assume_role_policy   = data.aws_iam_policy_document.scheduler_assume.json
+  permissions_boundary = local.boundary_arn
+}
+
+resource "aws_iam_role_policy" "deadline_watch_scheduler" {
+  name = "invoke"
+  role = aws_iam_role.deadline_watch_scheduler.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = "lambda:InvokeFunction"
+      Resource = module.deadline_watch.arn
+    }]
+  })
+}
+
+# 공모전 수집을 끝낼 때(OPERATIONS 「공모전 수집 종료」) contest-2026 항목도 지운다.
+resource "aws_scheduler_schedule" "deadline_watch" {
+  for_each = {
+    daily          = "cron(10 21 * * ? *)"
+    "contest-2026" = "cron(30 0 * * ? *)"
+  }
+
+  name                         = "deadline-${each.key}"
+  group_name                   = aws_scheduler_schedule_group.readerboard.name
+  schedule_expression          = each.value
+  schedule_expression_timezone = "Asia/Seoul"
+  state                        = local.pipeline_live ? "ENABLED" : "DISABLED"
+
+  flexible_time_window {
+    mode = "OFF"
+  }
+
+  target {
+    arn      = module.deadline_watch.arn
+    role_arn = aws_iam_role.deadline_watch_scheduler.arn
+    input    = jsonencode({ pipeline = each.key })
+
+    retry_policy {
+      maximum_event_age_in_seconds = 900 # 마감 알림은 늦으면 뜻이 없다
+      maximum_retry_attempts       = 185
+    }
+  }
+}
+
 # ---------------------------------------------------------------- 예산
 
 resource "aws_budgets_budget" "monthly" {
