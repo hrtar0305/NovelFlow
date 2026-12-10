@@ -102,7 +102,7 @@ python scripts/reparse_raw.py --date 2026-09-05 --novel-id 610 --dry-run --show 
 python scripts/backfill_ranking_snapshots.py --dry-run
 ```
 
-**자동화된 테스트는 프론트 순수 로직(`src/utils/*.test.ts`, vitest)과 폴더별 파이썬 unittest(`webapp/backend/tests` · `crawler` · `data-pipeline` · `scripts` · `utils` · `contests/*/contest_*` 의 `test_*.py`)이고, CI(`.github/workflows/ci.yml`)가 PR 과 main 에서 돌립니다.** 화면은 `npm run build`(타입 체크 포함)·
+**자동화된 테스트는 프론트 순수 로직(`src/utils/*.test.ts`, vitest)과 폴더별 파이썬 unittest(`webapp/backend/tests` · `crawler` · `data-pipeline` · `scripts` · `utils` · `contests/*/contest_*` 의 `test_*.py`), 비밀값 · 화면 HTML 주입 검사(`scripts/check_secrets.py`)이고, CI(`.github/workflows/ci.yml`)가 PR 과 main 에서 돌립니다.** 화면은 `npm run build`(타입 체크 포함)·
 `npm run lint`·`scripts/shots.sh` 스크린샷으로, 백엔드는 로컬 서버를 띄워 해당 엔드포인트를 직접 호출해 검증합니다. 로컬 백엔드도 실제 DynamoDB를 읽습니다(AWS 자격증명 필요, 리전 `ap-northeast-2`).
 
 배포 절차는 [docs/OPERATIONS.md](docs/OPERATIONS.md).
@@ -112,7 +112,8 @@ python scripts/backfill_ranking_snapshots.py --dry-run
 - **벤더드 의존성 디렉토리는 커밋하지 않습니다**: `venv/`, `node_modules/`, Lambda zip용 `package/`.
   `package/`는 전역 패턴이 아니라 디렉토리별로 `.gitignore`에 등록돼 있습니다(`data-pipeline/`, `webapp/backend/`,
   `contests/2025/contest_id_collector/`). 다른 곳에 `package/`를 만들면 `.gitignore`에도 추가하세요.
-- **시크릿 금지**: `webapp/**/.env`, 백엔드 award ID 등은 커밋 금지. 예시는 `.env.example`로.
+- **시크릿 금지**: `webapp/**/.env`, 백엔드 award ID, AWS 계정 번호 등은 커밋 금지. 예시는 `.env.example`로. CI `secrets` 잡(`scripts/check_secrets.py`)이 비밀값 패턴을 모든 파일과 PR 커밋에서 찾습니다 — 걸리면 지우는 것만으론 부족하고(공개 저장소) 값을 폐기 · 교체합니다.
+  화면 코드(`webapp/frontend/src`)에는 `dangerouslySetInnerHTML` · `innerHTML` · `eval` · `javascript:` 같은 HTML 주입 지점을 두지 않습니다 — 보안 봇이 화면만 바뀐 PR 을 보지 않아 같은 잡이 막습니다.
 - `WORKLOG.md`, `todo.md`, `bugfix.md`는 gitignore된 **개인 스크래치**입니다. 공유할 결정은 스크래치가 아니라 [docs/DECISIONS.md](docs/DECISIONS.md)에 남기세요.
 - **main 에 머지하면 CI 가 data · app · 웹을 배포합니다**(DECISIONS 2026-12-09 「머지하면 CI 가 배포한다」, 절차는 OPERATIONS 「머지 = 배포」). 수집 시간(KST 20:45~21:20 · 23:45~01:00)에 머지하면 배포가 끝날 때까지 기다리고, data 스택에 교체 · 삭제가 있으면 배포하지 않고 멈춥니다(사람이 확인). 로컬 `make apply` 는 비상용입니다(사용자 승인).
 - 백엔드 배포 패키지에는 `api/` 아래 모듈이 **전부** 들어가야 합니다(`main.py`가 `analysis_report`를 import). 운영 zip 을 묶는 `infra/scripts/build.py`(`web-api`)는 `api/*.py`만 담으므로, `api/` 아래에 하위 폴더를 만들면 그것도 바꾸세요.
@@ -137,10 +138,10 @@ python scripts/backfill_ranking_snapshots.py --dry-run
   있어 데일리에 한 번도 실리지 않았다). 파이프라인 변경은 main 에서 딴 짧은 브랜치로 따로 합칩니다.
 - **main 에는 PR 로 합칩니다.** 이력은 semi-linear(main 위로 rebase 한 뒤 머지 커밋 — 그래프에 PR 단위가 남음):
   `git rebase main` → `git push -u origin <branch>` → `gh pr create`(본문 구조는 아래)
-  → CI 가 테스트를 먼저 돌리고, **통과한 커밋만** Orca 리뷰 봇(목적별: 버그 · 규칙 · 보안)이 리뷰해 결과를 PR 댓글로 남기며 같은 결과를 봇의 Orca Home 채팅에서도 전함
+  → CI 가 테스트를 먼저 돌리고, **통과한 커밋만** Orca 리뷰 봇(목적별: 버그 · 규칙 · 보안 — 그 PR 이 바꾼 경로에 드는 봇만, `.github/review-scope.json`: 문서만 바꾸면 규칙 봇만, 화면 코드까지면 보안 봇은 빠짐)이 리뷰해 결과를 PR 댓글로 남기며 같은 결과를 봇의 Orca Home 채팅에서도 전함
   (Orca `github.ci_passed` — 첫 리뷰도 다시 보기도 같음. 구현 세션은 푸시 뒤 `~/.orca/bots/relay-review-results wait <owner/repo#번호>` 를 백그라운드로 돌려 CI 실패나 리뷰 결과를 받음)
-  → 지적마다 고쳐서 푸시하거나 근거를 달아 PR 댓글로 답함. 새 커밋이 오면 테스트부터 CI 전체가 다시 돌고, 통과하면 봇 세 개가 모두 다시 봄(지적이 없던 봇도)
-  → 봇 세 개의 결과가 모두 달렸고 지적이 모두 처리됐으며(다시 보기에서 새 지적 없음) CI 가 통과하면 에이전트가 머지합니다(2026-12-07 사용자 위임 — 머지가 곧 배포, 2026-12-09):
+  → 지적마다 고쳐서 푸시하거나 근거를 달아 PR 댓글로 답함. 새 커밋이 오면 테스트부터 CI 전체가 다시 돌고, 통과하면 범위에 드는 봇이 모두 다시 봄(지적이 없던 봇도)
+  → 범위에 드는 봇의 결과가 모두 달렸고(`wait` 가 건너뛴 봇을 알려 줌) 지적이 모두 처리됐으며(다시 보기에서 새 지적 없음) CI 가 통과하면 에이전트가 머지합니다(2026-12-07 사용자 위임 — 머지가 곧 배포, 2026-12-09):
   main 보다 뒤처졌을 때만 `git rebase main` → `git push --force-with-lease`, 그다음 `gh pr merge --merge --delete-branch`
   → `git switch main && git pull --ff-only` → 그 main 실행의 deploy 잡을 `gh run watch` 로 끝까지 보고 결과를 사용자에게 알립니다.
 - **PR 본문은 맨 위의 요약과, 그 아래 접어 둔 작업 기록으로 씁니다.** 요약은 사람이 이 PR 의 목적과 무엇을 어떻게 왜 바꿨는지 알려고 먼저 읽고,
@@ -160,9 +161,9 @@ python scripts/backfill_ranking_snapshots.py --dry-run
 - **리뷰 지적은 의견입니다.** 맞으면 고치고, 의도된 설계(이 파일 「변경 전 반드시 확인」 · DECISIONS.md)를 지적한 것이면 고치지 말고
   그 항목을 근거로 답합니다. 답은 `[반영]` · `[오탐]` · `[의도됨]` · `[무관]` 중 하나로 시작합니다(봇의 잡음을 나중에 세기 위해).
   **CI 의 Terraform plan 댓글(`data` · `app`)도 리뷰 · 머지 조건입니다**: 바뀌는 목록이 PR 의도와 맞는지(인프라 · Lambda 코드를 건드리지 않은 PR 은 `변경 없음`), `data` 스택에 교체 · 삭제가 없는지를
-  봇 리뷰와 머지 직전에 함께 봅니다(plan 전용 봇은 두지 않음 — 봇 셋이 PR 댓글을 읽음, DECISIONS 2026-12-08). 어긋나면 머지하지 않고 사용자에게 알립니다.
+  봇 리뷰와 머지 직전에 함께 봅니다(plan 전용 봇은 두지 않음 — 리뷰 봇이 PR 댓글을 읽음, DECISIONS 2026-12-08). 어긋나면 머지하지 않고 사용자에게 알립니다.
   같은 지적이 되풀이되거나 리뷰가 놓친 것이 있으면, 봇이 무엇을 못 봤는지 따져 이 파일 · DECISIONS.md 에 반영합니다. 필수 검사 · 승인 같은 강제 게이트는 두지 않습니다. 리뷰는 첫 리뷰를 포함해 3회까지입니다 — 세 번째에도 고칠 지적이 나오면 더 푸시하지 않고 사용자에게 알립니다. 리뷰는 이 PC 의 Orca 가
-  켜져 있을 때만 돌므로, 머지 전에 봇 세 개의 결과 댓글이 모두 달렸는지 봅니다.
+  켜져 있을 때만 돌므로, 머지 전에 범위에 드는 봇의 결과 댓글이 모두 달렸는지 봅니다.
 - **main 에는 규칙 집합이 걸려 있습니다**(강제 푸시 · 삭제 금지 · PR 필수, 승인 0명 — DECISIONS 2026-12-10). 급한 수정도 PR 로 올립니다.
 - **배포 태그는 없습니다.** main 이 곧 배포 상태이고 롤백은 revert PR 입니다(DECISIONS 2026-12-09 「머지하면 CI 가 배포한다」).
 - 커밋 메시지는 한국어 한 줄 요약 + 본문에 "왜". 커밋 · 푸시 · PR 생성은 사용자가 요청할 때만. 머지는 위 조건을 채우면 에이전트가 합니다.

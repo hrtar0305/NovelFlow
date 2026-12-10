@@ -60,7 +60,7 @@ flowchart LR
   end
 
   subgraph Daily[일간 랭킹 · Step Functions]
-    R[랭킹 500편<br/>Playwright 로그인] --> M[상세 파싱<br/>Express Map ×20]
+    R[랭킹 500편<br/>requests 로그인] --> M[상세 파싱<br/>Express Map ×20]
     M --> Q[(SQS)] --> CO[수량·품질 검증<br/>후 커밋]
   end
 
@@ -143,9 +143,10 @@ flowchart LR
 
 | 분류 | 기술 |
 |---|---|
-| 수집 | Python 3.13, Requests, BeautifulSoup, Playwright(로그인) |
+| 수집 | Python 3.13, Requests(로그인 포함), BeautifulSoup |
 | 오케스트레이션 | AWS Step Functions(Standard · Express · Distributed Map), EventBridge Scheduler, SQS |
-| 컴퓨팅 | AWS Lambda(zip · 컨테이너 이미지), Amazon ECR |
+| 컴퓨팅 | AWS Lambda(zip) — 로그인 대체 경로 하나만 옛 Playwright 컨테이너 이미지(ECR) |
+| 인프라 · 배포 | Terraform(data · app 스택), GitHub Actions(PR 테스트 · plan 댓글, main 에 머지하면 배포) |
 | 저장 | DynamoDB(+Streams), S3, SSM Parameter Store, Algolia |
 | 운영 | CloudWatch 알람, Discord 알림 Lambda, 실패 장부, 매일 사용량 보고(Budgets) |
 | 웹 | FastAPI + Mangum(Lambda), API Gateway, React + TypeScript + Vite, Recharts |
@@ -161,8 +162,9 @@ Readerboard/
 ├── crawler/                 일간 랭킹 크롤러(랭킹·상세 Lambda, consolidate) + 상태 머신 정의
 ├── contests/
 │   ├── 2025/                2025 공모전: 참가작 ID 수집기, SQS 기반 파서·적재
-│   └── 2026/                2026 공모전: Distributed Map 파이프라인, deploy.sh
+│   └── 2026/                2026 공모전: Distributed Map 파이프라인
 ├── data-pipeline/           S3 → DynamoDB 적재, 태그 통계, Algolia 동기화
+├── infra/                   Terraform(data · app 스택), 빌드 · 배포 스크립트
 ├── scripts/                 소급·재파싱·측정 스크립트(--dry-run 먼저)
 ├── utils/                   Discord 알림, 사용 한도 감시, Lambda 웜업
 ├── webapp/
@@ -192,10 +194,10 @@ for d in crawler data-pipeline scripts contests/2025/contest_detail_parser \
          contests/2026/contest_detail_parser contests/2026/contest_id_collector; do
   (cd $d && python -m unittest discover -p 'test_*.py')
 done
-bash scripts/check_copies.sh     # 이미지마다 복사해 둔 공용 모듈(raw_store 등)이 같은지
+bash scripts/check_copies.sh     # zip 마다 복사해 둔 공용 모듈(raw_store · episode_history 등)이 같은지
 ```
 
-배포는 컴포넌트마다 다릅니다(컨테이너 이미지 · zip · `contests/2026/deploy.sh`) — [docs/OPERATIONS.md](docs/OPERATIONS.md)를 보세요.
+배포는 main 에 머지하면 CI 가 합니다(Terraform data · app 스택 → 웹) — [docs/OPERATIONS.md](docs/OPERATIONS.md) 「머지 = 배포」를 보세요.
 
 ---
 

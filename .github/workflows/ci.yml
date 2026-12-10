@@ -91,9 +91,22 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: bash scripts/check_copies.sh
 
+  # 비밀값(모든 파일)과 화면 HTML 주입 지점(webapp/frontend/src — 보안 봇이 화면만 바뀐 PR 은 보지 않는다, .github/review-scope.json).
+  # PR 이면 그 PR 커밋들이 더한 줄도 본다 — 중간 커밋에 들어갔다 지워진 값도 공개 저장소엔 남는다.
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: 비밀값 · 화면 HTML 주입 검사
+        env:
+          RANGE: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || '' }}
+        run: python3 scripts/check_secrets.py ${RANGE:+--range "$RANGE"}
+
   # 외부 패키지(pip · npm)의 설치 · 빌드 스크립트를 배포 자격 증명과 다른 러너에서 돌린다 — id-token 도 environment 도 없다.
   build:
-    needs: [frontend, python, copies]
+    needs: [frontend, python, copies, secrets]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
