@@ -55,8 +55,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **연재(올린 날)는 연재 기록(`NovelFlowEpisodeHistory`, 실제 회차 목록)에서만 셉니다.** 회차 수 전날 대비 차이로 되돌리지 마세요 —
   삭제와 업로드가 겹치면 업로드가 가려집니다(378108). 화면은 `/api/uploads` 하나를 씁니다. 날짜는 목록 날짜(예약 공개는 공개일로 찍힘 — 실측),
   지운·다시 올린·BONUS 회차도 셉니다. 2025 공모전은 기록하지 않습니다(연재 줄을 숨김).
-  기록은 바뀐 밤에만 쓰고 나머지 밤의 확인 시각은 `readerboard-episode-checks` 표지에 남으므로(2026-12-09), **마지막 확인은 기록 `CheckedAt` 을 바로 읽지 말고
-  `episode_history.with_check(기록, 표지)` 로** 읽습니다 — 바로 읽으면 바뀌지 않던 작품의 최근 날이 '모름'이 됩니다.
+  기록은 바뀐 밤에만 쓰고 나머지 밤의 확인 시각은 `readerboard-episode-checks`(확인 시각 테이블)에 남으므로(2026-12-09), **마지막 확인은 기록 `CheckedAt` 을 바로 읽지 말고
+  `episode_history.with_check(기록, 확인 시각)` 로** 읽습니다 — 바로 읽으면 바뀌지 않던 작품의 최근 날이 '모름'이 됩니다.
 - **원본 HTML은 스크립트째로 남깁니다.** `<script>`를 빼면 용량이 반이 되지만(91→42KB)
   "여기엔 값어치가 없다"를 미리 굳히는 것이라 ELT의 취지에 어긋납니다. 대신 비밀값만
   치환합니다. 압축은 **반드시 묶어서 zstd** — gzip은 윈도 32KB라 묶어도 이득이 0입니다.
@@ -114,7 +114,7 @@ python scripts/backfill_ranking_snapshots.py --dry-run
   `contests/2025/contest_id_collector/`). 다른 곳에 `package/`를 만들면 `.gitignore`에도 추가하세요.
 - **시크릿 금지**: `webapp/**/.env`, 백엔드 award ID 등은 커밋 금지. 예시는 `.env.example`로.
 - `WORKLOG.md`, `todo.md`, `bugfix.md`는 gitignore된 **개인 스크래치**입니다. 공유할 결정은 스크래치가 아니라 [docs/DECISIONS.md](docs/DECISIONS.md)에 남기세요.
-- 백엔드 `main.py` 변경 시 Lambda 재배포가 필요합니다(자동 배포 없음). 배포는 보통 사용자가 직접 합니다 — 코드만 정리하고 별도 안내하세요.
+- **main 에 머지하면 CI 가 data · app · 웹을 배포합니다**(DECISIONS 2026-12-09 「머지하면 CI 가 배포한다」, 절차는 OPERATIONS 「머지 = 배포」). 수집 시간(KST 20:45~21:20 · 23:45~01:00)에 머지하면 배포가 끝날 때까지 기다리고, data 스택에 교체 · 삭제가 있으면 배포하지 않고 멈춥니다(사람이 확인). 로컬 `make apply` 는 비상용입니다(사용자 승인).
 - 백엔드 배포 패키지에는 `api/` 아래 모듈이 **전부** 들어가야 합니다(`main.py`가 `analysis_report`를 import). 운영 zip 을 묶는 `infra/scripts/build.py`(`web-api`)는 `api/*.py`만 담으므로, `api/` 아래에 하위 폴더를 만들면 그것도 바꾸세요.
 - `raw_store.py`는 `crawler/`·`contests/2025/contest_detail_parser/`·`contests/2026/contest_detail_parser/`에 **같은 파일이 복사**돼 있습니다(zip 이 따로 묶임). 2026 파서의 `extract.py`도 크롤러 추출 규칙(배지·연재 상태·인생픽·잔류율)의 복사본입니다. 한쪽을 고치면 다른 쪽도 맞추세요.
   `episode_history.py`(연재 기록 해석·병합)도 `crawler/`(원본)·`contests/2026/contest_detail_parser/`·`webapp/backend/api/` 사본입니다 — `bash scripts/check_copies.sh`.
@@ -140,9 +140,9 @@ python scripts/backfill_ranking_snapshots.py --dry-run
   → CI 가 테스트를 먼저 돌리고, **통과한 커밋만** Orca 리뷰 봇(목적별: 버그 · 규칙 · 보안)이 리뷰해 결과를 PR 댓글로 남기며 같은 결과를 봇의 Orca Home 채팅에서도 전함
   (Orca `github.ci_passed` — 첫 리뷰도 다시 보기도 같음. 구현 세션은 푸시 뒤 `~/.orca/bots/relay-review-results wait <owner/repo#번호>` 를 백그라운드로 돌려 CI 실패나 리뷰 결과를 받음)
   → 지적마다 고쳐서 푸시하거나 근거를 달아 PR 댓글로 답함. 새 커밋이 오면 테스트부터 CI 전체가 다시 돌고, 통과하면 봇 세 개가 모두 다시 봄(지적이 없던 봇도)
-  → 봇 세 개의 결과가 모두 달렸고 지적이 모두 처리됐으며(다시 보기에서 새 지적 없음) CI 가 통과하면 에이전트가 머지합니다(2026-12-07 사용자 위임, 배포는 사용자):
+  → 봇 세 개의 결과가 모두 달렸고 지적이 모두 처리됐으며(다시 보기에서 새 지적 없음) CI 가 통과하면 에이전트가 머지합니다(2026-12-07 사용자 위임 — 머지가 곧 배포, 2026-12-09):
   main 보다 뒤처졌을 때만 `git rebase main` → `git push --force-with-lease`, 그다음 `gh pr merge --merge --delete-branch`
-  → `git switch main && git pull --ff-only`.
+  → `git switch main && git pull --ff-only` → 그 main 실행의 deploy 잡을 `gh run watch` 로 끝까지 보고 결과를 사용자에게 알립니다.
 - **PR 본문은 맨 위의 요약과, 그 아래 접어 둔 작업 기록으로 씁니다.** 요약은 사람이 이 PR 의 목적과 무엇을 어떻게 왜 바꿨는지 알려고 먼저 읽고,
   작업 기록은 나중에 사람이나 에이전트가 찾아 읽습니다. 둘을 합쳐 diff 와 PR 만 보고도 무엇을 왜 바꿨는지 알 수 있게 씁니다. 제목은 한 줄 요약.
   - **요약**(1,000자 안팎, 소제목 없이): 첫 문단에 이 PR 이 무엇인지 한두 문장. 여러 PR 로 이어지는 작업이면 흐름 그림 하나(코드 블록, 위에서 아래로 한 줄에 한 단계).
@@ -153,7 +153,7 @@ python scripts/backfill_ranking_snapshots.py --dry-run
     ① 첫 문단에 무엇을 왜 + 어디서 나온 일인지(전수 조사 · 사용자 요청 · 장애 날짜 등)
     ② `## 바꾼 것` — 항목마다 `###` 제목 아래 문제(재현할 수 있게 입력과 결과) · 원인(파일 · 함수) · 고친 방법과 그렇게 한 이유,
     일부러 손대지 않은 것(기능 추가면 필요한 이유와 방법) ③ `## 확인한 내용` — 실행한 명령과 결과, 실측 수치
-    ④ `## 영향` — 머지 뒤 배포할 곳(웹 · 백엔드 Lambda · 파이프라인), 데이터 변경 여부, 관련 DECISIONS 항목.
+    ④ `## 영향` — 머지하면 CD 가 배포하는 곳(웹 · 백엔드 Lambda · 파이프라인), 데이터 변경 여부, 관련 DECISIONS 항목.
     검색에 걸리도록 함수 · 엔드포인트 · 테이블 항목 이름과 작품 번호 · 날짜 같은 고유값을 그대로 적습니다.
   - 되돌리는 방법은 적지 않습니다(어느 PR 이든 revert 후 재배포로 같음). 자연스러운 한국어로 — 영어 PR 양식의 'Why · Test' 같은 제목을 옮기지 않습니다.
     일반 PR 양식(Summary · Changes · Testing)도 따르지 않습니다 — 그 절들은 작업 기록의 ①~④와 겹칩니다(DECISIONS 2026-12-09).
@@ -163,8 +163,6 @@ python scripts/backfill_ranking_snapshots.py --dry-run
   봇 리뷰와 머지 직전에 함께 봅니다(plan 전용 봇은 두지 않음 — 봇 셋이 PR 댓글을 읽음, DECISIONS 2026-12-08). 어긋나면 머지하지 않고 사용자에게 알립니다.
   같은 지적이 되풀이되거나 리뷰가 놓친 것이 있으면, 봇이 무엇을 못 봤는지 따져 이 파일 · DECISIONS.md 에 반영합니다. 필수 검사 · 승인 같은 강제 게이트는 두지 않습니다. 리뷰는 첫 리뷰를 포함해 3회까지입니다 — 세 번째에도 고칠 지적이 나오면 더 푸시하지 않고 사용자에게 알립니다. 리뷰는 이 PC 의 Orca 가
   켜져 있을 때만 돌므로, 머지 전에 봇 세 개의 결과 댓글이 모두 달렸는지 봅니다.
-- 머지 커밋은 GitHub 에서 생기므로 **배포 태그는 머지 뒤 main 의 머지 커밋에** 겁니다.
-- **배포에는 태그**(`crawler-v1.6.1` · `contest2026-v1.0.0` 처럼 컴포넌트-버전)를 겁니다. ECR 은 비용 때문에 최신 이미지만 남기므로
-  롤백은 태그에서 다시 빌드하는 것입니다. 2026 공모전은 zip·이미지를 `deploy.sh code` 가 한꺼번에 올리므로 스택 하나에 태그 하나이고,
-  배포한 버전(`git describe`)이 이미지 태그와 Lambda 설명에 남습니다 — 태그를 먼저 걸고 배포하면 설명에 깔끔한 버전이 찍힙니다.
+- **main 에는 규칙 집합이 걸려 있습니다**(강제 푸시 · 삭제 금지 · PR 필수, 승인 0명 — DECISIONS 2026-12-10). 급한 수정도 PR 로 올립니다.
+- **배포 태그는 없습니다.** main 이 곧 배포 상태이고 롤백은 revert PR 입니다(DECISIONS 2026-12-09 「머지하면 CI 가 배포한다」).
 - 커밋 메시지는 한국어 한 줄 요약 + 본문에 "왜". 커밋 · 푸시 · PR 생성은 사용자가 요청할 때만. 머지는 위 조건을 채우면 에이전트가 합니다.

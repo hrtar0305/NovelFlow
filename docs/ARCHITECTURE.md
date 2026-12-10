@@ -209,7 +209,7 @@ EventBridge Scheduler (매일 00:00 KST)             ← 11:30·23:30 수집기 
 | 항목 | 키 | 주요 속성 |
 |---|---|---|
 | 작품별 회차 목록 | `NovelId` | Episodes(회차 → [목록 날짜, …]), CheckedAt(마지막으로 바뀐 확인) |
-| 확인 표지(`readerboard-episode-checks`) | `NovelId` | CheckedAt(바뀌지 않은 밤의 마지막 확인) |
+| 확인 시각(`readerboard-episode-checks`) | `NovelId` | CheckedAt(바뀌지 않은 밤의 마지막 확인) |
 
 ### `NovelRanks` 의 특수 항목
 

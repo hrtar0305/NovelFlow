@@ -18,28 +18,41 @@
 
 ---
 
-## 2026-12-09 — 연재 기록은 바뀐 밤에만 쓰고, 바뀌지 않은 확인은 작품별 확인 표지에 남긴다
+## 2026-12-10 — main 에 규칙 집합을 건다(강제 푸시 · 삭제 금지 · PR 필수)
+**결정(사용자 — "셋 다 걸어"):** GitHub 규칙 집합 `main`(기본 브랜치 대상, 우회 없음)으로 main 의 강제 푸시와 삭제를 막고,
+PR 을 거치지 않은 푸시를 막는다(PR 필수, 승인 0명). 필수 상태 검사 · 승인은 걸지 않고, 일직선 이력도 강제하지 않는다.
+**이유:** 2026-12-09 「머지하면 CI 가 배포한다」 뒤로 main 에 올라간 것은 곧 운영 배포다. 실수로 한 직접 푸시나 강제 푸시가 CI · 리뷰 없이
+배포되거나 배포된 이력을 덮어쓰는 길만 막는다. 「main 에 직접 커밋하지 않는다」는 원래 규칙을 설정으로 굳힌 것이다.
+리뷰 결과 · CI 를 머지 조건으로 강제하지 않는 2026-12-06 결정은 그대로다 — 승인 0명이라 1인 저장소에서도 머지가 막히지 않는다.
+일직선 이력을 켜면 머지 커밋(semi-linear)이 막힌다.
+**영향:** 급한 수정도 PR 로 올린다(머지는 `gh pr merge` 그대로). main 에 직접 푸시하는 자동화를 만들지 않는다 — 배포 잡도 푸시하지 않는다.
+규칙을 끄거나 바꾸려면 저장소 설정의 Rules 에서 한다.
+**상태:** 유효
+
+## 2026-12-09 — 연재 기록은 바뀐 밤에만 쓰고, 바뀌지 않은 확인은 작품별 확인 시각 테이블에 남긴다
 
 **결정(사용자 — 2026-12-06 「제외」였던 항목을 "시도해보고 결과 감시"):** `episode_history.update_record` 는 회차 · 사라짐 · `Complete` · `OldestDate` 가
 바뀌었거나 처음 보는 예약 회차(번호 · 제목 · 공개 시각)가 있을 때만 기록을 통째로 쓴다(`changed`). 아니면 새 테이블 `readerboard-episode-checks` 에
-`{NovelId, CheckedAt}`(1 WRU)만 쓰고, 표지를 못 쓰면(권한 · 테이블 없음) 예전처럼 기록을 쓴다. 데일리(`_update_history`)와 2026 공모전(`history_dmap_batch`)이
-같은 함수를 지난다. `/api/uploads` 의 마지막 확인 = 기록과 표지의 `CheckedAt` 중 늦은 것(`episode_history.with_check`), 표지를 못 읽으면 기록만으로 그린다.
+`{NovelId, CheckedAt}`(1 WRU)만 쓰고, 확인 시각을 못 쓰면(권한 · 테이블 없음) 예전처럼 기록을 쓴다. 데일리(`_update_history`)와 2026 공모전(`history_dmap_batch`)이
+같은 함수를 지난다. `/api/uploads` 의 마지막 확인 = 기록과 확인 시각 테이블의 `CheckedAt` 중 늦은 것(`episode_history.with_check`), 확인 시각을 못 읽으면 기록만으로 그린다.
 
 **이유:** 기록 쓰기는 항목 크기만큼 과금된다(`CheckedAt` 만 고치는 UpdateItem 도 같다). 공모전은 하루 4,855건을 다시 쓰는데 바뀐 것은 264건이다(2026-12-06 실측).
 '쉰 날(0)'과 '모름(?)'을 가르는 것은 작품별 마지막 확인 시각 하나라서(`day_counts` 의 `known_until` · 확인한 날 규칙), 그 값만 옮기면 화면이 같다
-(`test_episode_history.Marked.test_check_mark_gives_same_days_as_rewritten_record` — 매일 다시 쓴 기록과 '첫 기록 + 마지막 표지'의 `day_counts` 가 같다).
-- 같은 기록 테이블에 표지를 섞지 않는다 — 연재 기록 설계 3.1, `scripts/report_episode_events.py` 가 기록 테이블을 스캔해 센다.
+(`test_episode_history.Marked.test_check_mark_gives_same_days_as_rewritten_record` — 매일 다시 쓴 기록과 '첫 기록 + 마지막 확인 시각'의 `day_counts` 가 같다).
+- 같은 기록 테이블에 확인 시각 항목을 섞지 않는다 — 연재 기록 설계 3.1, `scripts/report_episode_events.py` 가 기록 테이블을 스캔해 센다.
 - 날짜별 번호 목록(하루 약 40KB 항목 하나)은 쓰기가 더 싸지만, 순위 밖으로 빠진 작품의 마지막 확인일을 찾으려면 날짜를 거슬러 여러 항목을 읽어야 하고
   묶음 · 작품별 Lambda 를 한 항목에 모으는 단계가 필요해 뺐다(차이 월 $0.1 이하).
 - 절감은 월 약 $0.09~0.16 으로 본다(공모전 기록 평균 1.9 WRU → 1, 데일리는 바뀌는 비율에 달림). 감시: 공모전 `History batch complete.` 의 `history.written` · `unchanged`,
   데일리 `Updated episode history.` 의 `written`, 두 테이블의 `ConsumedWriteCapacityUnits`(배포 전후 7일).
 
 **영향:**
-- 기록의 `CheckedAt` · `CheckedCount` 는 이제 '마지막으로 바뀐 확인'이다. **마지막 확인을 읽는 코드는 `with_check` 를 지난다.** 표지 테이블이나 백엔드의 표지 읽기를 빼면
-  바뀌지 않던 작품의 최근 날이 '모름'이 된다 — 파이프라인을 되돌려도 백엔드 읽기는 남긴다(되돌릴 때 표지가 더 늦은 작품은 기록에 `CheckedAt` 을 옮겨 써야 한다).
+- 기록의 `CheckedAt` · `CheckedCount` 는 이제 '마지막으로 바뀐 확인'이다. **마지막 확인을 읽는 코드는 `with_check` 를 지난다.** 확인 시각 테이블이나 백엔드의 확인 시각 읽기를 빼면
+  바뀌지 않던 작품의 최근 날이 '모름'이 된다 — 파이프라인을 되돌려도 백엔드 읽기는 남긴다(되돌릴 때 확인 시각이 기록보다 늦은 작품은 기록에 `CheckedAt` 을 옮겨 써야 한다).
 - `Scheduled` 는 같은 예약 회차를 다시 본 밤에는 더하지 않는다(`report_episode_events.py` 의 예약 관찰 수가 준다).
-- 쓰는 쪽은 표지를 읽지 않아 `collect` 가 기록의 `CheckedAt` 까지 거슬러 받는다. 그 사이엔 회차가 없어 받는 범위는 같고, 회차가 쪽 경계에 걸린 드문 경우에만 한 쪽을 더 받는다.
+- 쓰는 쪽은 확인 시각 테이블을 읽지 않아 `collect` 가 기록의 `CheckedAt` 까지 거슬러 받는다. 그 사이엔 회차가 없어 받는 범위는 같고, 회차가 쪽 경계에 걸린 드문 경우에만 한 쪽을 더 받는다.
 - 배포 순서는 상관없다: 테이블이 없으면 파이프라인은 기록을 쓰고(예전과 같음), 백엔드는 기록만으로 그린다.
+
+- 용어: PR #32 · 코드 주석의 '확인 표지'와 같은 것이다. 작품 표지 이미지와 헷갈려 문서에서는 '확인 시각'으로 부른다(2026-12-10).
 
 **상태:** 유효
 
@@ -52,6 +65,37 @@
 접은 내용도 본문이라 GitHub 검색과 `gh pr view` 에 그대로 나온다. 일반 PR 양식(Summary · Changes · Testing)은 작업 기록의 절과 겹치고
 영어 양식을 옮긴 소제목을 다시 들여오므로 따르지 않는다.
 **영향:** 요약에 세부를 몰아넣거나 작업 기록을 접지 않으면 이 결정 이전으로 돌아간다. 작업 기록에서 고유값을 빼면 검색으로 PR 을 찾지 못한다.
+**상태:** 유효
+
+## 2026-12-09 — 머지하면 CI 가 배포한다(흐름 B → 머지 자동 배포)
+
+**결정:** main 에 머지(push)하면 `.github/workflows/ci.yml` 이 테스트 뒤 두 잡으로 배포한다.
+`build` 잡(AWS 자격 증명 · `id-token` · environment 없음)이 `build.py zips` 와 프론트 빌드를 하고 아티팩트(1일)로 넘기면,
+`deploy` 잡(environment `production` — 배포 브랜치 main 하나, 역할 `readerboard-ci-apply`)이 수집 시간 대기 → data → app → web 순으로 올린다.
+- 수집 시간(KST 20:45~21:20 · 23:45~01:00)에 시작하면 끝날 때까지 기다린다(`infra/scripts/deploy_gate.py`). 자격 증명은 대기 뒤에 받는다(1시간 만료).
+- data 스택에 교체 · 삭제가 하나라도 있으면 apply 하지 않고 실패한다(`plan_summary.py --fail-on-replace-delete`) — 사람이 확인해 로컬에서 한다.
+  app 의 교체는 막지 않는다(함수 교체가 평소 배포에 있고, 중요한 리소스는 `prevent_destroy`).
+- 웹은 받은 `dist` 를 올리고 CloudFront 의 `/index.html` 만 무효화한다.
+- main 실행은 취소하지 않고(`cancel-in-progress` 는 PR 에서만), 배포는 하나씩(`deploy-production`) 돈다. 배포 태그는 없앤다 — main 이 곧 배포 상태이고 롤백은 revert PR 이다.
+
+**이유:** 사용자(2026-12-09): "CD도 하는 걸로 하자. 어차피 내가 직접 하진 않을거거든." 2026-12-08 이 C(자동 apply)를 뺀 두 이유를 이렇게 풀었다 —
+GitHub 쓰기 권한은 main 전용 역할과 권한 경계 `readerboard-boundary`(`Allow *` 에서 IAM · Organizations · 계정, `kei-health*`, 데이터 파괴, 상태 버킷 설정을 뺀 것.
+역할 생성 · 인라인 정책 쓰기는 이 경계가 달린 역할에만)로 상한을 두고, 수집 시간 머지는 대기 게이트로 막는다.
+- **배포 역할의 거부 문은 겹 방어이지 벽이 아니다.** 배포 역할은 함수 코드와 역할 정책을 바꿀 수 있어 다음 예약 실행 때 데이터를 읽어 갈 수 있고,
+  다른 계정을 믿는 역할을 만드는 것도 IAM 조건으로 막지 못한다(신뢰 정책 내용을 보는 조건 키가 없음). 그런데 main 에 머지할 수 있으면 같은 일을 코드로 할 수 있다.
+  그래서 벽은 ① main 에 머지할 수 있는 사람(사용자 · 에이전트)과 ② 외부 패키지(pip · npm)의 설치 · 빌드 스크립트가 배포 자격 증명 옆에서 돌지 않는 것이다.
+  ②가 `build` 잡을 따로 둔 이유다 — 같은 잡에서 순서만 앞당기면 `$GITHUB_ENV` · `$GITHUB_PATH` 를 고쳐 뒤 단계에 끼어들 수 있다.
+- **무효화를 `/index.html` 로 좁힌 이유:** `/*` 는 같은 배포에 캐시된 `/api/*` 응답까지 비워 API Gateway 호출(월 10,000건 한도)이 머지마다 는다.
+  화면 주소는 CloudFront 함수(`infra/app/spa-rewrite.js`)가 캐시 조회 전에 `/index.html` 로 바꾸고 `assets/*` 는 내용 해시 이름이라 하나로 충분하다.
+- 저장소가 공개라 Actions 로그도 공개다 — init · plan · apply 출력은 파일로만 보내고, 화면에는 값 없는 요약과 실패 때 `Error:` 줄만 낸다(PR plan 댓글과 같은 규칙).
+
+**영향:**
+- 콘솔 · 로컬에서 바꾼 것은 다음 머지의 배포가 되돌린다. 로컬 `make apply` 는 비상용이다(CD 가 고장 나 고치는 PR 로도 안 될 때, 사용자 승인).
+- 머지한 세션이 그 main 실행의 deploy 잡을 `gh run watch` 로 끝까지 보고 결과를 사용자에게 알린다. 실패 대응 · 잠금 풀기는 OPERATIONS 「머지 = 배포」.
+- 프론트 빌드 값은 저장소 변수 `VITE_API_BASE_URL` · `VITE_ALGOLIA_APP_ID` 와 저장소 비밀 `VITE_ALGOLIA_SEARCH_API_KEY`(공개값이지만 단계 머리 `env:` 에서 가리려고 비밀)다.
+- deploy 잡에서 pip · npm 을 부르지 않는다. 새 단계를 넣을 때도 외부 패키지 코드는 `build` 잡에 둔다. `set -x` 금지.
+- 설계: `docs/superpowers/specs/2026-12-09-readerboard-zip-cd-design.md` 2절, 계획: `docs/superpowers/plans/2026-12-09-readerboard-zip-cd.md` B1 · B2.
+
 **상태:** 유효
 
 ## 2026-12-09 — 모든 Lambda 는 zip 으로 묶는다(Docker 를 다시 쓸 기준)
@@ -177,7 +221,7 @@
   형식(필드 · 타입 · 개수)과, 값이 바뀔 수 없는 것(고정한 지난 날짜의 웹 API 응답 sha256)만 같아야 한다. 기준값은 2026-12-08 운영에서 떴다(`docs/superpowers/specs/e2e-baseline/`).
 - 설계: `docs/superpowers/specs/2026-12-08-readerboard-terraform-design.md`, 계획: `docs/superpowers/plans/2026-12-08-readerboard-terraform.md`.
 
-**상태:** 일부 대체됨 (→ 2026-12-09 「WAF `novelflow-web-plan` 의 설명은 바꾸지 않는다(태그만)」: 사용자가 정한 것 ① 의 WAF 설명)
+**상태:** 일부 대체됨 (→ 2026-12-09 「WAF `novelflow-web-plan` 의 설명은 바꾸지 않는다(태그만)」: 사용자가 정한 것 ① 의 WAF 설명; → 2026-12-09 「머지하면 CI 가 배포한다」: 배포 흐름 B → 머지 자동 배포)
 
 ## 2026-08-25 — 포트폴리오 기간 동안 성인작을 목록에서 아예 제외 (차단 목록)
 

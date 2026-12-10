@@ -1,6 +1,10 @@
+import contextlib
+import io
+import json
 import unittest
+from unittest import mock
 
-from plan_summary import summarize
+from plan_summary import main, summarize
 
 
 def rc(addr, actions, importing=False, mode="managed", secret="SECRET-VALUE"):
@@ -57,6 +61,27 @@ class SummarizeTest(unittest.TestCase):
         out = summarize(plan, "data")
         self.assertIn("<acct>", out)
         self.assertNotIn("123456789012", out)
+
+
+class MainTest(unittest.TestCase):
+    def run_main(self, plan, argv):
+        out = io.StringIO()
+        with mock.patch("sys.stdin", io.StringIO(json.dumps(plan))), contextlib.redirect_stdout(out):
+            code = main(argv)
+        return code, out.getvalue()
+
+    def test_fail_flag_exits_3_on_replace(self):
+        plan = {"resource_changes": [rc("a.r", ["delete", "create"])]}
+        code, out = self.run_main(plan, ["data", "--fail-on-replace-delete"])
+        self.assertEqual(code, 3)
+        self.assertIn("교체 1", out)                      # 요약은 그대로 낸다
+        self.assertEqual(self.run_main(plan, ["data"])[0], 0)
+
+    def test_fail_flag_zero_without_risky(self):
+        plan = {"resource_changes": [rc("a.x", ["update"]), rc("a.y", ["create"])]}
+        code, out = self.run_main(plan, ["data", "--fail-on-replace-delete"])
+        self.assertEqual(code, 0)
+        self.assertTrue(out.startswith("<!-- tf-plan:data -->"))
 
 
 if __name__ == "__main__":
