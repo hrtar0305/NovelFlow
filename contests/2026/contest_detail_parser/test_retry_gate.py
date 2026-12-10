@@ -245,16 +245,51 @@ class RawChunks(unittest.TestCase):
 
 
 class Gate(unittest.TestCase):
-    def consolidate(self, items, expected, gone=()):
+    def consolidate(self, items, expected, gone=(), errors=None):
         store = {f'runs/{DATE}/e/expected.json': expected,
-                 f'runs/{DATE}/e/collected.json': {'items': items, 'errors': {}, 'raw_failed': 0, 'children_failed': 0},
+                 f'runs/{DATE}/e/collected.json': {'items': items, 'errors': errors or {}, 'raw_failed': 0, 'children_failed': 0},
                  'state/gone_ids.json': list(gone)}
         written = {}
         with mock.patch.object(C, '_run_prefix', return_value=f'runs/{DATE}/e'), \
              mock.patch.object(C, '_get_json', side_effect=lambda k, d=None: store.get(k, d)), \
              mock.patch.object(C, '_put_json', side_effect=lambda k, o: written.__setitem__(k, o)), \
-             mock.patch.object(C.boto3, 'resource'), mock.patch.object(C, '_process_and_upload_data'):
+             mock.patch.object(C.boto3, 'resource') as res, mock.patch.object(C, '_process_and_upload_data'):
+            self.table = res.return_value.Table.return_value
             return C.handler_dmap({'execution_id': 'e', 'date': DATE}, None), written
+
+    def test_late_note_goes_to_the_dates_item(self):
+        # 늦게 받은 작품이 1% 이상이면 화면 안내를 날짜 목록 항목의 late 맵에 싣는다 — 새 특수 항목을 만들지 않는다(2026-12-11).
+        ids = [str(i) for i in range(100)]
+        items = [{**real(k), 'CrawledAt': '2026-10-08T15:05:00+00:00'} for k in ids[:97]] + \
+                [{**real(k), 'CrawledAt': '2026-10-08T15:41:00+00:00'} for k in ids[97:]]
+        errors = {'97': [{'round': 0, 'error': 'TimeBudget'}], '98': [{'round': 0, 'error': 'ReadTimeout: x'}],
+                  '99': [{'round': 0, 'error': 'batch_failed'}]}
+        out, written = self.consolidate(items, ids, errors=errors)
+        last = self.table.update_item.call_args_list[-1].kwargs
+        self.assertEqual((last['UpdateExpression'], last['ExpressionAttributeNames'], last['ExpressionAttributeValues']),
+                         ('SET late.#d = :n', {'#d': DATE}, {':n': {'cause': 'novelpia', 'count': 3}}))
+        self.assertEqual(written[f'failures/{DATE}.json']['late_note'], {'cause': 'novelpia', 'count': 3})
+        self.assertTrue(any('다음 날 안내' in l for l in out['notice']['lines']))
+
+    def test_reprocess_leaves_the_midnight_note(self):
+        # 원본 재계산은 작품별 오류가 없어 원인을 가릴 수 없다 — 자정 수집이 남긴 안내를 그대로 둔다(리뷰 #37)
+        ids = [str(i) for i in range(100)]
+        items = [{**real(k), 'CrawledAt': '2026-10-08T15:41:00+00:00'} for k in ids]
+        store = {f'runs/{DATE}/e/expected.json': ids,
+                 f'runs/{DATE}/e/collected.json': {'items': items, 'errors': {}, 'raw_failed': 0, 'children_failed': 0}}
+        with mock.patch.object(C, '_run_prefix', return_value=f'runs/{DATE}/e'), \
+             mock.patch.object(C, '_get_json', side_effect=lambda k, d=None: store.get(k, d)), \
+             mock.patch.object(C, '_put_json'), mock.patch.object(C, '_rows_for_date', return_value={}), \
+             mock.patch.object(C.boto3, 'resource') as res, mock.patch.object(C, '_process_and_upload_data'):
+            C.handler_dmap({'execution_id': 'e', 'date': DATE, 'reprocess': True}, None)
+        res.return_value.Table.return_value.update_item.assert_not_called()
+
+    def test_on_time_day_clears_a_stale_note(self):
+        # 다시 적재해 늦은 작품이 기준 밑이면 예전 안내를 지운다
+        ids = [str(i) for i in range(100)]
+        self.consolidate([{**real(k), 'CrawledAt': '2026-10-08T15:05:00+00:00'} for k in ids], ids)
+        self.assertEqual(self.table.update_item.call_args_list[-1].kwargs['UpdateExpression'], 'REMOVE late.#d')
+
 
     def test_unreadable_pages_count_toward_the_limit(self):
         # 예전엔 FetchFailed 만 세서, 셀렉터가 깨져 전부 ParsingFailed 인 날이 그대로 적재됐다.
@@ -322,3 +357,21 @@ class Gate(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class LateNote(unittest.TestCase):
+    """화면 안내의 기준(1%)과 원인(노벨피아 서버 · 수집 시스템, 다수결)."""
+    def note(self, late, errors=None, prev=(), expected=1000):
+        return C._late_note({'late_items': late, 'expected': expected, 'previous_errors': list(prev)}, errors or {})
+
+    def test_below_one_percent_is_quiet(self):
+        self.assertIsNone(self.note([str(i) for i in range(9)]))
+        self.assertEqual(self.note([str(i) for i in range(10)], {str(i): [{'error': 'TimeBudget'}] for i in range(10)})['count'], 10)
+
+    def test_cause_is_the_majority_of_first_errors(self):
+        late = [str(i) for i in range(10)]
+        mostly_ours = {k: [{'error': 'batch_failed'}] for k in late[:6]} | {k: [{'error': 'UnusableResponse: empty'}] for k in late[6:]}
+        self.assertEqual(self.note(late, mostly_ours)['cause'], 'system')
+        # 자동 재실행이면 작품별 오류가 없다 — 첫 시도의 오류로 본다
+        self.assertEqual(self.note(late, prev=['States.TaskFailed: ReadTimeout ...'])['cause'], 'novelpia')
+        self.assertEqual(self.note(late, prev=['Lambda.Unknown: out of memory'])['cause'], 'system')

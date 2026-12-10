@@ -25,7 +25,7 @@ import {
   type ContestNovel, type ContestSort, type ContestSortKey,
 } from '../utils/contestNovels';
 import { formatInt, formatRatio } from '../utils/format';
-import { LATEST_CONTEST_YEAR, contestConfig, deltaSpan } from '../utils/contest';
+import { LATEST_CONTEST_YEAR, contestConfig, deltaSpan, type ContestLate } from '../utils/contest';
 
 /**
  * 공모전 작품 랭킹(2026-09-30 개편) — 일간 랭킹과 같은 문법(필터 서랍, 10열 표, 제목 칸 안 표지,
@@ -81,7 +81,7 @@ export default function ContestPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   // 날짜 목록은 받은 연도와 함께 둔다 — 연도를 바꾼 첫 렌더에 이전 연도 날짜로 리다이렉트하지 않게(같은 라우트라 다시 마운트되지 않는다).
-  const [datesOf, setDatesOf] = useState<{ year: string; set: Set<string> }>({ year: '', set: new Set() });
+  const [datesOf, setDatesOf] = useState<{ year: string; set: Set<string>; late: ContestLate }>({ year: '', set: new Set(), late: {} });
   const dates = useMemo(() => (datesOf.year === year ? datesOf.set : new Set<string>()), [datesOf, year]);
   // 직전 수집일이 전날이 아니면(수집이 빠진 날 다음 날) 그날 일간 값은 여러 날치다 — '일간'이라고만 쓰지 않는다(2026-10-27).
   const multi = useMemo(() => {
@@ -127,7 +127,7 @@ export default function ContestPage() {
     setError(null);
     setShowcase([]);
     getContestAvailableDates(y)
-      .then(r => { if (!cancelled) setDatesOf({ year, set: new Set<string>(r.data.available_dates || []) }); })
+      .then(r => { if (!cancelled) setDatesOf({ year, set: new Set<string>(r.data.available_dates || []), late: r.data.late || {} }); })
       .catch(() => { if (!cancelled) { setError('수집일 목록을 불러오지 못했습니다.'); setLoading(false); } });
     // 수상작 쇼케이스(2025 — 운영자가 고른 수상작 순서)만 API 로 받는다. 일간 쇼케이스는 표에서 고른다.
     if (contestConfig(year).headline !== 'daily') {
@@ -282,7 +282,7 @@ export default function ContestPage() {
 
   return (
     <div className="page-shell contest-page novel-rankings-page">
-      <ContestHeader year={year} date={dateParam ?? null} availableDates={dates} view="novels"
+      <ContestHeader year={year} date={dateParam ?? null} availableDates={dates} late={datesOf.year === year ? datesOf.late : undefined} view="novels"
         onDateChange={d => navigate(`/contests/${year}/${d}`)} onYearChange={y => navigate(`/contests/${y}`)}
         // 순위 기준은 해마다 다르다(2026 일간 조회 증가 · 2025 누적 조회) — 두 해를 오가면 헷갈려 머리 한 줄 앞에 둔다(2026-12-06).
         meta={<>{[cfg.schedule, daily ? '순위는 전날보다 늘어난 조회순' : '순위는 누적 조회순', rows.length ? participantsLabel(rows) : null,

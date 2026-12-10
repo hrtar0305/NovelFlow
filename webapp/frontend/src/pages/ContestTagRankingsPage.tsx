@@ -14,7 +14,7 @@ import Footnotes, { FootnoteRef } from '../components/ui/Footnotes';
 import { SkeletonRows, Stale } from '../components/ui/Loading';
 import { MIN_AVG, buildContestTagRows, type ContestTag, type ContestTagRow, type ContestTagSort, type ContestTagSortKey } from '../utils/contestTags';
 import { formatInt } from '../utils/format';
-import { LATEST_CONTEST_YEAR, contestConfig } from '../utils/contest';
+import { LATEST_CONTEST_YEAR, contestConfig, type ContestLate } from '../utils/contest';
 
 /**
  * 공모전 태그 랭킹(2026-09-30 개편). 연도마다 대표 순위를 따른다.
@@ -47,13 +47,14 @@ function DailyContestTags() {
   // 기본 보기라 처음부터 받는 중 — 수집일 목록이 오기 전에 '데이터 없음'이 먼저 보이지 않게.
   const [entryState, setEntryState] = useState<{ loading: boolean; error: string | null }>({ loading: true, error: null });
   const [dates, setDates] = useState<Set<string>>(new Set());
+  const [late, setLate] = useState<ContestLate>({});
   const [tags, setTags] = useState<DailyTag[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     getContestAvailableDates(parseInt(year, 10))
-      .then(r => setDates(new Set<string>(r.data.available_dates || [])))
+      .then(r => { setDates(new Set<string>(r.data.available_dates || [])); setLate(r.data.late || {}); })
       .catch(() => {
         const msg = '수집일 목록을 불러오지 못했습니다.';
         setError(msg); setLoading(false); setEntryState({ loading: false, error: msg });   // 두 보기 모두에 알린다
@@ -98,7 +99,7 @@ function DailyContestTags() {
 
   return (
     <div className="page-shell contest-tags-page">
-      <ContestHeader year={year} date={dateParam ?? null} availableDates={dates} view="tags"
+      <ContestHeader year={year} date={dateParam ?? null} availableDates={dates} late={late} view="tags"
         onDateChange={d => navigate(`/contests/${year}/tags/rankings/${d}`)}
         onYearChange={y => navigate(`/contests/${y}/tags/rankings`)}
         meta={all ? `${cfg.schedule} · 참여작${entrants ? ` ${formatInt(entrants)}편` : ''}에 달린 태그` : `${cfg.schedule} · ${populationLabel(tags[0])}에 달린 태그`} />

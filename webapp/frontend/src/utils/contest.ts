@@ -70,6 +70,25 @@ export function deltaSpan(date: string, dates: Iterable<string>): { prev: string
   return prev == null ? null : { prev, days: Math.round((Date.parse(date) - Date.parse(prev)) / 86_400_000) };
 }
 
+/** 수집이 늦은 날의 안내(적재가 `CONTEST_AVAILABLE_DATES.late` 에 남김) — 날짜 → 원인(novelpia · system) · 늦게 받은 작품 수. */
+export type ContestLate = Record<string, { cause: string; count: number }>;
+const LATE_CAUSE: Record<string, string> = { novelpia: '노벨피아 서버', system: '수집 시스템' };
+
+/**
+ * 그 날짜 화면의 '값에 오차가 있을 수 있음' 안내(2026-12-11). 늦게 받은 값은 그날 일간 값을 키우고, 다음 수집일에는 그 값이
+ * 전날 값이 되어 일간 값을 줄인다 — 그래서 그날과 직전 수집일이 늦은 날 둘 다 알린다. 원인은 두 갈래로만 쓴다(사용자 2026-12-11).
+ */
+export function lateNote(date: string | null, dates: Iterable<string>, late: ContestLate): string | null {
+  if (!date) return null;
+  const md = (d: string) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8))}일`;
+  const why = (d: string) => `${LATE_CAUSE[late[d].cause] ?? LATE_CAUSE.system} 문제로 수집이 늦어져, 일부 작품(${late[d].count.toLocaleString('ko-KR')}편)의`;
+  const lines = [];
+  if (late[date]) lines.push(`${md(date)} 값은 ${why(date)} 일간 조회 · 순위가 실제보다 클 수 있습니다.`);
+  const prev = deltaSpan(date, dates)?.prev;
+  if (prev && late[prev]) lines.push(`${md(prev)} 값은 ${why(prev)} 이날 일간 조회 · 순위가 실제보다 작을 수 있습니다.`);
+  return lines.length ? lines.join(' ') : null;
+}
+
 /**
  * 공모전 구간별 표의 값(작품 상세). 증가량은 그 기록 날짜가 든 구간에 넣는다 — 수집이 빠져 여러 날치인 증가량이 구간 경계를 넘으면
  * 뒤 구간에 다 들어간다. 아직 시작하지 않은 구간은 빼고, 마지막 구간은 `last` 에서 끊는다. 순위는 순위가 있는 기록만.

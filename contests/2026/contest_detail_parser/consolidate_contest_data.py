@@ -343,6 +343,32 @@ RETRY_WAITS = [30, 120, 300, 600]            # 라운드별 대기(초). 마지�
 MISSING_RETRY_MINUTES = int(os.environ.get('MISSING_RETRY_MINUTES', '60'))
 MAX_RETRY_ROUNDS = 12
 LATE_ITEM_MINUTES = 30                       # 장부의 '늦게 받은 값' 기준 = 전체 다시 받기 마감(app.REFETCH_GRACE_MINUTES)
+LATE_NOTE_FRACTION = 0.01                    # 늦게 받은 작품이 기대 목록의 1% 이상이면 화면에 그날 · 다음 날 안내(2026-12-11)
+# 늦은 원인을 '노벨피아 서버'로 볼 오류 — 파서가 남기는 requests 예외 이름 · 시간 예산 · 쓸 수 없는 응답. 그 밖(묶음 통째 실패 등)은 '수집 시스템'.
+NOVELPIA_ERRORS = ('TimeBudget', 'UnusableResponse', 'Timeout', 'ConnectionError', 'HTTPError', 'ChunkedEncodingError', 'SSLError')
+
+
+def _late_note(ledger, errors):
+    """화면 안내 {cause: novelpia|system, count} — 늦게 받은 작품이 1% 미만이면 None.
+    원인은 늦게 받은 작품마다 첫 오류(오류가 없으면 — 자동 재실행 — 첫 시도의 오류)로 정하고 다수결. 화면에는 원인을 이 두 갈래로만 쓴다(사용자 2026-12-11)."""
+    late = ledger.get('late_items') or []
+    if not late or len(late) < LATE_NOTE_FRACTION * ledger['expected']:
+        return None
+    prev = ' '.join(str(e) for e in ledger.get('previous_errors') or [])
+    ours = sum(1 for k in late if not any(m in str((errors.get(k) or [{}])[0].get('error') or prev) for m in NOVELPIA_ERRORS))
+    return {'cause': 'system' if ours * 2 > len(late) else 'novelpia', 'count': len(late)}
+
+
+def _store_late_note(table, date, note):
+    """`CONTEST_AVAILABLE_DATES` 항목의 `late` 맵에 그날 안내를 쓴다(없으면 지운다 — 다시 적재하면 새 판정으로 바뀐다).
+    새 특수 항목을 만들지 않으려고 날짜 목록 항목에 싣는다 — 백엔드가 날짜 목록과 함께 내려 준다."""
+    key = {'ID': 'CONTEST_AVAILABLE_DATES', 'Date': 'METADATA'}
+    table.update_item(Key=key, UpdateExpression='SET late = if_not_exists(late, :e)', ExpressionAttributeValues={':e': {}})
+    if note:
+        table.update_item(Key=key, UpdateExpression='SET late.#d = :n', ExpressionAttributeNames={'#d': date},
+                          ExpressionAttributeValues={':n': note})
+    else:
+        table.update_item(Key=key, UpdateExpression='REMOVE late.#d', ExpressionAttributeNames={'#d': date})
 
 
 def _now():
@@ -552,7 +578,7 @@ def _minutes_after_midnight(date, items):
 
 
 def _late_ids(date, items, minutes=LATE_ITEM_MINUTES):
-    """자정 + `minutes` 뒤에 받은 실데이터 번호들 — 빠졌다가 늦게 받은 작품. 화면에 밝힐지는 운영하며 빈도를 보고 정한다(2026-10-27)."""
+    """자정 + `minutes` 뒤에 받은 실데이터 번호들 — 빠졌다가 늦게 받은 작품. 1% 이상이면 화면에 안내한다(`_late_note`, 2026-12-11)."""
     from datetime import datetime, timedelta, timezone
     cut = _midnight_after(date) + timedelta(minutes=minutes)
     out = []
@@ -636,7 +662,8 @@ def _notice(date, ledger, test=False, run=None):
     if late_items:
         warn = True
         lines.append(f"자정 {LATE_ITEM_MINUTES}분 뒤에 받은 작품 **{len(late_items):,}편** — 늦은 만큼 조회수가 더 쌓인 값이라 "
-                     "이날 조회 변화 · 일간 순위가 실제보다 조금 클 수 있습니다.")
+                     "이날 조회 변화 · 일간 순위가 실제보다 조금 클 수 있습니다."
+                     + (" 화면에 이날 · 다음 날 안내를 띄웁니다." if ledger.get('late_note') and not test else ""))
     if ledger['raw_failed']:
         warn = True
         lines.append(f"원본 HTML 저장에 실패한 {ledger['raw_failed']:,}편 — 이 작품들은 나중에 원본으로 다시 계산할 수 없습니다.")
@@ -819,6 +846,13 @@ def handler_dmap(event, context):
         # 원본이 없는 그날 행(자정에 받지 못한 FetchFailed 자리표시 — 원본은 받은 작품만 남는다)은 다시 쓰지 않고 그대로 둔다.
         ledger['untouched_rows'] = sorted(set(prod) - {str(i['ID']) for i in unique})
     _process_and_upload_data(table, execution_id, unique)
+    # 원본 재계산은 자정 수집의 안내를 덮지 않는다 — 작품별 오류 · 첫 시도 오류가 없어 원인이 늘 '수집 시스템'으로 나온다.
+    if not reprocess:
+        ledger['late_note'] = _late_note(ledger, errors)
+        try:
+            _store_late_note(table, date, ledger['late_note'])
+        except Exception as e:  # noqa: BLE001 — 화면 안내라 적재를 막지 않는다(장부의 late_note 로 다시 쓸 수 있다)
+            _log(logging.ERROR, execution_id, f"Could not store late note: {e}")
     _put_json(_ledger_key(date, reprocess), {**ledger, 'written': True})   # 결손이 없어도 남긴다 — 그날 무엇을 했는지의 기록
     if reprocess:
         # gone_ids 는 '지금' 보이지 않는 참가작이다(수집기가 오늘 표시 수와 견준다) — 과거 날짜를 다시 계산하며 덮지 않는다.

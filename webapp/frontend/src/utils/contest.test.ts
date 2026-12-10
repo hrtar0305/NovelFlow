@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deltaSpan, phaseRows } from './contest';
+import { deltaSpan, lateNote, phaseRows } from './contest';
 import { buildMetricPoints, type MetricRow } from './metricSeries';
 
 describe('deltaSpan — 그날 일간 값이 며칠치인가(직전 수집일부터)', () => {
@@ -56,5 +56,26 @@ describe('phaseRows — 공모전 구간별 표', () => {
   });
   it('연재 기록을 받는 중이면 up 은 null', () => {
     expect(phaseRows(points, 'loading', phases, '2026-10-07')[0].up).toBeNull();
+  });
+});
+
+describe('lateNote — 수집이 늦은 날과 그다음 수집일의 안내', () => {
+  const dates = ['2026-12-09', '2026-12-10', '2026-12-11'];
+  const late = { '2026-12-10': { cause: 'novelpia', count: 1971 } };
+  it('늦은 날은 일간 값이 클 수 있다', () => {
+    expect(lateNote('2026-12-10', dates, late)).toBe('12월 10일 값은 노벨피아 서버 문제로 수집이 늦어져, 일부 작품(1,971편)의 일간 조회 · 순위가 실제보다 클 수 있습니다.');
+  });
+  it('다음 수집일은 같은 작품들의 일간 값이 작을 수 있다', () => {
+    expect(lateNote('2026-12-11', dates, late)).toBe('12월 10일 값은 노벨피아 서버 문제로 수집이 늦어져, 일부 작품(1,971편)의 이날 일간 조회 · 순위가 실제보다 작을 수 있습니다.');
+  });
+  it('수집이 빠져 건너뛴 날도 직전 수집일을 본다 · 그 밖의 날과 날짜 없음은 null', () => {
+    expect(lateNote('2026-12-13', ['2026-12-10', '2026-12-13'], late)).toContain('이날 일간 조회');
+    expect(lateNote('2026-12-09', dates, late)).toBeNull();
+    expect(lateNote(null, dates, late)).toBeNull();
+  });
+  it('원인은 노벨피아 서버 · 수집 시스템 두 갈래, 이틀 연속이면 둘 다', () => {
+    const both = { '2026-12-10': { cause: 'system', count: 60 }, '2026-12-11': { cause: 'novelpia', count: 70 } };
+    expect(lateNote('2026-12-11', dates, both)).toBe('12월 11일 값은 노벨피아 서버 문제로 수집이 늦어져, 일부 작품(70편)의 일간 조회 · 순위가 실제보다 클 수 있습니다. '
+      + '12월 10일 값은 수집 시스템 문제로 수집이 늦어져, 일부 작품(60편)의 이날 일간 조회 · 순위가 실제보다 작을 수 있습니다.');
   });
 });

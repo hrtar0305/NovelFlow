@@ -684,10 +684,25 @@ html { scrollbar-color: var(--np-border-strong) var(--np-canvas); }
   transition: border-color 0.15s ease, background-color 0.15s ease; }
 .recap-link:hover, .recap-link:focus-visible { border-color: var(--np-text-heading); background: var(--np-surface-raised); color: var(--np-text-heading); }
 .recap-link + .showcase-section, .recap-link + .stale { margin-top: 0.75rem; } /* 쇼케이스는 위 여백이 없다 — 버튼 아래 12px(18px 는 넓었다, 2026-12-06) */
+/* 결산 버튼은 머리와 표 사이에 끼는 버튼이라 섹션 간격(20px)보다 좁게 위아래 12px — 위는 머리(데이터 한 줄 · 늦은 날 안내)에서,
+   아래는 표 머리 줄까지(사용자 2026-12-11). */
+.page-title:has(+ .recap-link) { margin-bottom: 0.75rem; }
+.page-title + .recap-link { margin-top: 0; }
+.recap-link + .rank-toolbar { margin-top: 0.75rem; }
+/* 공모전 태그는 gap 셸(1.1rem, 992px 밑 0.9rem)이라 버튼의 위아래 여백을 gap 에서 빼 같은 12px 로 맞춘다. */
+.contest-tags-page > .page-title:has(+ .recap-link) { margin-bottom: 0; }
+.contest-tags-page > .recap-link { margin: -0.35rem 0; }
+.contest-tags-page > .recap-link + * { margin-top: 0; }
+@media (max-width: 991.98px) { .contest-tags-page > .recap-link { margin: -0.15rem 0; } }
 .recap-link__mark { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%;
   background: var(--np-award-mark); color: var(--np-on-award-mark); }
 /* 수집하지 않은 날짜로 들어와 최신일로 옮겼다는 한 줄(MissingDateNote) — 경고 띠가 아니라 머리말 아래 글 한 줄 */
 .date-note { margin: 0.35rem 0 0; font-size: 0.8125rem; color: var(--np-text-secondary); }
+/* 공모전 늦은 날 안내 — 머리의 데이터 한 줄에 붙는다. 아이콘 칸 높이를 첫 줄 높이(1.6em)로 맞춰 여러 줄이어도 첫 줄 가운데에 선다. */
+.late-note { display: flex; gap: 0.5rem; margin: 0.5rem 0 0; padding: 0.45rem 0.75rem; border-radius: 8px;
+  background: color-mix(in srgb, var(--np-warning) 9%, transparent); border: 1px solid color-mix(in srgb, var(--np-warning) 35%, transparent);
+  font-size: 0.8125rem; line-height: 1.6; color: var(--np-text-secondary); }
+.late-note__icon { display: flex; align-items: center; height: 1.6em; flex: none; color: var(--np-warning); }
 
 /* ── 분석 재구성 (2026-12-06) ── 결론 줄 · 점 그림(연재 속도와 순위 · 작품 견주기) — 결산의 '기대 범위 + 실제'와 같은 문법(막대 = 가운데 절반, 눈금 = 중앙값, 점 = 그 값) */
 .an-lines { margin: 1.25rem 0 0; padding: 0; list-style: none; max-width: 46rem; }

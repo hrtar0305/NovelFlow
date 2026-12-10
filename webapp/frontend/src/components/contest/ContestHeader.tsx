@@ -3,8 +3,8 @@ import PageTitle from '../ui/PageTitle';
 import DateNav from '../ui/DateNav';
 import ViewSwitch from '../ui/ViewSwitch';
 import { Link } from 'react-router-dom';
-import { ChevronDown, TrophyFill } from 'react-bootstrap-icons';
-import { CONTEST_YEARS } from '../../utils/contest';
+import { ChevronDown, ExclamationCircle, TrophyFill } from 'react-bootstrap-icons';
+import { CONTEST_YEARS, lateNote, type ContestLate } from '../../utils/contest';
 
 interface ContestHeaderProps {
   year: string;
@@ -14,11 +14,14 @@ interface ContestHeaderProps {
   onYearChange: (year: string) => void;
   view: 'novels' | 'tags';
   meta?: ReactNode;
+  /** 수집이 늦은 날(날짜 목록 API 의 late) — 그날과 다음 수집일에 안내한다. */
+  late?: ContestLate;
 }
 
 /** 공모전 세 화면 공통 머리: '우주최강 공모전 2025 ▾' + 작품 / 태그 전환 + '‹ 날짜 ›' + 데이터 한 줄(끝에 수집 기준 링크). */
-export default function ContestHeader({ year, date, availableDates, onDateChange, onYearChange, view, meta }: ContestHeaderProps) {
+export default function ContestHeader({ year, date, availableDates, onDateChange, onYearChange, view, meta, late }: ContestHeaderProps) {
   const suffix = date ? `/${date}` : '';
+  const note = late ? lateNote(date, availableDates, late) : null;
   return (<>
     <PageTitle
       title={<span className="contest-title">우주최강 공모전 <YearMenu year={year} onChange={onYearChange} /></span>}
@@ -30,6 +33,12 @@ export default function ContestHeader({ year, date, availableDates, onDateChange
         ]} />
       }
       meta={meta}
+      note={note ? (
+        <p className="late-note" role="note">
+          <span className="late-note__icon"><ExclamationCircle size={14} aria-hidden="true" /></span>
+          <span>{note}</span>
+        </p>
+      ) : null}
       sourceLink
     />
     {year === '2026' ? <RecapLink /> : null}
