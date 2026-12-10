@@ -286,8 +286,11 @@ class Gate(unittest.TestCase):
         # 늦게 받은 값을 화면에 밝힐지는 운영하며 빈도를 보고 정한다(사용자 2026-10-27) — 장부에 남긴다.
         ids = [str(i) for i in range(100)]
         items = [{**real(k), 'CrawledAt': '2026-10-08T15:05:00+00:00'} for k in ids[:99]] + [{**real('99'), 'CrawledAt': '2026-10-08T15:41:00+00:00'}]
-        _, written = self.consolidate(items, ids)
+        out, written = self.consolidate(items, ids)
         self.assertEqual(written[f'failures/{DATE}.json']['late_items'], ['99'])
+        # 알림에도 싣는다(2026-12-11 — 장부에만 있어 늦게 받은 2,000여 편이 카드에 보이지 않았다)
+        self.assertEqual(out['notice']['level'], 'warn')
+        self.assertTrue(any('30분 뒤에 받은 작품 **1편**' in l for l in out['notice']['lines']))
 
     def test_history_items_carry_day_episode_counts(self):
         # 연재 기록 단계는 이 목록을 읽는다 — 그날 행의 회차 수(받지 못한 작품은 자리표시 -1)를 같이 넘겨 테이블을 다시 읽지 않는다.

@@ -48,6 +48,7 @@ PACKAGES = {
     "web-warmer": Package(_files("utils/lambda_warmer.py")),
     "notify": Package(_files("utils/discord_notify.py")),
     "usage-watch": Package(_files("utils/usage_watch.py")),
+    "deadline-watch": Package(_files("utils/deadline_watch.py")),
     "contest-2026-id-collector": Package(_files("contests/2026/contest_id_collector/app.py"),
                                          req="contests/2026/contest_id_collector/requirements.txt",
                                          platform=X86),
