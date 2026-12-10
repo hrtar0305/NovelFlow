@@ -445,7 +445,8 @@
                 "round.$": "$.Work.round",
                 "manifest.$": "$.Map.manifest",
                 "reprocess.$": "$.args.reprocess",
-                "dry_run.$": "$.args.dry_run"
+                "dry_run.$": "$.args.dry_run",
+                "concurrency.$": "$.args.concurrency"
               },
               "ResultPath": "$.Rec",
               "Retry": [
@@ -493,7 +494,7 @@
             },
             "NextRound": {
               "Type": "Pass",
-              "Comment": "빠진 작품만, 작게(10편) 천천히(동시 3) 다시 받는다.",
+              "Comment": "빠진 작품만 작게(10편) 다시 받는다. 동시 수는 Reconcile 이 정한다 — 보통 3(실패 원인이 과부하일 수 있음), 빠진 작품이 거의 다 시간 예산에 밀려 시도도 못 한 것이면 첫 라운드 동시 수(서버가 느린 것일 뿐, 2026-12-11).",
               "InputPath": "$.Rec",
               "ResultPath": "$.Work",
               "Next": "ParseMap"

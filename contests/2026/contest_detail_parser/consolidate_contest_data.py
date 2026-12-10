@@ -499,10 +499,13 @@ def reconcile_dmap(event):
     in_time = (rnd < len(RETRY_WAITS)) if event.get('dry_run') else \
         _now() + timedelta(seconds=wait) < _midnight_after(date) + timedelta(minutes=MISSING_RETRY_MINUTES)
     retry = bool(missing) and not reprocess and in_time and rnd < MAX_RETRY_ROUNDS
+    # 다시 받을 때는 작게 나눠 천천히(동시 3) — 실패 원인이 과부하일 수 있다. 단 빠진 작품이 거의 다 시간 예산에 밀려 시도도 못 한
+    # 것(정확히 'TimeBudget')이면 서버가 거부한 게 아니라 느린 것이라 첫 라운드 동시 수로 — 2026-12-11 자정 2,201편을 동시 3으로 약 50분.
+    failures = sum(1 for k in missing if reason.get(k) != 'TimeBudget')
+    pace = int(event['concurrency']) if event.get('concurrency') and missing and failures <= len(missing) * 0.1 else 3
     out = {'round': rnd + 1, 'expected': len(expected), 'missing': len(missing), 'retry': retry,
            'missing_key': f'{pre}/missing-{rnd}.json', 'wait_seconds': wait,
-           # 다시 받을 때는 작게 나눠 천천히 — 실패 원인이 과부하일 수 있다
-           'batch': 10, 'concurrency': 3}
+           'batch': 10, 'concurrency': pace, 'untried': len(missing) - failures}
     _log(logging.INFO if not missing else logging.WARNING, execution_id, "DMap reconcile.", **out)
     return out
 
